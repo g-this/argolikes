@@ -9,6 +9,10 @@ from config import ARGOLIDA_WIDE, CATEGORIES, LOCALITIES, MUNICIPALITIES
 
 # Override without a code change: GitHub repo -> Settings -> Variables -> GEMINI_MODEL
 MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash"
+# Pause between requests. The free tier allows only a few requests per minute; with billing
+# enabled you can lower it (GitHub variable GEMINI_DELAY_SECONDS, e.g. 2).
+DELAY_SECONDS = float(os.environ.get("GEMINI_DELAY_SECONDS") or 13)
+MAX_RETRY_WAIT = 60
 URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
 
 
@@ -75,6 +79,21 @@ You receive one article from another news site. Return JSON only.
 """
 
 
+def _post(body: dict) -> requests.Response:
+    return requests.post(URL, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, timeout=60)
+
+
+def retry_delay(r: requests.Response) -> float | None:
+    """Seconds from Gemini's RetryInfo ('retryDelay': '23s'), or None if not given."""
+    try:
+        for d in r.json()["error"]["details"]:
+            if d.get("@type", "").endswith("RetryInfo"):
+                return float(d["retryDelay"].rstrip("s"))
+    except (ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
 def build_prompt(source_title: str, source_text: str, feedback: str | None = None,
                  recent: list[str] | None = None) -> str:
     prompt = f"ΤΙΤΛΟΣ ΠΗΓΗΣ: {source_title}\n\nΚΕΙΜΕΝΟ ΠΗΓΗΣ:\n{source_text}"
@@ -100,10 +119,17 @@ def summarize(source_title: str, source_text: str, feedback: str | None = None,
             "responseSchema": SCHEMA,
         },
     }
-    r = requests.post(URL, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, timeout=60)
-    if r.status_code == 429:
-        raise RateLimited(r.text[:200])
+    r = _post(body)
+    if r.status_code == 429:  # per-minute limit: wait as long as Gemini asks, then try once more
+        wait = retry_delay(r)
+        if wait is None or wait > MAX_RETRY_WAIT:
+            raise RateLimited(r.text[:200])  # daily limit or long wait: stop, continue next run
+        print(f"[news] Gemini asked to wait {wait:.0f}s")
+        time.sleep(wait)
+        r = _post(body)
+        if r.status_code == 429:
+            raise RateLimited(r.text[:200])
     r.raise_for_status()
-    time.sleep(4)  # stay well under free-tier requests-per-minute
+    time.sleep(DELAY_SECONDS)
     text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
     return json.loads(text)

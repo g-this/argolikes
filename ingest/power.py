@@ -41,6 +41,49 @@ def parse_rows(rows: list[list[str]]) -> list[dict]:
     return out
 
 
+def _options(sel) -> list[str]:
+    return [o.inner_text().strip() for o in sel.query_selector_all("option")]
+
+
+def _select(page, label: str) -> bool:
+    """Choose `label` in whichever <select> offers it."""
+    for sel in page.query_selector_all("select"):
+        if label in _options(sel):
+            sel.select_option(label=label)
+            page.wait_for_load_state("networkidle")
+            page.wait_for_timeout(1500)  # the table/next list fills in after the change
+            return True
+    return False
+
+
+def _municipalities(page) -> list[str]:
+    """Options of the second list (Δήμος / Κοινότητα), filled after the prefecture is chosen."""
+    for sel in page.query_selector_all("select"):
+        opts = _options(sel)
+        if POWER_PREFECTURE_LABEL in opts:
+            continue
+        real = [o for o in opts if o and not o.startswith("[")]
+        if real:
+            return real
+    return []
+
+
+def _table_rows(page) -> list[list[str]]:
+    rows = []
+    for _ in range(10):  # follow pagination, max 10 pages
+        rows += [r for r in page.eval_on_selector_all(
+            "table tbody tr", "trs => trs.map(tr => [...tr.cells].map(td => td.innerText))") if len(r) >= 6]
+        nxt = page.query_selector("a:has-text('»'):not(.disabled), li:not(.disabled) > a:has-text('»')")
+        if not nxt:
+            break
+        before = page.inner_text("table tbody")
+        nxt.click()
+        page.wait_for_load_state("networkidle")
+        if page.inner_text("table tbody") == before:
+            break
+    return rows
+
+
 def fetch_rows() -> list[list[str]]:
     from playwright.sync_api import sync_playwright
 
@@ -48,35 +91,18 @@ def fetch_rows() -> list[list[str]]:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page(user_agent=USER_AGENT, timezone_id="Europe/Athens", locale="el-GR")
+        calls = set()  # data requests the page makes (to switch to a direct API later)
+        page.on("request", lambda r: r.resource_type in ("xhr", "fetch") and calls.add(r.url.split("?")[0]))
         page.goto(POWER_OUTAGES_URL, wait_until="networkidle", timeout=60000)
-        # Pick the prefecture in whichever <select> offers it.
-        for sel in page.query_selector_all("select"):
-            labels = [o.inner_text().strip() for o in sel.query_selector_all("option")]
-            if POWER_PREFECTURE_LABEL in labels:
-                sel.select_option(label=POWER_PREFECTURE_LABEL)
-                break
-        else:
+        if not _select(page, POWER_PREFECTURE_LABEL):
             raise RuntimeError("prefecture select not found")
-        search = page.query_selector("button:has-text('Αναζήτηση'), input[type=submit]")
-        if search:
-            search.click()
-        page.wait_for_load_state("networkidle")
-        try:  # the table fills in after the selection; give it time
-            page.wait_for_selector("table tbody tr td", timeout=20000)
-        except Exception:
-            print(f"[power] no table cells after selecting {POWER_PREFECTURE_LABEL}; search button found: {bool(search)}")
-            print(f"[power] page text: {' '.join(page.inner_text('body').split())[:500]}")
-        for _ in range(10):  # follow pagination, max 10 pages
-            rows += page.eval_on_selector_all(
-                "table tbody tr", "trs => trs.map(tr => [...tr.cells].map(td => td.innerText))")
-            nxt = page.query_selector("a:has-text('»'):not(.disabled), li:not(.disabled) > a:has-text('»')")
-            if not nxt:
-                break
-            before = page.inner_text("table tbody")
-            nxt.click()
-            page.wait_for_load_state("networkidle")
-            if page.inner_text("table tbody") == before:
-                break
+        rows += _table_rows(page)
+        munis = _municipalities(page)
+        print(f"[power] {len(munis)} municipality option(s): {munis[:8]}")
+        for m in munis[:60]:
+            if _select(page, m):
+                rows += _table_rows(page)
+        print(f"[power] data requests seen: {sorted(calls)[:5]}")
         browser.close()
     return rows
 

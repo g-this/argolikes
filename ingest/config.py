@@ -8,7 +8,7 @@ REFRESH_MINUTES = {"news": 15, "quakes": 15, "pharmacies": 60, "weather": 60, "n
                    "power": 60, "water_tests": 360}
 
 # Max new articles summarised per run (keeps Gemini usage inside the free tier).
-MAX_NEW_ARTICLES_PER_RUN = 12
+MAX_NEW_ARTICLES_PER_RUN = 10
 
 # News sources. Only RSS feeds; we never copy their text, only summarise and link.
 SOURCES = [

@@ -266,6 +266,21 @@ class Duplicates(unittest.TestCase):
         self.assertEqual(len(seen_recent[1]), 1)  # the second call saw the first story
 
 
+class GeminiRetry(unittest.TestCase):
+    def test_retry_delay(self):
+        from summarize import retry_delay
+
+        class R:
+            def __init__(self, body): self.body = body
+            def json(self): return self.body
+
+        r = R({"error": {"code": 429, "details": [
+            {"@type": "type.googleapis.com/google.rpc.QuotaFailure"},
+            {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "23s"}]}})
+        self.assertEqual(retry_delay(r), 23.0)
+        self.assertIsNone(retry_delay(R({"error": {"code": 429}})))
+
+
 class MoreLocalities(unittest.TestCase):
     def test_argonafplia(self):
         self.assertEqual(municipality_of("Νέο Ροεινό"), "nafplieon")

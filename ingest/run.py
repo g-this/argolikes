@@ -40,9 +40,13 @@ def main() -> int:
             PARTS[part](db)
             db.set_meta(f"last_run_{part}", datetime.now(timezone.utc).isoformat())
         except Exception as e:
+            # One source being down (e.g. a 502) must not mark the whole run failed;
+            # it shows as a warning on the run page and is retried next run.
+            print(f"::warning title={part} failed::{e}")
             print(f"[{part}] FAILED: {e}")
             failed.append(part)
-    return 1 if failed else 0
+    ran = [p for p in only if p not in failed]
+    return 1 if failed and not ran else 0  # fail only if nothing worked (e.g. D1 unreachable)
 
 
 if __name__ == "__main__":
