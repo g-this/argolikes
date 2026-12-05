@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f3a68"/><stop offset="1" stop-color="#0b1a33"/></linearGradient></defs>
+  <rect width="512" height="512" rx="114" fill="url(#g)"/>
+  <circle cx="368" cy="140" r="34" fill="#ffd166"/>
+  <!-- sea fortress on an islet -->
+  <path fill="#fff" d="M196 196h20v18h18v-18h20v18h18v-18h20v66h40v-26h18v18h16v-18h18v26 76H140v-76h18v-26h18v18h16v-18h4z"/>
+  <rect x="238" y="290" width="28" height="48" rx="14" fill="#16305a"/>
+  <g fill="none" stroke="#7fb6ff" stroke-width="18" stroke-linecap="round">
+    <path d="M110 372c26-16 52-16 66 0s40 16 66 0 52-16 66 0 40 16 66 0 52-16 66 0"/>
+    <path d="M150 420c20-12 40-12 52 0s32 12 52 0 40-12 52 0 32 12 52 0" opacity=".6"/>
+  </g>
+</svg>

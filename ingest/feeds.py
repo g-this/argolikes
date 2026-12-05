@@ -1,0 +1,75 @@
+"""Fetch RSS feeds and article text. Text is used only as AI input, never stored or shown."""
+import hashlib
+import re
+import xml.etree.ElementTree as ET
+from datetime import timezone
+from email.utils import parsedate_to_datetime
+
+import requests
+from bs4 import BeautifulSoup
+
+from config import HTTP_TIMEOUT, USER_AGENT
+
+NS = {"content": "http://purl.org/rss/1.0/modules/content/"}
+MAX_TEXT_CHARS = 6000
+
+
+def article_id(url: str) -> str:
+    return hashlib.sha1(url.encode("utf-8")).hexdigest()
+
+
+def http_get(url: str) -> requests.Response:
+    r = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=HTTP_TIMEOUT)
+    r.raise_for_status()
+    return r
+
+
+def html_to_text(html: str) -> str:
+    soup = BeautifulSoup(html or "", "html.parser")
+    for tag in soup(["script", "style", "figure", "figcaption", "iframe"]):
+        tag.decompose()
+    text = soup.get_text(" ", strip=True)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def parse_feed(xml_bytes: bytes) -> list[dict]:
+    """Parse RSS 2.0 into dicts: url, title, published_at (ISO UTC), categories, text."""
+    root = ET.fromstring(xml_bytes)
+    items = []
+    for it in root.iter("item"):
+        url = (it.findtext("link") or "").strip()
+        title = (it.findtext("title") or "").strip()
+        pub = it.findtext("pubDate")
+        if not url or not title or not pub:
+            continue
+        try:
+            published = parsedate_to_datetime(pub).astimezone(timezone.utc)
+        except (TypeError, ValueError):
+            continue
+        body = it.findtext("content:encoded", namespaces=NS) or it.findtext("description") or ""
+        items.append({
+            "source_name": (it.findtext("source") or "").strip() or None,  # Google News: original site
+            "id": article_id(url),
+            "url": url,
+            "title": title,
+            "published_at": published.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "categories": [c.text.strip() for c in it.findall("category") if c.text],
+            "text": html_to_text(body)[:MAX_TEXT_CHARS],
+        })
+    return items
+
+
+def fetch_feed(source: dict) -> list[dict]:
+    return parse_feed(http_get(source["feed"]).content)
+
+
+def fetch_article_text(url: str) -> str:
+    """Main text of an article page: the content block with the most paragraph text."""
+    soup = BeautifulSoup(http_get(url).text, "html.parser")
+    candidates = soup.select(".entry-content, .td-post-content, .post-content, .post-body, article")
+    best = max(candidates, key=lambda el: len(el.get_text(" ", strip=True)), default=None)
+    if best is None:
+        best = soup
+    paragraphs = [p.get_text(" ", strip=True) for p in best.find_all("p")]
+    text = " ".join(p for p in paragraphs if p) or best.get_text(" ", strip=True)
+    return re.sub(r"\s+", " ", text).strip()[:MAX_TEXT_CHARS]

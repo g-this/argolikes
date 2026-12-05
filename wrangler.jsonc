@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "argolida-news",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "argolida-news",
+      // Replace with the id printed by: npx wrangler d1 create argolida-news
+      "database_id": "8487ce16-f5a9-47a0-8886-dbd997119606"
+    }
+  ]
+  // To use your own domain, add it in Cloudflare dashboard → Workers → argolida-news → Settings → Domains.
+}

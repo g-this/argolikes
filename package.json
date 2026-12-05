@@ -1,0 +1,12 @@
+{
+  "name": "argolida-news",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "node --no-warnings dev/preview.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

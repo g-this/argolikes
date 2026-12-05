@@ -1,0 +1,86 @@
+// Local preview without Cloudflare: runs the Worker against an in-memory SQLite "D1"
+// filled with FICTIONAL sample rows. Usage: node dev/preview.mjs [port]
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { DatabaseSync } from "node:sqlite";
+import { extname, join } from "node:path";
+import worker from "../src/worker.js";
+
+const root = new URL("..", import.meta.url).pathname;
+const sqlite = new DatabaseSync(":memory:");
+sqlite.exec(readFileSync(join(root, "schema.sql"), "utf8"));
+
+// Minimal D1 shim: prepare(sql).bind(...).all()
+const DB = {
+  prepare(sql) {
+    let args = [];
+    const stmt = { bind: (...a) => { args = a; return stmt; }, all: async () => ({ results: sqlite.prepare(sql).all(...args) }) };
+    return stmt;
+  },
+};
+
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens" }).format(new Date());
+const iso = (h) => new Date(Date.now() - h * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
+const ins = sqlite.prepare(`INSERT INTO articles (id,url,source,source_name,published_at,fetched_at,status,title,summary,category,municipality,place,event_date,ai_model)
+  VALUES (?,?,?,?,?,?, 'published', ?,?,?,?,?,?, 'sample')`);
+const samples = [ // fictional examples for layout only
+  ["Νέο πρόγραμμα αποκατάστασης για τα παλιά αρχοντικά της πόλης", "Ο δήμος παρουσίασε σχέδιο για την αποκατάσταση δώδεκα διατηρητέων κτιρίων στο ιστορικό κέντρο. Οι εργασίες αναμένεται να ξεκινήσουν την άνοιξη και θα χρηματοδοτηθούν από ευρωπαϊκά κονδύλια. Οι ιδιοκτήτες θα ενημερωθούν με επιστολή τις επόμενες εβδομάδες.", "Αυτοδιοίκηση", "nafplieon", "Ναύπλιο", null],
+  ["Ξεκίνησε η συγκομιδή πορτοκαλιών με καλές τιμές παραγωγού", "Οι παραγωγοί του κάμπου αναφέρουν ικανοποιητική ποιότητα καρπού φέτος. Οι πρώτες παραδόσεις στα συσκευαστήρια έγιναν αυτή την εβδομάδα.", "Αγροτικά", "argous-mykinon", "Άργος", null],
+  ["Χριστουγεννιάτικη συναυλία της φιλαρμονικής στην κεντρική πλατεία", "Η δημοτική φιλαρμονική θα δώσει ανοιχτή συναυλία με γιορτινά τραγούδια. Η είσοδος είναι ελεύθερη για όλους.", "Εκδηλώσεις", "ermionidas", "Κρανίδι", "EVENT"],
+  ["Αναβαθμίζεται ο δρόμος προς το αρχαίο θέατρο", "Ξεκινούν εργασίες ασφαλτόστρωσης και νέας σήμανσης στο οδικό τμήμα που οδηγεί στον αρχαιολογικό χώρο. Αναμένονται μικρές καθυστερήσεις στην κυκλοφορία.", "Τουρισμός", "epidavrou", "Λυγουριό", null],
+  ["Τοπική ομάδα προκρίθηκε στην επόμενη φάση του κυπέλλου", "Με γκολ στο δεύτερο ημίχρονο η ομάδα πήρε τη νίκη και συνεχίζει στη διοργάνωση. Ο επόμενος αγώνας ορίστηκε για τις αρχές του μήνα.", "Αθλητικά", "argous-mykinon", "Νέα Κίος", null],
+  ["Δωρεάν προληπτικές εξετάσεις για κατοίκους της περιοχής", "Κινητή μονάδα θα βρίσκεται στο λιμάνι για δύο ημέρες. Απαιτείται ραντεβού μέσω του δημαρχείου.", "Υγεία", "ermionidas", "Πόρτο Χέλι", null],
+  ["Ημερίδα για τη διαχείριση του νερού στον κάμπο", "Φορείς και αγρότες θα συζητήσουν τρόπους εξοικονόμησης νερού άρδευσης. Η εκδήλωση είναι ανοιχτή στο κοινό.", "Εκδηλώσεις", "argolida", "Άργος", "EVENT"],
+  ["Επαναλειτουργεί η δημοτική βιβλιοθήκη μετά τις εργασίες", "Η βιβλιοθήκη ανοίγει ξανά με νέο αναγνωστήριο και διευρυμένο ωράριο τα απογεύματα.", "Πολιτισμός", "nafplieon", "Τολό", null],
+];
+samples.forEach(([t, s, c, mun, place, ev], i) => {
+  const eventDate = ev ? new Date(Date.now() + (i + 2) * 86400e3).toISOString().slice(0, 10) : null;
+  ins.run(`sample${i}xxxxxxxx`, `https://example.org/${i}`, "sample", "παράδειγμα", iso(i * 2 + 1), iso(0), t, s, c, mun, place, eventDate);
+});
+[ // fictional alert + quiet-section examples
+  ["Σεισμός 4,6 — 31 χλμ. νοτιοανατολικά του Κρανιδίου", "Σεισμική δόνηση μεγέθους 4,6 καταγράφηκε με επίκεντρο θαλάσσια περιοχή. Τα στοιχεία είναι αρχικά και μπορεί να αναθεωρηθούν.", "Έκτακτο", "Κρανίδι", 0.5],
+  ["Κλειστός ο δρόμος προς τη Νέα Επίδαυρο λόγω κατολίσθησης", "Η κυκλοφορία διακόπηκε προσωρινά σε τμήμα του δρόμου. Συνιστάται εναλλακτική διαδρομή.", "Έκτακτο", "Νέα Επίδαυρος", 3],
+  ["Απεβίωσε σε ηλικία 87 ετών ο Παράδειγμα Παραδειγματόπουλος", "Η κηδεία θα γίνει αύριο το μεσημέρι στον ιερό ναό του χωριού.", "Πένθη", "Κουτσοπόδι", 4],
+  ["Τροχαίο με δύο τραυματίες στην εθνική οδό", "Δύο οδηγοί μεταφέρθηκαν στο νοσοκομείο με ελαφρά τραύματα μετά από σύγκρουση οχημάτων.", "Ατυχήματα", "Μύλοι", 6],
+].forEach(([t, s, c, place, h], i) =>
+  ins.run(`extra${i}xxxxxxxxx`, `https://example.org/x${i}`, "sample", "παράδειγμα", iso(h), iso(0), t, s, c, "argolida", place, null));
+sqlite.prepare("INSERT INTO meta VALUES (?, ?)").run(`nameday:${today}`, "Διογένης, Σάββας, Σάβας, Σαββούλα");
+const [yy, mm, dd] = today.split("-");
+const po = sqlite.prepare("INSERT INTO power_outages VALUES (?,?,?,?,?,?,?,?,?,?)");
+[["1", "08:00", "14:30", "nafplieon", "ΝΑΥΠΛΙΕΩΝ", "Πρόνοια: οδοί Παραδείγματος 1–40", "Εργασίες βελτίωσης δικτύου"],
+ ["2", "09:00", "11:00", "argous-mykinon", "ΑΡΓΟΥΣ - ΜΥΚΗΝΩΝ", "Κουτσοπόδι, Φίχτι", "Συντήρηση"]]
+  .forEach(([id, a, b, m, label, area, why]) => po.run(id, `${dd}/${mm}/${yy} ${a}`, `${dd}/${mm}/${yy} ${b}`,
+    `${today}T${a}`, `${today}T23:59`, m, label, area, why, iso(0)));
+ins.run("outage0xxxxxxxxx", "https://example.org/o0", "deyan", "ΔΕΥΑ Ναυπλιέων", iso(2), iso(0),
+  "Διακοπή νερού στο Τολό έως τις 15:00", "Λόγω βλάβης σε αγωγό διακόπτεται η υδροδότηση στο Τολό. Η αποκατάσταση αναμένεται έως τις 15:00.",
+  "Διακοπές", "nafplieon", "Τολό", null);
+const wt = sqlite.prepare("INSERT INTO water_tests VALUES (?,?,?,?,?,?)");
+[["w1", "ΔΕΥΑ Ναυπλιέων", "nafplieon", "Αναλύσεις νερού — Ναύπλιο (παράδειγμα)", 20],
+ ["w2", "ΔΕΥΑ Ναυπλιέων", "nafplieon", "Αναλύσεις νερού — Άρια (παράδειγμα)", 35],
+ ["w3", "ΔΕΥΑ Ερμιονίδας", "ermionidas", "Αναλύσεις νερού ύδρευσης — Κρανίδι (παράδειγμα)", 50]]
+  .forEach(([id, p, m, t, days]) => wt.run(id, p, m, t, `https://example.org/${id}`, iso(days * 24)));
+const ph = sqlite.prepare("INSERT INTO pharmacies VALUES (?,?,?,?,?,?,?,?)");
+[["Φαρμακείο Παράδειγμα Α", "Άργος", "argous-mykinon", "Οδός Παραδείγματος 1, Άργος", "2751000000", "08:00–08:00"],
+ ["Φαρμακείο Παράδειγμα Β", "Ναύπλιο", "nafplieon", "Οδός Παραδείγματος 2, Ναύπλιο", "2752000000", "08:00–08:00"],
+ ["Φαρμακείο Παράδειγμα Γ", "Λυγουριό", "epidavrou", "Λυγουριό", "2753000000", "08:00–23:00"],
+ ["Φαρμακείο Παράδειγμα Δ", "Κρανίδι", "ermionidas", "Κρανίδι", "2754000000", "08:00–23:00"]]
+  .forEach((r) => ph.run(today, r[0], r[1], r[2], r[3], r[4], r[5], iso(0)));
+const w = sqlite.prepare("INSERT INTO weather VALUES (?,?,?,?,?,?,?)");
+[["Άργος", "argous-mykinon", 14.2, 1, 17, 8], ["Ναύπλιο", "nafplieon", 15.1, 2, 17, 10],
+ ["Λυγουριό", "epidavrou", 12.8, 3, 15, 7], ["Κρανίδι", "ermionidas", 15.6, 61, 16, 11]]
+  .forEach((r) => w.run(...r, iso(0)));
+
+const port = Number(process.argv[2] || 8787);
+createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${port}`);
+  if (extname(url.pathname)) { // static assets
+    try {
+      const file = readFileSync(join(root, "public", url.pathname));
+      const type = { ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain" }[extname(url.pathname)];
+      res.writeHead(200, { "content-type": type || "application/octet-stream" }).end(file);
+    } catch { res.writeHead(404).end(); }
+    return;
+  }
+  const r = await worker.fetch(new Request(url), { DB });
+  res.writeHead(r.status, Object.fromEntries(r.headers)).end(await r.text());
+}).listen(port, () => console.log(`preview on http://localhost:${port}`));

@@ -1,0 +1,192 @@
+"""Offline tests: python -m unittest discover -s ingest/tests (run from repo root)."""
+import os
+import sys
+import unittest
+from datetime import date
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+import originality  # noqa: E402
+from config import find_locality, municipality_of  # noqa: E402
+from feeds import parse_feed  # noqa: E402
+from pharmacies import page_date, parse  # noqa: E402
+
+PHARMACY_PAGE = """Αρχική
+Εφημερίες
+Επιλέξτε ημερομηνία
+Επιλογή Πόλης
+Σάββατο, 5 Δεκεμβρίου, 2026
+08:00 π.μ.
+-
+23:00 μ.μ.
+Μαντά Δ. Μεταξία
+Μαντά Δ. Μεταξία
+Ασκληπιού 138
+21100 Άρια
+2752021758
+Δείτε το στο xάρτη
+08:00 π.μ.
+-
+08:00 π.μ.
+Σ.Φ. Κοντοβράκης Ν & Κοντοβράκης Μ. Ο.Ε.
+Μιχαήλ Χασπάρη 75
+21300 Κρανίδι
+2754022992
+Δείτε το στο xάρτη
+Επικοινωνία 27520 99109
+"""
+
+FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+<item><title>Κάηκε αυτοκίνητο στην Ερμιονίδα</title>
+<link>https://argolika.gr/2026/12/05/a/</link>
+<pubDate>Sat, 05 Dec 2026 12:45:41 +0000</pubDate>
+<category>Ερμιονίδα</category>
+<description>Excerpt [...]</description>
+<content:encoded><![CDATA[<p>Πλήρες κείμενο <b>άρθρου</b>.</p><script>x()</script>]]></content:encoded>
+</item>
+<item><title>No date</title><link>https://x/</link></item>
+</channel></rss>""".encode("utf-8")
+
+
+class Pharmacies(unittest.TestCase):
+    def test_date(self):
+        self.assertEqual(page_date(PHARMACY_PAGE), date(2026, 12, 5))
+
+    def test_parse(self):
+        rows = parse(PHARMACY_PAGE)
+        self.assertEqual(len(rows), 2)
+        a, k = rows
+        self.assertEqual(a["name"], "Μαντά Δ. Μεταξία")
+        self.assertEqual(a["area"], "Άρια")
+        self.assertEqual(a["municipality"], "nafplieon")
+        self.assertEqual(a["address"], "Ασκληπιού 138, 21100 Άρια")
+        self.assertEqual(a["phone"], "2752021758")
+        self.assertIn("23:00", a["hours"])
+        self.assertEqual(k["area"], "Κρανίδι")
+        self.assertEqual(k["municipality"], "ermionidas")
+
+
+class Feeds(unittest.TestCase):
+    def test_parse(self):
+        items = parse_feed(FEED)
+        self.assertEqual(len(items), 1)
+        it = items[0]
+        self.assertEqual(it["published_at"], "2026-12-05T12:45:41Z")
+        self.assertEqual(it["text"], "Πλήρες κείμενο άρθρου .")
+        self.assertEqual(it["categories"], ["Ερμιονίδα"])
+        self.assertEqual(len(it["id"]), 40)
+
+
+class Localities(unittest.TestCase):
+    def test_lookup(self):
+        self.assertEqual(municipality_of("ΝΑΥΠΛΙΟ"), "nafplieon")
+        self.assertEqual(find_locality("21200 ΑΡΓΟΣ"), "Άργος")
+        self.assertEqual(find_locality("Οδός Νέας Κίου"), None)  # different word form, no false hit
+        self.assertEqual(find_locality("αριθμός 5"), None)       # 'Άρια' must not match inside words
+
+
+class Originality(unittest.TestCase):
+    SRC_T = "Κάηκε ολοσχερώς αυτοκίνητο στην Ερμιονίδα"
+    SRC = ("Ολοσχερώς κάηκε ένα αυτοκίνητο το πρωί του Σαββάτου στο Σαλάντι της Ερμιονίδας "
+           "σύμφωνα με την πυροσβεστική υπηρεσία που έσπευσε στο σημείο")
+
+    def test_original_passes(self):
+        self.assertIsNone(originality.check(
+            "Φωτιά κατέστρεψε όχημα στο Σαλάντι",
+            "Ένα όχημα έγινε στάχτη το Σάββατο το πρωί στο Σαλάντι. Οι πυροσβέστες έφτασαν γρήγορα.",
+            self.SRC_T, self.SRC))
+
+    def test_copied_summary_fails(self):
+        r = originality.check(
+            "Φωτιά σε όχημα",
+            "Όπως έγινε γνωστό, σύμφωνα με την πυροσβεστική υπηρεσία που έσπευσε στο σημείο, κάηκε όχημα.",
+            self.SRC_T, self.SRC)
+        self.assertTrue(r and r.startswith("summary reuses"))
+
+    def test_same_title_fails(self):
+        self.assertEqual(originality.check("ΚΑΗΚΕ ολοσχερώς αυτοκίνητο στην Ερμιονίδα", "x", self.SRC_T, self.SRC),
+                         "title identical to source")
+
+
+class Quakes(unittest.TestCase):
+    def test_rules(self):
+        from quakes import distance_km, is_alert
+        athens = distance_km(37.60, 22.85, 37.98, 23.73)
+        self.assertTrue(80 < athens < 100)
+        self.assertTrue(is_alert(4.6, athens))    # strong quake near Athens -> alert
+        self.assertFalse(is_alert(4.0, athens))   # moderate quake near Athens -> no
+        self.assertTrue(is_alert(3.6, 20))        # small but local -> alert
+        self.assertFalse(is_alert(5.0, 400))      # far away -> no
+
+    def test_describe(self):
+        from quakes import describe
+        title, summary, place = describe({"lat": 37.40, "lon": 23.00, "mag": 4.6, "depth": 9.8,
+                                          "time": "2026-12-05T12:05:00.0Z"})
+        self.assertEqual(place, "Κρανίδι")
+        self.assertTrue(title.startswith("Σεισμός 4,6 — "))
+        self.assertIn("14:05", summary)  # Athens time (UTC+2)
+
+
+class Namedays(unittest.TestCase):
+    def test_parse(self):
+        from namedays import parse
+        xml = ("<?xml version='1.0' encoding='UTF-8'?><rss><channel><item><title>&#9658;&#9658;γιορτάζουν σήμερα "
+               "Σαβ 05 Δεκ 2026: Διογένης, Σάββας</title></item></channel></rss>").encode("utf-8")
+        self.assertEqual(parse(xml), "Διογένης, Σάββας")
+
+
+class Power(unittest.TestCase):
+    def test_rows(self):
+        from power import parse_rows
+        rows = parse_rows([
+            ["05/12/2026 08:00", "05/12/2026 14:30", "ΝΑΥΠΛΙΕΩΝ", "Οδός Παραδείγματος 1-20", "12345", "Εργασίες"],
+            ["06/12/2026 09:00", "06/12/2026 11:00", "ΑΡΓΟΥΣ - ΜΥΚΗΝΩΝ", "Κουτσοπόδι", "12346", "Συντήρηση"],
+            ["Δεν βρέθηκαν αποτελέσματα"],
+        ])
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["municipality"], "nafplieon")
+        self.assertEqual(rows[0]["start_iso"], "2026-12-05T08:00")
+        self.assertEqual(rows[1]["municipality"], "argous-mykinon")
+
+
+class WaterTests(unittest.TestCase):
+    FEED = """<?xml version="1.0" encoding="UTF-8"?><rss><channel>
+      <item><title>Αναλύσεις Νερού Ναύπλιο 23.07.26</title><link>https://x/a</link>
+        <pubDate>Fri, 31 Jul 2026 10:00:00 +0000</pubDate><category>ΑΝΑΛΥΣΕΙΣ ΝΕΡΟΥ-ΥΔΡΕΥΣΗΣ</category></item>
+      <item><title>Απόφαση Δ.Σ.</title><link>https://x/b</link>
+        <pubDate>Fri, 31 Jul 2026 10:00:00 +0000</pubDate><category>ΑΠΟΦΑΣΕΙΣ</category></item>
+    </channel></rss>""".encode("utf-8")
+
+    def test_filter(self):
+        from water_tests import parse
+        self.assertEqual(len(parse(self.FEED)), 2)
+        only = parse(self.FEED, "ΑΝΑΛΥΣ")
+        self.assertEqual([i["url"] for i in only], ["https://x/a"])
+
+
+class GoogleNews(unittest.TestCase):
+    def test_source_name(self):
+        xml = ("<?xml version='1.0' encoding='UTF-8'?><rss><channel><item>"
+               "<title>Διακοπή ρεύματος στο Ναύπλιο - in.gr</title><link>https://news.google.com/rss/articles/x</link>"
+               "<pubDate>Sat, 05 Dec 2026 10:00:00 GMT</pubDate><description>&lt;a href='x'&gt;Διακοπή&lt;/a&gt;</description>"
+               "<source url='https://www.in.gr'>in.gr</source></item></channel></rss>").encode("utf-8")
+        it = parse_feed(xml)[0]
+        self.assertEqual(it["source_name"], "in.gr")
+
+    def test_query_in_config(self):
+        from config import SOURCES
+        g = next(s for s in SOURCES if s["key"] == "gnews-outages")
+        self.assertTrue(g["feed"].startswith("https://news.google.com/rss/search?q="))
+        self.assertEqual(g["only_categories"], ["Διακοπές", "Έκτακτο"])
+
+
+class MoreLocalities(unittest.TestCase):
+    def test_argonafplia(self):
+        self.assertEqual(municipality_of("Νέο Ροεινό"), "nafplieon")
+        self.assertEqual(municipality_of("Πορτοχέλι"), "ermionidas")
+        self.assertEqual(find_locality("21100 Πρόνοια Ναυπλίου"), "Πρόνοια")
+
+
+if __name__ == "__main__":
+    unittest.main()
