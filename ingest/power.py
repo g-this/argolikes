@@ -47,7 +47,7 @@ def fetch_rows() -> list[list[str]]:
     rows = []
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
-        page = browser.new_page(user_agent=USER_AGENT)
+        page = browser.new_page(user_agent=USER_AGENT, timezone_id="Europe/Athens", locale="el-GR")
         page.goto(POWER_OUTAGES_URL, wait_until="networkidle", timeout=60000)
         # Pick the prefecture in whichever <select> offers it.
         for sel in page.query_selector_all("select"):
@@ -61,6 +61,11 @@ def fetch_rows() -> list[list[str]]:
         if search:
             search.click()
         page.wait_for_load_state("networkidle")
+        try:  # the table fills in after the selection; give it time
+            page.wait_for_selector("table tbody tr td", timeout=20000)
+        except Exception:
+            print(f"[power] no table cells after selecting {POWER_PREFECTURE_LABEL}; search button found: {bool(search)}")
+            print(f"[power] page text: {' '.join(page.inner_text('body').split())[:500]}")
         for _ in range(10):  # follow pagination, max 10 pages
             rows += page.eval_on_selector_all(
                 "table tbody tr", "trs => trs.map(tr => [...tr.cells].map(td => td.innerText))")

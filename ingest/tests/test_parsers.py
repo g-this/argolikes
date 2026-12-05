@@ -9,13 +9,24 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import originality  # noqa: E402
 from config import find_locality, municipality_of  # noqa: E402
 from feeds import parse_feed  # noqa: E402
-from pharmacies import page_date, parse  # noqa: E402
+from pharmacies import duty_day, parse  # noqa: E402
 
+# Structure as on fsargolidas.gr: every entry has its own date line.
 PHARMACY_PAGE = """Αρχική
-Εφημερίες
-Επιλέξτε ημερομηνία
-Επιλογή Πόλης
+Εφημερίες Φαρμακείων Ναύπλιο
+Άρθρο 118: Προϊόντα προς πώληση
+Παρασκευή, 4 Δεκεμβρίου, 2026
+|
+08:00 π.μ.
+-
+08:00 π.μ.
+Φαρμακείο Χθεσινό
+Οδός Α 1
+21100 Ναύπλιο
+2752000001
+Δείτε το στο xάρτη
 Σάββατο, 5 Δεκεμβρίου, 2026
+|
 08:00 π.μ.
 -
 23:00 μ.μ.
@@ -25,6 +36,8 @@ PHARMACY_PAGE = """Αρχική
 21100 Άρια
 2752021758
 Δείτε το στο xάρτη
+Σάββατο, 5 Δεκεμβρίου, 2026
+|
 08:00 π.μ.
 -
 08:00 π.μ.
@@ -50,13 +63,10 @@ FEED = """<?xml version="1.0" encoding="UTF-8"?>
 
 
 class Pharmacies(unittest.TestCase):
-    def test_date(self):
-        self.assertEqual(page_date(PHARMACY_PAGE), date(2026, 12, 5))
-
-    def test_parse(self):
+    def test_parse_with_own_dates(self):
         rows = parse(PHARMACY_PAGE)
-        self.assertEqual(len(rows), 2)
-        a, k = rows
+        self.assertEqual([r["date"] for r in rows], [date(2026, 12, 4), date(2026, 12, 5), date(2026, 12, 5)])
+        a, k = rows[1], rows[2]
         self.assertEqual(a["name"], "Μαντά Δ. Μεταξία")
         self.assertEqual(a["area"], "Άρια")
         self.assertEqual(a["municipality"], "nafplieon")
@@ -65,6 +75,12 @@ class Pharmacies(unittest.TestCase):
         self.assertIn("23:00", a["hours"])
         self.assertEqual(k["area"], "Κρανίδι")
         self.assertEqual(k["municipality"], "ermionidas")
+
+    def test_duty_day(self):
+        from datetime import datetime
+        from pharmacies import ATHENS
+        self.assertEqual(duty_day(datetime(2026, 12, 6, 0, 10, tzinfo=ATHENS)), date(2026, 12, 5))
+        self.assertEqual(duty_day(datetime(2026, 12, 6, 9, 0, tzinfo=ATHENS)), date(2026, 12, 6))
 
 
 class Feeds(unittest.TestCase):

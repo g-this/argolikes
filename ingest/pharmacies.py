@@ -5,7 +5,7 @@ The ΦΣΑ pages fill the schedule in the browser, so we render them with headle
 public; the site always links back to ΦΣΑ and tells people to call before going.
 """
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from config import PHARMACY_PAGES, USER_AGENT, find_locality, municipality_of, _norm
@@ -19,17 +19,18 @@ TIME_RE = re.compile(r"\d{1,2}:\d{2}")
 DATE_RE = re.compile(r"(\d{1,2})\s+([^\W\d_]+)\s*,?\s+(\d{4})")
 
 
-def page_dates(text: str) -> list[date]:
-    """All 'D Month YYYY' dates in the page, in order (for diagnostics)."""
-    return [date(int(y), MONTHS[m], int(d)) for d, m, y in DATE_RE.findall(_norm(text)) if m in MONTHS]
-
-
-def page_date(text: str) -> date | None:
-    """First 'D Month YYYY' (Greek genitive month) found in the page text."""
-    for d, m, y in DATE_RE.findall(_norm(text)):
-        if m in MONTHS:
-            return date(int(y), MONTHS[m], int(d))
+def line_date(line: str) -> date | None:
+    """'Σάββατο, 5 Δεκεμβρίου, 2026' -> date, else None."""
+    m = DATE_RE.search(_norm(line))
+    if m and m.group(2) in MONTHS:
+        return date(int(m.group(3)), MONTHS[m.group(2)], int(m.group(1)))
     return None
+
+
+def duty_day(now: datetime | None = None) -> date:
+    """Duties run 08:00 -> 08:00, so before 08:00 the previous day's duty is still on."""
+    now = now or datetime.now(ATHENS)
+    return (now - timedelta(hours=8)).date()
 
 
 def _phone(line: str) -> str | None:
@@ -42,8 +43,9 @@ def _phone(line: str) -> str | None:
 def parse(text: str) -> list[dict]:
     """Split the rendered page text into pharmacy blocks.
 
-    Each block on the page ends with the 'Δείτε το στο χάρτη' link and contains:
-    hours lines, the pharmacy name, address lines and one or more phone numbers.
+    Each block on the page ends with the 'Δείτε το στο χάρτη' link and contains its own
+    date line, hours lines, the pharmacy name, address lines and a phone number.
+    The Άργος/Ναύπλιο pages list several days, so every entry carries its date.
     """
     lines = [l.strip() for l in text.splitlines() if l.strip()]
     out, block = [], []
@@ -64,6 +66,9 @@ def _parse_block(block: list[str]) -> dict | None:
     phones = [p for p in (_phone(l) for l in block) if p]
     if not time_idx or not phones:
         return None
+    dates = [d for d in (line_date(l) for l in block[: time_idx[0]]) if d]
+    if not dates:
+        return None
     hours = " ".join(block[time_idx[0] : time_idx[-1] + 1]).replace(" - ", "–").replace(" -", "–")
     rest = [l for l in block[time_idx[-1] + 1 :] if not _phone(l) and l != "-"]
     if not rest:
@@ -75,6 +80,7 @@ def _parse_block(block: list[str]) -> dict | None:
     if not area:
         return None
     return {
+        "date": dates[-1],
         "name": name,
         "area": area,
         "municipality": municipality_of(area),
@@ -91,7 +97,7 @@ def fetch_rendered_texts() -> list[str]:
     with sync_playwright() as p:
         # GitHub's ubuntu runners ship Google Chrome, so no browser download is needed.
         browser = p.chromium.launch(channel="chrome")
-        page = browser.new_page(user_agent=USER_AGENT)
+        page = browser.new_page(user_agent=USER_AGENT, timezone_id="Europe/Athens", locale="el-GR")
         for url in PHARMACY_PAGES:
             try:
                 page.goto(url, wait_until="networkidle", timeout=60000)
@@ -103,20 +109,19 @@ def fetch_rendered_texts() -> list[str]:
 
 
 def run(db) -> int:
-    today = datetime.now(ATHENS).date()
+    today = duty_day()
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    rows: dict[str, dict] = {}
+    rows: dict[tuple, dict] = {}
     for text in fetch_rendered_texts():
-        shown = page_date(text)
-        if shown != today:
-            print(f"[pharmacies] page shows {shown}, expected {today}; ignoring this page")
-            print(f"[pharmacies] dates on page: {page_dates(text)[:5]}")
-            print(f"[pharmacies] text start: {' '.join(text.split())[:400]}")
-            continue
-        for ph in parse(text):
-            rows[ph["name"]] = ph
+        found = parse(text)
+        days = sorted({ph["date"] for ph in found})
+        print(f"[pharmacies] page: {len(found)} entries, days {[d.isoformat() for d in days]}")
+        for ph in found:
+            if timedelta(days=-1) <= ph["date"] - today <= timedelta(days=7):
+                rows[(ph["date"], ph["name"])] = ph
+    if not any(d == today for d, _ in rows):
+        print(f"[pharmacies] WARNING: no entries for {today} on any page")
     if not rows:
-        print("[pharmacies] nothing parsed; keeping previous data")
         return 0
     db.query("DELETE FROM pharmacies WHERE date < date(?, '-7 day')", [today.isoformat()])
     for ph in rows.values():
@@ -125,8 +130,8 @@ def run(db) -> int:
             "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(date,name) DO UPDATE SET "
             "area=excluded.area, municipality=excluded.municipality, address=excluded.address, "
             "phone=excluded.phone, hours=excluded.hours, fetched_at=excluded.fetched_at",
-            [today.isoformat(), ph["name"], ph["area"], ph["municipality"], ph["address"],
+            [ph["date"].isoformat(), ph["name"], ph["area"], ph["municipality"], ph["address"],
              ph["phone"], ph["hours"], now],
         )
-    print(f"[pharmacies] stored {len(rows)} for {today}")
+    print(f"[pharmacies] stored {len(rows)} entries ({sum(1 for d, _ in rows if d == today)} for {today})")
     return len(rows)

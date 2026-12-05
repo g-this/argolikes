@@ -7,7 +7,8 @@ import requests
 
 from config import ARGOLIDA_WIDE, CATEGORIES, LOCALITIES, MUNICIPALITIES
 
-MODEL = "gemini-2.5-flash"
+# Override without a code change: GitHub repo -> Settings -> Variables -> GEMINI_MODEL
+MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash"
 URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
 
 

@@ -44,9 +44,14 @@ function todayAthens(d = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d); // YYYY-MM-DD
 }
 
-async function loadCommon(db, today) {
+// Pharmacy duties run 08:00 -> 08:00, so before 08:00 show the previous day's duty.
+function dutyDayAthens() {
+  return todayAthens(new Date(Date.now() - 8 * 3600e3));
+}
+
+async function loadCommon(db) {
   const [pharmacies, weather] = await Promise.all([
-    db.prepare("SELECT * FROM pharmacies WHERE date = ? ORDER BY municipality, area, name").bind(today).all(),
+    db.prepare("SELECT * FROM pharmacies WHERE date = ? ORDER BY municipality, area, name").bind(dutyDayAthens()).all(),
     db.prepare("SELECT * FROM weather").all(),
   ]);
   return { pharmacies: pharmacies.results, weather: weather.results };
@@ -74,7 +79,7 @@ async function homePage(db) {
         (SELECT COUNT(*) FROM power_outages WHERE end_iso >= ? AND substr(start_iso, 1, 10) <= ?) +
         (SELECT COUNT(*) FROM articles WHERE status = 'published' AND category = ? AND published_at >= ?) AS n`)
       .bind(nowLocal, today, OUTAGE, since).all(),
-    loadCommon(db, today),
+    loadCommon(db),
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
   const [lead, ...rest] = articles.results.filter((a) => !alertIds.has(a.id));
@@ -96,7 +101,7 @@ async function homePage(db) {
 
 async function dutiesPage(db, mun) {
   const today = todayAthens();
-  const { pharmacies } = await loadCommon(db, today);
+  const { pharmacies } = await loadCommon(db);
   const shown = mun ? [mun] : MUNICIPALITIES;
   const groups = shown.map((m) => {
     const rows = pharmacies.filter((p) => p.municipality === m.slug);
