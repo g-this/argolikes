@@ -1,6 +1,6 @@
 """Static configuration: sources, municipalities, localities, categories."""
 
-USER_AGENT = "ArgolidaNewsBot/1.0 (+contact: see site Όροι page)"
+USER_AGENT = "ArgolikesBot/1.0 (+https://argolikes.gr/oroi)"  # HTTP headers must be ASCII
 HTTP_TIMEOUT = 25
 
 # How often each kind of data is refreshed (minutes). The workflow runs every 15'.

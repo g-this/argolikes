@@ -19,6 +19,11 @@ TIME_RE = re.compile(r"\d{1,2}:\d{2}")
 DATE_RE = re.compile(r"(\d{1,2})\s+([^\W\d_]+)\s*,?\s+(\d{4})")
 
 
+def page_dates(text: str) -> list[date]:
+    """All 'D Month YYYY' dates in the page, in order (for diagnostics)."""
+    return [date(int(y), MONTHS[m], int(d)) for d, m, y in DATE_RE.findall(_norm(text)) if m in MONTHS]
+
+
 def page_date(text: str) -> date | None:
     """First 'D Month YYYY' (Greek genitive month) found in the page text."""
     for d, m, y in DATE_RE.findall(_norm(text)):
@@ -105,6 +110,8 @@ def run(db) -> int:
         shown = page_date(text)
         if shown != today:
             print(f"[pharmacies] page shows {shown}, expected {today}; ignoring this page")
+            print(f"[pharmacies] dates on page: {page_dates(text)[:5]}")
+            print(f"[pharmacies] text start: {' '.join(text.split())[:400]}")
             continue
         for ph in parse(text):
             rows[ph["name"]] = ph

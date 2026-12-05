@@ -181,6 +181,12 @@ class GoogleNews(unittest.TestCase):
         self.assertEqual(g["only_categories"], ["Διακοπές", "Έκτακτο"])
 
 
+class Headers(unittest.TestCase):
+    def test_user_agent_is_ascii(self):
+        from config import USER_AGENT
+        USER_AGENT.encode("ascii")  # raises if a header would break requests
+
+
 class MoreLocalities(unittest.TestCase):
     def test_argonafplia(self):
         self.assertEqual(municipality_of("Νέο Ροεινό"), "nafplieon")

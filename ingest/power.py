@@ -77,7 +77,9 @@ def fetch_rows() -> list[list[str]]:
 
 
 def run(db) -> int:
-    outages = parse_rows(fetch_rows())
+    raw = fetch_rows()
+    print(f"[power] {len(raw)} table row(s) on page; first: {raw[0] if raw else '-'}")
+    outages = parse_rows(raw)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     db.query("DELETE FROM power_outages")  # the page always shows the current schedule
     for o in outages:
