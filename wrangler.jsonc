@@ -4,13 +4,17 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public" },
+  // Custom domains: Cloudflare creates the DNS records and certificate on deploy.
+  // The argolikes.gr zone must already be Active in this Cloudflare account.
+  "routes": [
+    { "pattern": "argolikes.gr", "custom_domain": true },
+    { "pattern": "www.argolikes.gr", "custom_domain": true }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "argolida-news",
-      // Replace with the id printed by: npx wrangler d1 create argolida-news
       "database_id": "8487ce16-f5a9-47a0-8886-dbd997119606"
     }
   ]
-  // To use your own domain, add it in Cloudflare dashboard → Workers → argolida-news → Settings → Domains.
 }
