@@ -27,8 +27,10 @@ SCHEMA = {
         "municipality": {"type": "STRING", "enum": list(MUNICIPALITIES) + [ARGOLIDA_WIDE]},
         "place": {"type": "STRING"},
         "event_date": {"type": "STRING"},
+        "duplicate_of": {"type": "INTEGER"},
     },
-    "required": ["is_argolida", "kind", "title", "summary", "category", "municipality", "place", "event_date"],
+    "required": ["is_argolida", "kind", "title", "summary", "category", "municipality", "place", "event_date",
+                 "duplicate_of"],
 }
 
 _localities = "; ".join(f"{slug}: {', '.join(names)}" for slug, names in LOCALITIES.items())
@@ -63,14 +65,32 @@ You receive one article from another news site. Return JSON only.
    Use "{ARGOLIDA_WIDE}" if it concerns the whole regional unit or several municipalities.
 7. place: the town/village (in Greek, proper case), or "" if none.
 8. event_date: for kind=event the event date as YYYY-MM-DD, otherwise "".
+9. duplicate_of: you may receive a numbered list of stories ALREADY PUBLISHED on our site.
+   If this article covers the same event or the same topic as one of them, return that number;
+   otherwise 0. Count as the same: the same incident reported by another outlet (e.g. one fire,
+   one accident), the same weather forecast or weather period (several forecasts for the same days
+   are ONE story), the same announcement or event. NOT the same: a similar event in a different
+   place (e.g. a church feast in Argos and another in Nafplio), or a real new development of an
+   earlier story (e.g. a road that was closed has now reopened).
 """
 
 
-def summarize(source_title: str, source_text: str, feedback: str | None = None) -> dict:
+def build_prompt(source_title: str, source_text: str, feedback: str | None = None,
+                 recent: list[str] | None = None) -> str:
     prompt = f"ΤΙΤΛΟΣ ΠΗΓΗΣ: {source_title}\n\nΚΕΙΜΕΝΟ ΠΗΓΗΣ:\n{source_text}"
+    if recent:
+        listing = "\n".join(f"{i}. {t}" for i, t in enumerate(recent, 1))
+        prompt += f"\n\nΗΔΗ ΔΗΜΟΣΙΕΥΜΕΝΑ ΣΤΟ SITE (τελευταίες 48 ώρες):\n{listing}"
     if feedback:
         prompt += (f"\n\nΠΡΟΣΟΧΗ: η προηγούμενη απάντησή σου αντέγραψε φράση από την πηγή ({feedback}). "
                    "Ξαναγράψε τίτλο και περίληψη με εντελώς δικές σου λέξεις.")
+    return prompt
+
+
+def summarize(source_title: str, source_text: str, feedback: str | None = None,
+              recent: list[str] | None = None) -> dict:
+    """recent = titles already published (numbered from 1 in the prompt) for duplicate detection."""
+    prompt = build_prompt(source_title, source_text, feedback, recent)
     body = {
         "system_instruction": {"parts": [{"text": INSTRUCTIONS}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],

@@ -203,6 +203,69 @@ class Headers(unittest.TestCase):
         USER_AGENT.encode("ascii")  # raises if a header would break requests
 
 
+class Duplicates(unittest.TestCase):
+    def test_prompt_lists_recent(self):
+        from summarize import build_prompt
+        p = build_prompt("Τίτλος", "Κείμενο", recent=["Κρύο την Κυριακή", "Φωτιά στο Άργος"])
+        self.assertIn("1. Κρύο την Κυριακή", p)
+        self.assertIn("2. Φωτιά στο Άργος", p)
+        self.assertNotIn("ΗΔΗ ΔΗΜΟΣΙΕΥΜΕΝΑ", build_prompt("Τίτλος", "Κείμενο"))
+
+    def test_duplicate_id(self):
+        from news import duplicate_id
+        recent = [{"id": "a", "title": "x"}, {"id": "b", "title": "y"}]
+        self.assertEqual(duplicate_id({"duplicate_of": 2}, recent), "b")
+        self.assertIsNone(duplicate_id({"duplicate_of": 0}, recent))
+        self.assertIsNone(duplicate_id({"duplicate_of": 7}, recent))  # out of range -> not a duplicate
+
+    def test_second_weather_story_is_skipped(self):
+        """Two outlets, same forecast: the first is published, the second skipped as duplicate."""
+        import news
+
+        class FakeDB:
+            def __init__(self):
+                self.stored = []
+
+            def existing_ids(self, ids):
+                return set()
+
+            def query(self, sql, params=None):
+                if sql.startswith("INSERT"):
+                    self.stored.append((params[6], params[7], params[8]))  # status, reason, title
+                return []
+
+        long = "Κείμενο πρόγνωσης για τον καιρό στην Αργολίδα. " * 10
+        items = {
+            "a": [{"id": "1", "url": "https://a/1", "title": "Κρύο και βοριάδες", "published_at": "2099-01-01T10:00:00Z",
+                   "categories": [], "text": long}],
+            "b": [{"id": "2", "url": "https://b/2", "title": "Παγετός την Κυριακή", "published_at": "2099-01-01T09:00:00Z",
+                   "categories": [], "text": long}],
+        }
+        seen_recent = []
+
+        def fake_summarize(title, text, feedback=None, recent=None):
+            seen_recent.append(list(recent or []))
+            dup = 1 if recent else 0  # the AI recognises the forecast already on the site
+            return {"is_argolida": True, "kind": "news", "title": "Ψύχρα το Σαββατοκύριακο " + title[:3],
+                    "summary": "Δική μας περίληψη.", "category": "Καιρός", "municipality": "argolida",
+                    "place": "", "event_date": "", "duplicate_of": dup}
+
+        orig = (news.SOURCES, news.fetch_feed, news.summarize)
+        news.SOURCES = [{"key": "a", "name": "A", "full_text_in_feed": True},
+                        {"key": "b", "name": "B", "full_text_in_feed": True}]
+        news.fetch_feed = lambda src: items[src["key"]]
+        news.summarize = fake_summarize
+        try:
+            db = FakeDB()
+            news.run(db)
+        finally:
+            news.SOURCES, news.fetch_feed, news.summarize = orig
+        self.assertEqual(db.stored[0][0], "published")
+        self.assertEqual(db.stored[1][0], "skipped")
+        self.assertEqual(db.stored[1][1], "duplicate_of:1")
+        self.assertEqual(len(seen_recent[1]), 1)  # the second call saw the first story
+
+
 class MoreLocalities(unittest.TestCase):
     def test_argonafplia(self):
         self.assertEqual(municipality_of("Νέο Ροεινό"), "nafplieon")

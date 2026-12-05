@@ -8,6 +8,7 @@ from summarize import MODEL, RateLimited, summarize
 
 MAX_AGE_DAYS = 3
 MIN_TEXT_CHARS = 150
+DUPLICATE_WINDOW_HOURS = 48
 
 INSERT = """INSERT OR IGNORE INTO articles
 (id, url, source, source_name, published_at, fetched_at, status, skip_reason,
@@ -27,6 +28,12 @@ def _store(db, src: dict, item: dict, status: str, reason: str | None = None, ai
         ai.get("title"), ai.get("summary"), ai.get("category"), ai.get("municipality"),
         ai.get("place") or None, ai.get("event_date") or None, MODEL if ai else None,
     ])
+
+
+def duplicate_id(ai: dict, recent: list[dict]) -> str | None:
+    """Article id the AI says this repeats (duplicate_of is 1-based into `recent`), else None."""
+    n = ai.get("duplicate_of") or 0
+    return recent[n - 1]["id"] if isinstance(n, int) and 1 <= n <= len(recent) else None
 
 
 def _outage_pointer(src: dict) -> dict:
@@ -55,6 +62,11 @@ def run(db) -> dict:
     new.sort(key=lambda p: p[1]["published_at"], reverse=True)
     print(f"[news] {len(new)} new, processing up to {MAX_NEW_ARTICLES_PER_RUN}")
 
+    # Stories already on the site, so the AI can spot the same story from another outlet.
+    since = (datetime.now(timezone.utc) - timedelta(hours=DUPLICATE_WINDOW_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    recent = db.query("SELECT id, title FROM articles WHERE status = 'published' AND published_at >= ? "
+                      "ORDER BY published_at DESC LIMIT 40", [since])
+
     stats = {"published": 0, "skipped": 0}
     for src, item in new[:MAX_NEW_ARTICLES_PER_RUN]:
         text = item["text"]
@@ -77,11 +89,12 @@ def run(db) -> dict:
             continue
 
         try:
-            ai = summarize(item["title"], text)
+            titles = [r["title"] for r in recent]
+            ai = summarize(item["title"], text, recent=titles)
             problem = originality.check(ai["title"], ai["summary"], item["title"], text)
             if problem:
                 print(f"[news] copy check failed, retrying: {problem}")
-                ai = summarize(item["title"], text, feedback=problem)
+                ai = summarize(item["title"], text, feedback=problem, recent=titles)
                 problem = originality.check(ai["title"], ai["summary"], item["title"], text)
         except RateLimited:
             print("[news] Gemini rate limit reached; continuing next run")
@@ -98,6 +111,9 @@ def run(db) -> dict:
             _store(db, src, item, "skipped", f"kind_{ai['kind']}")
         elif src.get("only_categories") and ai["category"] not in src["only_categories"]:
             _store(db, src, item, "skipped", f"category_{ai['category']}")
+        elif dup := duplicate_id(ai, recent):
+            print(f"[news] duplicate of {dup}: {ai['title']}")
+            _store(db, src, item, "skipped", f"duplicate_of:{dup}")
         else:
             if ai["kind"] == "event":
                 ai["category"] = "Εκδηλώσεις"
@@ -106,6 +122,7 @@ def run(db) -> dict:
             if ai["kind"] == "obituary":
                 ai["category"] = "Πένθη"
             _store(db, src, item, "published", ai=ai)
+            recent.append({"id": item["id"], "title": ai["title"]})  # later items in this run see it too
             stats["published"] += 1
             continue
         stats["skipped"] += 1
