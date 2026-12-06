@@ -5,7 +5,8 @@ HTTP_TIMEOUT = 25
 
 # How often each kind of data is refreshed (minutes). The workflow runs every 15'.
 REFRESH_MINUTES = {"news": 15, "quakes": 15, "pharmacies": 60, "weather": 15, "namedays": 60,
-                   "power": 60, "water_tests": 360, "push": 0}
+                   "power": 60, "water_tests": 360, "push": 0,
+                   "fuel": 360, "geo": 60}
 
 # Max new articles summarised per run (keeps Gemini usage inside the free tier).
 MAX_NEW_ARTICLES_PER_RUN = 10
@@ -57,6 +58,16 @@ SOURCES = [
         "full_text_in_feed": True,
         "allow_short_text": True,
         "only_categories": ["Έκτακτο"],
+    },
+    # Public hiring, ΔΥΠΑ/ΑΣΕΠ programmes and job schemes for Argolida.
+    {
+        "key": "gnews-jobs",
+        "name": "Google News",
+        "feed": "https://news.google.com/rss/search?q=%28%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%20OR%20%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%CF%82%20OR%20%CE%86%CF%81%CE%B3%CE%BF%CF%82%20OR%20%CE%9D%CE%B1%CF%8D%CF%80%CE%BB%CE%B9%CE%BF%20OR%20%CE%95%CF%81%CE%BC%CE%B9%CE%BF%CE%BD%CE%AF%CE%B4%CE%B1%20OR%20%CE%95%CF%80%CE%AF%CE%B4%CE%B1%CF%85%CF%81%CE%BF%CF%82%20OR%20%CE%9A%CF%81%CE%B1%CE%BD%CE%AF%CE%B4%CE%B9%29%20%28%CF%80%CF%81%CE%BF%CF%83%CE%BB%CE%AE%CF%88%CE%B5%CE%B9%CF%82%20OR%20%CF%80%CF%81%CF%8C%CF%83%CE%BB%CE%B7%CF%88%CE%B7%20OR%20%22%CE%B8%CE%AD%CF%83%CE%B5%CE%B9%CF%82%20%CE%B5%CF%81%CE%B3%CE%B1%CF%83%CE%AF%CE%B1%CF%82%22%20OR%20%CE%94%CE%A5%CE%A0%CE%91%20OR%20%CE%91%CE%A3%CE%95%CE%A0%20OR%20%22%CE%BA%CE%BF%CE%B9%CE%BD%CF%89%CF%86%CE%B5%CE%BB%CE%BF%CF%8D%CF%82%20%CE%B5%CF%81%CE%B3%CE%B1%CF%83%CE%AF%CE%B1%CF%82%22%20OR%20%22%CF%80%CF%81%CF%8C%CE%B3%CF%81%CE%B1%CE%BC%CE%BC%CE%B1%20%CE%B1%CF%80%CE%B1%CF%83%CF%87%CF%8C%CE%BB%CE%B7%CF%83%CE%B7%CF%82%22%29%20when%3A7d&hl=el&gl=GR&ceid=GR:el",
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "low_priority": True,
+        "only_categories": ["Αιτήσεις & Προσλήψεις"],
     },
     # Water utilities: only outage/alert announcements are published from these.
     {
@@ -125,21 +136,21 @@ LOCALITIES = {
 # Weather points (one per municipality seat). Lat/lon for Open-Meteo.
 WEATHER_PLACES = [
     {"place": "Άργος", "municipality": "argous-mykinon", "lat": 37.6333, "lon": 22.7300},
-    {"place": "Ναύπλιο", "municipality": "nafplieon", "lat": 37.5675, "lon": 22.8017},
+    {"place": "Ναύπλιο", "municipality": "nafplieon", "lat": 37.5675, "lon": 22.8017, "sea": (37.555, 22.80)},
     {"place": "Λυγουριό", "municipality": "epidavrou", "lat": 37.6150, "lon": 23.0350},
-    {"place": "Κρανίδι", "municipality": "ermionidas", "lat": 37.3800, "lon": 23.1600},
+    {"place": "Κρανίδι", "municipality": "ermionidas", "lat": 37.3800, "lon": 23.1600, "sea": (37.31, 23.14)},  # sea: Πόρτο Χέλι
 ]
 
 CATEGORIES = [
-    "Κοινωνία", "Αυτοδιοίκηση", "Πολιτική", "Οικονομία", "Αγροτικά", "Πολιτισμός",
-    "Εκδηλώσεις", "Αθλητικά", "Υγεία", "Παιδεία", "Τουρισμός", "Περιβάλλον",
-    "Αστυνομικά", "Καιρός", "Ιστορία", "Έκτακτο", "Διακοπές", "Ατυχήματα", "Πένθη",
-    "Εγγραφές & Voucher",
+    "Κοινωνία", "Αυτοδιοίκηση & Πολιτική", "Οικονομία & Αγροτικά", "Πολιτισμός & Τουρισμός",
+    "Υγεία & Παιδεία", "Καιρός & Περιβάλλον", "Αθλητικά", "Εκδηλώσεις", "Εγγραφές & Voucher",
+    "Αιτήσεις & Προσλήψεις", "Έκτακτο", "Διακοπές", "Αστυνομικά & Ατυχήματα", "Πένθη",
 ]
+JOBS_CATEGORY = "Αιτήσεις & Προσλήψεις"
 ALERT_CATEGORY = "Έκτακτο"
 OUTAGE_CATEGORY = "Διακοπές"  # water/power cuts: own page, not the main feed
 # Shown in their own low-key section, not in the main feed.
-QUIET_CATEGORIES = ["Πένθη", "Ατυχήματα"]
+QUIET_CATEGORIES = ["Πένθη", "Αστυνομικά & Ατυχήματα"]
 
 # Earthquake alerts (EMSC FDSN API). An event becomes an alert if it is within
 # max_km of central Argolida AND at least min_mag. Athens (~90 km) needs M4.5+.

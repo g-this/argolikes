@@ -84,12 +84,16 @@ You receive one article from another news site. Return JSON only.
    - Also "Έκτακτο": a 112 message sent for an area of Argolida, and a fire-risk forecast that puts
      Argolida in category 4 (πολύ υψηλός κίνδυνος) or 5 (κατάσταση συναγερμού). Lower fire-risk
      categories, or forecasts that do not name Argolida, are kind=other.
-   - "Εγγραφές & Voucher" for registrations, applications and vouchers people can act on: school,
+   - "Εγγραφές & Voucher" (not jobs) for registrations, applications and vouchers people can act on: school,
      kindergarten and βρεφονηπιακοί σταθμοί registrations, ΕΕΤΑΑ/voucher programmes, KAPI, summer camps,
      municipal programmes, subsidies and benefits with a deadline. Name the deadline and where to apply.
    - "Διακοπές" for any water or electricity interruption (scheduled or due to damage), low water
      pressure, or water declared unfit to drink. Name the affected areas and times in the summary.
-   - "Ατυχήματα" for road crashes, work accidents, drownings, falls and similar incidents.
+   - "Αστυνομικά & Ατυχήματα" for arrests, thefts, police operations, road crashes, work accidents,
+     drownings, falls and similar incidents.
+   - "Αιτήσεις & Προσλήψεις" for jobs and hiring: municipal and public-sector hiring, ΑΣΕΠ, ΔΥΠΑ
+     programmes, community-work schemes, internships, seasonal staff. Name the deadline and how to
+     apply. A single private job advert is kind=advertisement.
    - "Πένθη" for every obituary (kind=obituary).
 6. municipality: the municipality the story is about. Localities per municipality: {_localities}.
    Use "{ARGOLIDA_WIDE}" if it concerns the whole regional unit or several municipalities.

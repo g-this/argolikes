@@ -112,3 +112,57 @@ CREATE TABLE IF NOT EXISTS quakes (
   title  TEXT NOT NULL,
   url    TEXT NOT NULL
 );
+
+-- ---------------------------------------------------------------------------------------------
+-- Data migrations. Idempotent, safe on every deploy.
+-- 2026-12: categories merged from 20 to 14.
+UPDATE articles SET category = CASE category
+    WHEN 'Αυτοδιοίκηση' THEN 'Αυτοδιοίκηση & Πολιτική'
+    WHEN 'Πολιτική'      THEN 'Αυτοδιοίκηση & Πολιτική'
+    WHEN 'Οικονομία'     THEN 'Οικονομία & Αγροτικά'
+    WHEN 'Αγροτικά'      THEN 'Οικονομία & Αγροτικά'
+    WHEN 'Πολιτισμός'    THEN 'Πολιτισμός & Τουρισμός'
+    WHEN 'Ιστορία'       THEN 'Πολιτισμός & Τουρισμός'
+    WHEN 'Τουρισμός'     THEN 'Πολιτισμός & Τουρισμός'
+    WHEN 'Υγεία'         THEN 'Υγεία & Παιδεία'
+    WHEN 'Παιδεία'       THEN 'Υγεία & Παιδεία'
+    WHEN 'Καιρός'        THEN 'Καιρός & Περιβάλλον'
+    WHEN 'Περιβάλλον'    THEN 'Καιρός & Περιβάλλον'
+    WHEN 'Αστυνομικά'    THEN 'Αστυνομικά & Ατυχήματα'
+    WHEN 'Ατυχήματα'     THEN 'Αστυνομικά & Ατυχήματα'
+    ELSE category END
+WHERE category IN ('Αυτοδιοίκηση','Πολιτική','Οικονομία','Αγροτικά','Πολιτισμός','Ιστορία','Τουρισμός',
+                   'Υγεία','Παιδεία','Καιρός','Περιβάλλον','Αστυνομικά','Ατυχήματα');
+
+-- Fuel prices, Argolida + national average (iMEdD open data, CC BY 4.0). Last 30 days.
+CREATE TABLE IF NOT EXISTS fuel (
+  date       TEXT PRIMARY KEY,
+  unl95      REAL, unl100 REAL, diesel REAL, lpg REAL,
+  unl95_gr   REAL, diesel_gr REAL
+);
+
+-- Map coordinates from OpenStreetMap Nominatim, looked up once per name (lat NULL = not found).
+CREATE TABLE IF NOT EXISTS geo (
+  name     TEXT PRIMARY KEY,               -- place name, or 'address|area' for pharmacies
+  lat      REAL,
+  lon      REAL,
+  updated  TEXT NOT NULL
+);
+
+-- Local business guide. New entries wait for approval (approved = 1). featured = sponsor slot.
+CREATE TABLE IF NOT EXISTS businesses (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  name         TEXT NOT NULL,
+  category     TEXT NOT NULL,
+  municipality TEXT NOT NULL,
+  place        TEXT,
+  address      TEXT,
+  phone        TEXT,
+  website      TEXT,
+  description  TEXT,
+  contact      TEXT,                     -- submitter's email/phone, never shown
+  approved     INTEGER NOT NULL DEFAULT 0,
+  featured     INTEGER NOT NULL DEFAULT 0,
+  created_at   TEXT NOT NULL,
+  ip_hash      TEXT
+);

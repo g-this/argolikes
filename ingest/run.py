@@ -8,6 +8,8 @@ daily quota runs out, and when no article at all has been fetched for 24 hours.
 import sys
 from datetime import datetime, timedelta, timezone
 
+import fuel
+import geo
 import namedays
 import news
 import pharmacies
@@ -21,7 +23,7 @@ from d1 import D1
 
 PARTS = {"quakes": quakes.run, "weather": weather.run, "namedays": namedays.run,
          "pharmacies": pharmacies.run, "power": power.run, "water_tests": water_tests.run,
-         "news": news.run, "push": push.run}
+         "fuel": fuel.run, "news": news.run, "geo": geo.run, "push": push.run}
 FAIL_ALERT_AFTER = 4          # consecutive failed runs of one part (about an hour for news)
 FAIL_ALERT_REPEAT = 96        # then again every 96 failures (about a day at 15-minute runs)
 STALE_HOURS = 24

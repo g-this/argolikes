@@ -276,7 +276,7 @@ class Duplicates(unittest.TestCase):
             seen_recent.append(list(recent or []))
             dup = 1 if recent else 0  # the AI recognises the forecast already on the site
             return {"is_argolida": True, "kind": "news", "title": "Ψύχρα το Σαββατοκύριακο " + title[:3],
-                    "summary": "Δική μας περίληψη.", "category": "Καιρός", "municipality": "argolida",
+                    "summary": "Δική μας περίληψη.", "category": "Καιρός & Περιβάλλον", "municipality": "argolida",
                     "place": "", "event_date": "", "duplicate_of": dup}
 
         orig = (news.SOURCES, news.fetch_feed, news.summarize)
@@ -524,3 +524,29 @@ class WeatherDetail(unittest.TestCase):
         self.assertEqual((s["precip"], s["pop_today"], s["wind_bft"]), (0.4, 80, 4))
         self.assertEqual(s["days"][1], {"date": "2026-12-07", "code": 3, "max": 14, "min": 6, "pop": 20, "bft": 2})
         self.assertEqual([beaufort(k) for k in (0, 5, 40, 120)], [0, 1, 6, 12])
+
+
+class Frost(unittest.TestCase):
+    def test_frost_alert_only_below_zero(self):
+        from weather import frost_alert
+        calls = []
+        db = type("DB", (), {"query": lambda s, sql, p=None: calls.append(p)})()
+        frost_alert(db, "Άργος", [{"date": "2026-12-06", "min": 5}, {"date": "2026-12-07", "min": 1.2}], "now")
+        self.assertEqual(calls, [])
+        frost_alert(db, "Άργος", [{"date": "2026-12-06", "min": 5}, {"date": "2026-12-07", "min": -2.4}], "now")
+        self.assertEqual(calls[0][0], "frost-2026-12-07")
+        self.assertIn("-2°C", calls[0][7])
+
+
+class Fuel(unittest.TestCase):
+    def test_parse_argolida_and_national_average(self):
+        from fuel import parse
+        csv_text = ("date,prefecture,pref_eng,diesel_driving,unleaded_100,unleaded_95,autogas\n"
+                    "2026-12-03,ΝΟΜΟΣ ΑΡΓΟΛΙΔΟΣ,ARGOLIDAS,1.50,1.95,1.75,1.04\n"
+                    "2026-12-03,ΝΟΜΟΣ ΑΤΤΙΚΗΣ,ATTIKIS,1.40,1.85,1.65,\n"
+                    "2026-12-04,ΝΟΜΟΣ ΑΤΤΙΚΗΣ,ATTIKIS,1.41,1.86,1.66,1.00\n")
+        rows = parse(csv_text)
+        self.assertEqual(len(rows), 1)                       # 04/12 has no Argolida row
+        self.assertEqual(rows[0]["unleaded_95"], 1.75)
+        self.assertEqual(rows[0]["unleaded_95_gr"], 1.7)
+        self.assertEqual(rows[0]["autogas_gr"], 1.04)        # blanks are skipped in the average

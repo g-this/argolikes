@@ -1,0 +1,73 @@
+// Static "Χρήσιμα" data. Every number has its source noted; check again before changing.
+// Readers can report mistakes to contact@argolikes.gr (shown on the page).
+
+export const PHONES = [
+  { group: "Δήμοι", items: [
+    { label: "Δήμος Ναυπλιέων", phone: "2752360900" },              // vrisko.gr / travel.gr, checked 2026-12-06
+    { label: "Δήμος Ερμιονίδας", phone: "2754360000" },             // Δήμος Ερμιονίδας, προκήρυξη 2021 (sadas-pea.gr)
+    { label: "Δήμος Άργους-Μυκηνών", url: "https://www.argos.gr/" }, // no verified switchboard number yet
+    { label: "Δήμος Επιδαύρου", url: "https://epidavros.gr/" },      // no verified switchboard number yet
+  ] },
+  { group: "Αστυνομία", items: [
+    { label: "Άμεση δράση", phone: "100" },
+    { label: "Αστυνομικό Τμήμα Ναυπλίου", phone: "2752098705" },     // travel.gr, checked 2026-12-06
+    { label: "Τουριστική Αστυνομία Ναυπλίου", phone: "2752098728" }, // travel.gr
+    { label: "Αστυνομικό Τμήμα Ερμιόνης", phone: "2754031207" },     // greeka.com
+    { label: "Αστυνομία Πόρτο Χελίου", phone: "2754021210" },        // greeka.com
+  ] },
+  { group: "Λιμάνια", items: [
+    { label: "Λιμενικό — έκτακτα", phone: "108" },
+    { label: "Λιμενικό Ναυπλίου", phone: "2752097728" },             // gtp.gr
+    { label: "Λιμενικό Ερμιόνης", phone: "2754031243" },             // greeka.com
+    { label: "Λιμενικό Πόρτο Χελίου", phone: "2754053333" },         // greeka.com
+  ] },
+  { group: "Νερό & ρεύμα", items: [
+    { label: "ΔΕΔΔΗΕ — βλάβες ρεύματος", phone: "11500" },
+    { label: "ΔΕΥΑ Ερμιονίδας", phone: "2754022945" },               // ΔΕΥΑΕΡ, έγγραφο 22/8/2024 (hellenicparliament.gr)
+    { label: "ΔΕΥΑ Ναυπλιέων", url: "https://deyan.gr/" },
+  ] },
+  { group: "Συγκοινωνίες", items: [
+    { label: "ΚΤΕΛ Αργολίδας — εκδοτήριο Ναυπλίου", phone: "2752027323" }, // ktelargolida.gr
+    { label: "ΚΤΕΛ Αργολίδας — γραφεία", phone: "2752027423" },            // ktelargolida.gr
+  ] },
+];
+
+export const TRANSPORT = [
+  { label: "ΚΤΕΛ Αργολίδας — δρομολόγια", sub: "Ναύπλιο, Άργος, Αθήνα, Επίδαυρος, Κρανίδι", url: "https://www.ktelargolida.gr/" },
+  { label: "Σιδηρόδρομος (Κόρινθος)", sub: "Hellenic Train — Προαστιακός προς Αθήνα", url: "https://www.hellenictrain.gr/" },
+  { label: "Πλοία από Ερμιόνη / Πόρτο Χέλι", sub: "Ρωτήστε το λιμενικό για δρομολόγια και αλλαγές λόγω καιρού", url: null },
+];
+
+// Archaeological sites & museums. Opening hours change by season, so we link to the official page.
+export const SITES = [
+  { name: "Μυκήνες — αρχαιολογικός χώρος & μουσείο", place: "Μυκήνες" },
+  { name: "Ασκληπιείο & θέατρο Επιδαύρου", place: "Λυγουριό" },
+  { name: "Τίρυνθα — αρχαιολογικός χώρος", place: "Τίρυνθα" },
+  { name: "Παλαμήδι", place: "Ναύπλιο" },
+  { name: "Αρχαιολογικό Μουσείο Ναυπλίου", place: "Ναύπλιο" },
+  { name: "Αρχαιολογικό Μουσείο Άργους", place: "Άργος" },
+  { name: "Αρχαίο θέατρο Άργους", place: "Άργος" },
+];
+export const SITES_URL = "https://odysseus.culture.gr/";
+
+// Free entry to state sites & museums (ΥΑ 117624, ΦΕΚ Β 1968/29.03.2024, as reported):
+// 1st and 3rd Sunday Nov–Mar, 6/3, 25/3, 18/4, 18/5, 28/10, last weekend of September.
+export function freeEntry(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const fixed = ["03-06", "03-25", "04-18", "05-18", "10-28"].includes(iso.slice(5));
+  const sundayN = Math.ceil(d / 7);
+  const winterSunday = dow === 0 && (m >= 11 || m <= 3) && (sundayN === 1 || sundayN === 3);
+  const lastSunSept = 30 - new Date(Date.UTC(y, 8, 30)).getUTCDay();  // last Sunday of September
+  const septWeekend = m === 9 && (d === lastSunSept || d === lastSunSept - 1);
+  return fixed || winterSunday || septWeekend;
+}
+
+export function nextFreeEntry(iso) {
+  let [y, m, d] = iso.split("-").map(Number);
+  for (let i = 0; i < 400; i++) {
+    const day = new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10);
+    if (freeEntry(day)) return day;
+  }
+  return null;
+}
