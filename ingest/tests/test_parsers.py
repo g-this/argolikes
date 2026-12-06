@@ -603,3 +603,28 @@ class Venues(unittest.TestCase):
         rows = rows_from_ai({"key": "x"}, {"shows": [{"title": "A", "kind": "opera", "info": "", "times": [
             {"date": "2026-12-07", "time": "20:00"}]}]}, today="2026-12-06")
         self.assertEqual(rows[0]["kind"], "other")
+
+
+class Strapi(unittest.TestCase):
+    def test_parse_arcci(self):
+        from feeds import parse_strapi
+        data = {"data": [
+            {"id": 7534, "attributes": {"published": "2026-12-02", "publishedAt": "2026-12-02T10:11:12.345Z",
+                                        "title": "Δελτίο Τύπου: Βραβεία", "body": "<p>Το Επιμελητήριο Αργολίδας</p>"}},
+            {"id": 12, "attributes": {"published": "2026-11-20", "publishedAt": "2024-01-01T00:00:00.000Z",
+                                      "title": "Παλιά μεταφορά", "body": "<p>x</p>"}},
+            {"id": 13, "attributes": {"published": None, "title": "", "body": ""}},
+        ]}
+        items = parse_strapi(data, "https://www.arcci.gr/page/{id}")
+        self.assertEqual(len(items), 2)
+        self.assertEqual(items[0]["url"], "https://www.arcci.gr/page/7534")
+        self.assertEqual(items[0]["published_at"], "2026-12-02T10:11:12Z")
+        self.assertEqual(items[1]["published_at"], "2026-11-20T08:00:00Z")  # CMS date differs: use the shown date
+        self.assertIn("Επιμελητήριο Αργολίδας", items[0]["text"])
+
+    def test_new_sources_in_config(self):
+        from config import SOURCES
+        keys = {s["key"]: s for s in SOURCES}
+        for k in ("argolida24", "argolidaplanet", "argonafplia", "deya-arm", "dipe-argolida", "arcci"):
+            self.assertIn(k, keys)
+        self.assertNotIn("17", keys["argolida24"]["wp_api"][0].split("categories=")[1].split(","))

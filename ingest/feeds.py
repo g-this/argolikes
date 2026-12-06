@@ -80,7 +80,36 @@ def parse_wp(posts: list[dict]) -> list[dict]:
     return items
 
 
+def parse_strapi(data: dict, link: str) -> list[dict]:
+    """Strapi CMS 'pages' (e.g. arcci.gr) -> the same item shape as parse_feed.
+    `link` is the public page URL with an {id} placeholder."""
+    items = []
+    for p in data.get("data") or []:
+        a = p.get("attributes") or {}
+        shown, title = a.get("published"), (a.get("title") or "").strip()
+        if not shown or not title:
+            continue
+        cms = a.get("publishedAt") or ""
+        when = cms[:19] + "Z" if cms[:10] == shown else shown + "T08:00:00Z"
+        url = link.format(id=p["id"])
+        items.append({
+            "source_name": None,
+            "id": article_id(url),
+            "url": url,
+            "title": title,
+            "published_at": when,
+            "categories": [],
+            "text": html_to_text(a.get("body") or "")[:MAX_TEXT_CHARS],
+        })
+    return items
+
+
 def fetch_feed(source: dict) -> list[dict]:
+    if source.get("strapi_api"):
+        items = []
+        for url in source["strapi_api"]:
+            items += parse_strapi(http_get(url).json(), source["strapi_link"])
+        return list({i["id"]: i for i in items}.values())  # a page can sit in several categories
     if source.get("wp_api"):
         items = []
         for url in source["wp_api"]:

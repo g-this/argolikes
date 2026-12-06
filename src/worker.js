@@ -242,7 +242,7 @@ async function outagesPage(db) {
     <h2 class="section-head">Νερό &amp; ρεύμα — ανακοινώσεις</h2>
     <div class="group">${notices.results.length ? notices.results.map(noticeRow).join("") :
       `<p class="row muted">Καμία ανακοίνωση διακοπής τις τελευταίες 14 ημέρες.</p>`}</div>
-    <p class="note">Από ΔΕΥΑ Ναυπλιέων, ΔΕΥΑ Ερμιονίδας, Δήμο Ερμιονίδας, τοπικά και πανελλαδικά ειδησεογραφικά sites (μέσω Google News). Η πηγή κάθε ανακοίνωσης αναφέρεται δίπλα της.</p>
+    <p class="note">Από ΔΕΥΑ Άργους-Μυκηνών, ΔΕΥΑ Ναυπλιέων, ΔΕΥΑ Ερμιονίδας, Δήμο Ερμιονίδας, τοπικά και πανελλαδικά ειδησεογραφικά sites (μέσω Google News). Η πηγή κάθε ανακοίνωσης αναφέρεται δίπλα της.</p>
 
     <h2 class="section-head">Ποιότητα νερού — τελευταίες αναλύσεις</h2>
     ${Object.keys(byProvider).length ? Object.entries(byProvider).map(([provider, rows]) => `
