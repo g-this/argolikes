@@ -58,6 +58,7 @@ export default {
       if (path === "/kairos") return html(await weatherPage(env.DB));
       if (path === "/evdomada") return html(await weekPage(env.DB));
       if (path === "/sinema") return html(await showsPage(env.DB, url.searchParams.get("k")));
+      if (path === "/paralies") return html(await beachesPage(env.DB, url.searchParams.get("dimos"), url.searchParams.get("f")));
       if (path === "/dimos") return html(municipalitiesPage());
       if (path.startsWith("/dimos/")) {
         const mun = MUN_BY_SLUG[path.slice(7)];
@@ -100,6 +101,74 @@ export default {
     }
   },
 };
+
+// ---------- beaches ----------
+// March–October: the beaches tile shows on the front page and sea weather is kept fresh.
+function beachSeason(d = new Date()) {
+  const m = Number(todayAthens(d).slice(5, 7));
+  return m >= 3 && m <= 10;
+}
+
+const RATING_STARS = { "Εξαιρετική": "★★★", "Καλή": "★★", "Επαρκής": "★", "Ανεπαρκής": "✖" };
+const ddmm = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "";
+
+function beachRow(b, season) {
+  const samples = safeJson(b.samples) || [];
+  const info = safeJson(b.info) || {};
+  const w = season ? safeJson(b.weather) : null;
+  const last = samples[0];
+  const stars = RATING_STARS[b.rating];
+  const kicker = [stars && `${stars} ${b.rating}${b.rating_year ? ` (${b.rating_year})` : ""}`, info.type].filter(Boolean).join(" · ");
+  const water = last
+    ? `${last.ok ? "✅ Εντός ορίων" : "⚠️ Εκτός ορίων"} · δείγμα ${ddmm(last.date)}${last.date.slice(0, 4) !== todayAthens().slice(0, 4) ? `/${last.date.slice(2, 4)}` : ""}`
+    : "Χωρίς πρόσφατο δείγμα";
+  const wx = w && w.sea != null ? [
+    `🌊 ${r0(w.sea)}°${w.wave != null ? ` · κύμα ${w.wave.toFixed(1).replace(".", ",")} μ.` : ""}`,
+    w.wind_bft != null && `🌬️ ${w.wind_bft} Bf ${WIND_DIR[Math.round((w.wind_dir || 0) / 45) % 8]}`,
+    w.air != null && `${weatherOf(w.code, w.is_day ?? 1)[1]} ${r0(w.air)}°`,
+  ].filter(Boolean).join(" · ") : "";
+  const extras = [...(info.facilities || []).filter((f) => /WC|Ντους|Ναυαγοσ/i.test(f)), info.shade && /Ομπρ|Δέντρ/i.test(info.shade) ? "Σκιά" : "", info.amea ? "♿ ΑμεΑ" : ""]
+    .filter(Boolean).join(" · ");
+  const maps = `https://www.google.com/maps/search/?api=1&query=${b.lat},${b.lon}`;
+  return `<div class="row" id="${esc(b.code)}">
+    <span class="row-main">
+      ${kicker ? `<span class="row-kicker">${esc(kicker)}</span>` : ""}
+      <span class="row-title">${esc(b.name)}${b.blue_flag ? ` <span class="pill c-blue">Γαλάζια Σημαία</span>` : ""}</span>
+      <span class="row-sub${last && !last.ok ? " warn" : ""}">${esc(water)}</span>
+      ${wx ? `<span class="row-sub">${esc(wx)}</span>` : ""}
+      ${extras ? `<span class="row-sub muted">${esc(extras)}</span>` : ""}
+    </span>
+    <span class="actions"><a class="icon-btn" href="${esc(maps)}" rel="noopener" target="_blank" aria-label="Χάρτης ${esc(b.name)}">${ICON.map}</a></span>
+  </div>`;
+}
+
+async function beachesPage(db, dimos, filter) {
+  const season = beachSeason();
+  const { results } = await db.prepare("SELECT * FROM beaches ORDER BY municipality, lat DESC").all();
+  const mun = MUNICIPALITIES.find((m) => m.slug === dimos);
+  const blueOnly = filter === "blue";
+  const rows = results.filter((b) => (!mun || b.municipality === mun.slug) && (!blueOnly || b.blue_flag));
+  const groups = MUNICIPALITIES.map((m) => [m, rows.filter((b) => b.municipality === m.slug)])
+    .filter(([, list]) => list.length)
+    .map(([m, list]) => `<h2 class="section-head">${esc(m.name)}</h2><div class="group">${list.map((b) => beachRow(b, season)).join("")}</div>`)
+    .join("") || `<p class="empty">Δεν υπάρχουν ακόμη στοιχεία.</p>`;
+  const flags = results.filter((b) => b.blue_flag).length;
+  const lastDate = results.map((b) => (safeJson(b.samples) || [])[0]?.date).filter(Boolean).sort().pop();
+  const chipItems = [["", "Όλες"], ...MUNICIPALITIES.map((m) => [m.slug, m.short])];
+  const body = `
+    <nav class="chips" aria-label="Δήμοι">${chipItems.map(([slug, label]) =>
+      `<a class="chip" href="/paralies${slug ? `?dimos=${slug}` : ""}"${(mun?.slug || "") === slug && !blueOnly ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("")}
+      ${flags ? `<a class="chip" href="/paralies?f=blue"${blueOnly ? ' aria-current="page"' : ""}>🔵 Γαλάζιες Σημαίες</a>` : ""}</nav>
+    <p class="banner">${results.length} επίσημες ακτές κολύμβησης${flags ? ` · ${flags} με Γαλάζια Σημαία` : ""}${lastDate ? ` · τελευταίος έλεγχος νερού ${ddmm(lastDate)}/${lastDate.slice(2, 4)}` : ""}.
+      ${season ? "" : "Εκτός κολυμβητικής περιόδου: εμφανίζονται τα αποτελέσματα της τελευταίας περιόδου."}</p>
+    ${groups}
+    <p class="note">Ποιότητα νερού: δειγματοληψίες του <a href="https://bathingwaterprofiles.gr/" rel="noopener">Υπουργείου Περιβάλλοντος</a>
+      (περίπου μία τον μήνα, Μάιο–Οκτώβριο). «Εντός ορίων» σημαίνει E. coli έως 500 και εντερόκοκκοι έως 200 ανά 100 ml.
+      Τα αστέρια είναι η ετήσια αξιολόγηση της ακτής. Γαλάζιες Σημαίες: <a href="https://www.blueflag.gr/" rel="noopener">ΕΕΠΦ</a>.
+      Θάλασσα &amp; καιρός: Open-Meteo. Ακολουθείτε πάντα τη σήμανση στην παραλία.</p>`;
+  return layout({ title: "Παραλίες", heading: "Παραλίες", sub: "Νερό, Γαλάζιες Σημαίες, θάλασσα", body, path: "/paralies", active: "news",
+    description: "Οι παραλίες της Αργολίδας: ποιότητα νερού, Γαλάζιες Σημαίες, θερμοκρασία θάλασσας και κύμα." });
+}
 
 // ---------- data ----------
 function todayAthens(d = new Date()) {
@@ -164,6 +233,7 @@ async function homePage(db) {
     ${airStrip(common.weather)}
     ${eventsRow(events.results)}
     <nav class="tiles" aria-label="Περισσότερα">
+      ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
       <a class="tile" href="/sinema"><span>🎬</span>Σινεμά &amp; Θέατρο</a>
       <a class="tile" href="/xartis"><span>🗺️</span>Χάρτης</a>
       <a class="tile" href="/evdomada"><span>🗞️</span>Η εβδομάδα</a>
@@ -960,7 +1030,7 @@ async function categoryPage(db, cat, slug, page) {
 async function sitemap(db) {
   const { results } = await db.prepare(`SELECT id, published_at FROM articles WHERE status = 'published'
                                         ORDER BY published_at DESC LIMIT 5000`).all();
-  const fixed = ["/", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
+  const fixed = ["/", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
     ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/eidopoiiseis",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`)];
   const urls = [...fixed.map((p) => `<url><loc>${SITE.url}${p}</loc></url>`),

@@ -72,6 +72,16 @@ const w = sqlite.prepare("INSERT INTO weather VALUES (?,?,?,?,?,?,?)");
  ["Λυγουριό", "epidavrou", 12.8, 3, 15, 7], ["Κρανίδι", "ermionidas", 15.6, 61, 16, 11],
  ["Αχλαδόκαμπος", "argous-mykinon", 7.4, 3, 10, 2], ["Πόρτο Χέλι", "ermionidas", 16.1, 2, 17, 12]]
   .forEach((r) => w.run(...r, iso(0)));
+// Beaches (FICTIONAL sample values).
+const bs = sqlite.prepare("INSERT INTO beaches (code,name,municipality,lat,lon,blue_flag,rating,rating_year,samples,info,weather,water_at,profile_at,updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+[["GRBW039236078101", "Κονδύλι", "nafplieon", 37.5287, 22.9373, 1, "Εξαιρετική", true],
+ ["GRBW039236082101", "Τολό 1", "nafplieon", 37.5268, 22.8670, 0, "Εξαιρετική", true],
+ ["GRBW039233002101", "Κιβέρι", "argous-mykinon", 37.5255, 22.7309, 0, "Καλή", false],
+ ["GRBW039235045101", "Πόρτο Χέλι", "ermionidas", 37.3269, 23.1509, 0, "Εξαιρετική", true]]
+  .forEach(([code, name, m, lat, lon, flag, rating, ok]) => bs.run(code, name, m, lat, lon, flag, rating, 2025,
+    JSON.stringify([{ date: "2026-10-12", ecoli: ok ? 12 : 820, entero: ok ? 4 : 90, ok }]),
+    JSON.stringify({ type: "Άμμος", facilities: ["WC", "Ντους"], shade: "Ομπρέλες", amea: flag === 1 }),
+    JSON.stringify({ air: 24, code: 1, is_day: 1, wind_bft: 3, wind_dir: 300, sea: 21.4, wave: 0.3 }), iso(0), iso(0), iso(0)));
 const wd = sqlite.prepare("INSERT INTO weather_detail VALUES (?,?,?)");
 const hrs = (base, code) => Array.from({ length: 12 }, (_, i) => ({ t: `${String((13 + i) % 24).padStart(2, "0")}:00`,
   temp: base - Math.round(i / 3), code: i < 4 ? code : 3, pop: i < 4 ? 70 : 20, day: 13 + i < 17 ? 1 : 0 }));

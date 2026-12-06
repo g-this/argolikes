@@ -674,3 +674,47 @@ class WholeArgolida(unittest.TestCase):
                 q = unquote(s["feed"])
                 self.assertIn("Κιβέρι", q)
                 self.assertIn('"Πόρτο Χέλι"', q)
+
+
+SAMPLES_HTML = """<table><tr><th>Ημερομηνία Δειγματοληψίας</th><th>Κολοβακτηρίδια</th><th>Εντερόκοκκοι</th></tr>
+<tr><td class="views-field-field-sample-date"><a href="/el/eperservice/218567/X">12-10-2026</a> </td>
+<td class="views-field-field-concec">92 </td><td class="views-field-field-concie">5 </td></tr>
+<tr><td class="views-field-field-sample-date"><a href="/el/eperservice/218566/X">14-09-2026</a></td>
+<td class="views-field-field-concec">&lt;1</td><td class="views-field-field-concie">640</td></tr></table>"""
+RATING_HTML = "<table><tr><th>Έτος</th><th>Αξιολόγηση</th></tr><tr><td>2024</td><td>Εξαιρετική</td></tr>" \
+              "<tr><td>2022</td><td>Καλή</td></tr></table>"
+PROFILE_HTML = """<div class="field field--name-field-coast-type"><div class="field__label">Έιδος Ακτής</div>
+<div class="field__item">Βότσαλο</div></div>
+<div class="field field--name-field-coast-infrastructure"><div class="field__label">Υποδομές</div>
+<div class="field__items"><div class="field__item">WC</div><div class="field__item">Ντους</div></div></div>
+<div class="field field--name-field-coast-shadow"><div class="field__label">Σκίαση</div><div class="field__item">Ομπρέλες</div></div>
+<div class="field field--name-field-coast-disabled-access"><div class="field__label">ΑΜΕΑ</div><div class="field__item">ΝΑΙ</div></div>"""
+
+
+class Beaches(unittest.TestCase):
+    def test_samples(self):
+        from beaches import parse_samples
+        s = parse_samples(SAMPLES_HTML)
+        self.assertEqual(s[0], {"date": "2026-10-12", "ecoli": 92, "entero": 5, "ok": True})
+        self.assertEqual(s[1], {"date": "2026-09-14", "ecoli": 0, "entero": 640, "ok": False})
+
+    def test_rating_and_profile(self):
+        from beaches import parse_profile, parse_rating
+        self.assertEqual(parse_rating(RATING_HTML), ("Εξαιρετική", 2024))
+        self.assertEqual(parse_profile(PROFILE_HTML),
+                         {"type": "Βότσαλο", "facilities": ["WC", "Ντους"], "shade": "Ομπρέλες", "amea": True})
+
+    def test_config(self):
+        from config import BEACHES, BLUE_FLAGS
+        codes = {b[0] for b in BEACHES}
+        self.assertEqual(len(codes), len(BEACHES))
+        for year, flagged in BLUE_FLAGS.items():
+            self.assertTrue(set(flagged) <= codes, year)
+        self.assertEqual({b[2] for b in BEACHES}, {"argous-mykinon", "nafplieon", "epidavrou", "ermionidas"})
+
+    def test_alert_only_for_recent_bad_sample(self):
+        from beaches import alert_sample
+        bad = {"date": "2026-07-10", "ecoli": 900, "entero": 10, "ok": False}
+        self.assertEqual(alert_sample([bad], today="2026-07-15"), bad)
+        self.assertIsNone(alert_sample([bad], today="2026-08-15"))          # too old
+        self.assertIsNone(alert_sample([dict(bad, ok=True)], today="2026-07-15"))

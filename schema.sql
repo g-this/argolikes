@@ -193,3 +193,21 @@ CREATE TABLE IF NOT EXISTS shows (
   fetched_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS shows_date ON shows (date, time);
+
+-- Official bathing beaches: samples, yearly rating, profile, Blue Flag, sea weather (JSON fields).
+CREATE TABLE IF NOT EXISTS beaches (
+  code          TEXT PRIMARY KEY,          -- sampling point code, e.g. GRBW039236079101
+  name          TEXT NOT NULL,
+  municipality  TEXT NOT NULL,
+  lat           REAL,
+  lon           REAL,
+  blue_flag     INTEGER NOT NULL DEFAULT 0,
+  rating        TEXT,                      -- latest yearly rating (Εξαιρετική/Καλή/Επαρκής/Ανεπαρκής)
+  rating_year   INTEGER,
+  samples       TEXT,                      -- JSON, newest first: [{date, ecoli, entero, ok}]
+  info          TEXT,                      -- JSON: {type, facilities[], shade, amea}
+  weather       TEXT,                      -- JSON: {air, code, is_day, wind_bft, wind_dir, sea, wave}
+  water_at      TEXT,
+  profile_at    TEXT,
+  updated       TEXT NOT NULL
+);

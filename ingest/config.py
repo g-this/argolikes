@@ -6,7 +6,7 @@ HTTP_TIMEOUT = 25
 # How often each kind of data is refreshed (minutes). The workflow runs every 15'.
 REFRESH_MINUTES = {"news": 15, "quakes": 15, "pharmacies": 60, "weather": 15, "namedays": 60,
                    "power": 60, "water_tests": 360, "push": 0,
-                   "fuel": 360, "geo": 60, "venues": 360}
+                   "fuel": 360, "geo": 60, "venues": 360, "beaches": 60}
 
 # Max new articles summarised per run (keeps Gemini usage inside the free tier).
 MAX_NEW_ARTICLES_PER_RUN = 10
@@ -398,3 +398,52 @@ VENUES = [
     {"key": "nafplionfestival", "name": "Φεστιβάλ Ναυπλίου", "town": "Ναύπλιο",
      "url": "https://www.nafplionfestival.gr/", "months": [5, 6, 7]},
 ]
+
+
+# Official bathing waters (Ministry of Environment, bathingwaterprofiles.gr): sampling point code,
+# beach name, municipality, lat/lon and the site's node id (for the yearly rating page).
+BATHING_SITE = "https://bathingwaterprofiles.gr"
+BEACHES = [
+    # code, name, municipality, lat, lon, nid
+    ("GRBW039233003101", "Μύλοι", "argous-mykinon", 37.5569, 22.7178, 3064),
+    ("GRBW039233002101", "Κιβέρι", "argous-mykinon", 37.5255, 22.7309, 3065),
+    ("GRBW039233001101", "Αλμυρός – Τημένιο", "argous-mykinon", 37.5791, 22.7365, 3040),
+    ("GRBW039236079101", "Αρβανιτιά", "nafplieon", 37.5631, 22.7992, 3036),
+    ("GRBW039236075101", "Μπανιέρες", "nafplieon", 37.5654, 22.7931, 3038),
+    ("GRBW039236077101", "Ναυτικός Όμιλος", "nafplieon", 37.5651, 22.7932, 3039),
+    ("GRBW039236076101", "Καραθώνας", "nafplieon", 37.5425, 22.8224, 3037),
+    ("GRBW039236082101", "Τολό 1", "nafplieon", 37.5268, 22.8670, 3769),
+    ("GRBW039236072101", "Τολό 2", "nafplieon", 37.5179, 22.8587, 3768),
+    ("GRBW039236073101", "Πλάκα - Γλυφός - Μελισσινού - Καστράκι", "nafplieon", 37.5319, 22.8920, 3043),
+    ("GRBW039236080101", "Βιβάρι", "nafplieon", 37.5366, 22.9192, 3041),
+    ("GRBW039236078101", "Κονδύλι", "nafplieon", 37.5287, 22.9373, 3042),
+    ("GRBW039236074101", "Κάντια 1", "nafplieon", 37.5180, 22.9674, 3767),
+    ("GRBW039236083101", "Κάντια 2", "nafplieon", 37.5154, 22.9781, 3755),
+    ("GRBW039236081101", "Ίρια", "nafplieon", 37.5048, 22.9858, 3044),
+    ("GRBW039234033101", "Νέα Επίδαυρος", "epidavrou", 37.6730, 23.1513, 3051),
+    ("GRBW039234028101", "Πολεμάρχα", "epidavrou", 37.6555, 23.1639, 3050),
+    ("GRBW039234031101", "Καλαμάκι", "epidavrou", 37.6416, 23.1617, 3048),
+    ("GRBW039234029101", "Βαγιωνιά", "epidavrou", 37.6411, 23.1592, 3045),
+    ("GRBW039234032101", "Νησί", "epidavrou", 37.6364, 23.1614, 3049),
+    ("GRBW039234030101", "Γιαλάσι", "epidavrou", 37.6197, 23.1571, 3046),
+    ("GRBW039235036101", "Λεπίτσα", "ermionidas", 37.4108, 23.1131, 3057),
+    ("GRBW039235035101", "Παναγίτσα", "ermionidas", 37.3902, 23.1006, 3060),
+    ("GRBW039235039101", "Κορακιά", "ermionidas", 37.3645, 23.0750, 3933),
+    ("GRBW039235045101", "Πόρτο Χέλι", "ermionidas", 37.3269, 23.1509, 3062),
+    ("GRBW039235043101", "Ντρασίζα", "ermionidas", 37.3235, 23.1557, 3059),
+    ("GRBW039235128101", "Τζέμι", "ermionidas", 37.3227, 23.1796, 4141),
+    ("GRBW039235129101", "Κουνούπι", "ermionidas", 37.3091, 23.1952, 4142),
+    ("GRBW039235040101", "Χινίτσα", "ermionidas", 37.3051, 23.1448, 3061),
+    ("GRBW039235041101", "Κόστα", "ermionidas", 37.2954, 23.1593, 3058),
+    ("GRBW039235047101", "Πόρτο Χέλι-Λιμανάκια", "ermionidas", 37.2953, 23.1842, 3063),
+    ("GRBW039235037101", "Λεύκες", "ermionidas", 37.3768, 23.2245, 3054),
+    ("GRBW039235044101", "Μπίστι", "ermionidas", 37.3841, 23.2539, 3055),
+    ("GRBW039235038101", "Δάρδεζα", "ermionidas", 37.4068, 23.2706, 3052),
+    ("GRBW039235034101", "Κουβέρτα", "ermionidas", 37.3539, 23.2482, 3053),
+    ("GRBW039235042101", "Πλέπι - Porto Hydra", "ermionidas", 37.4132, 23.3536, 3056),
+]
+# Blue Flags (ΕΕΠΦ, announced every May): year -> sampling point codes. Update each May.
+BLUE_FLAGS = {
+    2026: ["GRBW039236078101", "GRBW039236073101"],  # Κονδύλι, Πλάκα (Δήμος Ναυπλιέων)
+}
+BEACH_SEASON = range(3, 11)  # March–October: page linked from the front page, sea weather kept fresh
