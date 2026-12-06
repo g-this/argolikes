@@ -165,6 +165,20 @@ class Power(unittest.TestCase):
         self.assertEqual(rows[0]["start_iso"], "2026-12-05T08:00")
         self.assertEqual(rows[1]["municipality"], "argous-mykinon")
 
+    def test_real_deddie_format(self):
+        """ΔΕΔΔΗΕ uses 12-hour times with πμ/μμ and the old (pre-2011) municipality names."""
+        from power import parse_rows
+        rows = parse_rows([
+            ["6/12/2026 7:30:00 πμ", "6/12/2026 3:30:00 μμ", "ΑΣΙΝΗΣ", "Δρέπανο", "538", "Κατασκευές"],
+            ["7/12/2026 12:00:00 μμ", "7/12/2026 12:30:00 μμ", "ΚΡΑΝΙΔΙΟΥ", "Πορτοχέλι", "539", "Λειτουργία"],
+            ["8/12/2026 12:15:00 πμ", "8/12/2026 2:00:00 πμ", "ΛΥΡΚΕΙΑΣ", "Σχινοχώρι", "540", "Λειτουργία"],
+            ["6/12/2026 8:00:00 πμ", "6/12/2026 1:00:00 μμ", "ΥΔΡΑΣ", "Ύδρα", "541", "Λειτουργία"],
+        ])
+        self.assertEqual([r["municipality"] for r in rows], ["nafplieon", "ermionidas", "argous-mykinon"])
+        self.assertEqual((rows[0]["start_iso"], rows[0]["end_iso"]), ("2026-12-06T07:30", "2026-12-06T15:30"))
+        self.assertEqual(rows[1]["start_iso"], "2026-12-07T12:00")  # 12 μμ = noon
+        self.assertEqual(rows[2]["start_iso"], "2026-12-08T00:15")  # 12 πμ = midnight
+
 
 class WaterTests(unittest.TestCase):
     FEED = """<?xml version="1.0" encoding="UTF-8"?><rss><channel>
@@ -218,6 +232,18 @@ class Duplicates(unittest.TestCase):
         self.assertIsNone(duplicate_id({"duplicate_of": 0}, recent))
         self.assertIsNone(duplicate_id({"duplicate_of": 7}, recent))  # out of range -> not a duplicate
 
+    def test_similar_titles_caught_without_ai(self):
+        """The AI said 0, but the titles are the same story worded differently."""
+        from news import duplicate_id, similar_title
+        recent = [{"id": "n1", "title": "Γιορτή του Αγίου Νικολάου στο Ναύπλιο με λιτανεία"}]
+        self.assertEqual(duplicate_id({"duplicate_of": 0, "title": "Λιτανεία για τον Άγιο Νικόλαο στο Ναύπλιο"},
+                                      recent), "n1")
+        # a real new development, or a similar thing elsewhere, is not a duplicate
+        self.assertFalse(similar_title("Κλειστός ο δρόμος προς το Ναύπλιο", "Ανοιχτός ξανά ο δρόμος προς το Ναύπλιο"))
+        self.assertFalse(similar_title("Παγετός στην Αργολίδα την Κυριακή", "Πυρκαγιά στην Αργολίδα την Κυριακή"))
+        self.assertFalse(similar_title("Γιορτή του Αγίου Νικολάου στο Κρανίδι",
+                                       "Γιορτή του Αγίου Νικολάου στο Ναύπλιο με λιτανεία"))
+
     def test_second_weather_story_is_skipped(self):
         """Two outlets, same forecast: the first is published, the second skipped as duplicate."""
         import news
@@ -228,6 +254,9 @@ class Duplicates(unittest.TestCase):
 
             def existing_ids(self, ids):
                 return set()
+
+            def get_meta(self, key):
+                return None
 
             def query(self, sql, params=None):
                 if sql.startswith("INSERT"):
@@ -279,6 +308,28 @@ class GeminiRetry(unittest.TestCase):
             {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "23s"}]}})
         self.assertEqual(retry_delay(r), 23.0)
         self.assertIsNone(retry_delay(R({"error": {"code": 429}})))
+
+    def test_daily_quota_detected(self):
+        from summarize import _rate_limited
+
+        class R:
+            text = ""
+            def __init__(self, body): self.body = body
+            def json(self): return self.body
+
+        daily = R({"error": {"details": [{"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [
+            {"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}})
+        minute = R({"error": {"details": [{"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [
+            {"quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]}]}})
+        self.assertTrue(_rate_limited(daily).daily)
+        self.assertFalse(_rate_limited(minute).daily)
+
+    def test_next_quota_reset_is_after_pacific_midnight(self):
+        from datetime import datetime, timezone
+        from news import next_quota_reset
+        # 10:00 Athens (08:00 UTC) on 6 Dec = 00:00 PST 6 Dec -> next reset 00:05 PST 7 Dec = 08:05 UTC
+        self.assertEqual(next_quota_reset(datetime(2026, 12, 6, 8, 0, tzinfo=timezone.utc)), "2026-12-07T08:05:00Z")
+        self.assertEqual(next_quota_reset(datetime(2026, 12, 6, 7, 0, tzinfo=timezone.utc)), "2026-12-06T08:05:00Z")
 
 
 class Prefilter(unittest.TestCase):

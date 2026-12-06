@@ -17,7 +17,25 @@ URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generate
 
 
 class RateLimited(Exception):
-    """Gemini quota hit; stop this run and continue next time."""
+    """Gemini quota hit; stop this run and continue next time. daily=True: per-day quota used up."""
+
+    def __init__(self, reason: str, daily: bool = False):
+        super().__init__(reason)
+        self.daily = daily
+
+
+def quota_ids(r: requests.Response) -> list[str]:
+    """quotaId values from Gemini's QuotaFailure (e.g. 'GenerateRequestsPerDayPerProjectPerModel-FreeTier')."""
+    try:
+        return [v.get("quotaId", "") for d in r.json()["error"]["details"]
+                if d.get("@type", "").endswith("QuotaFailure") for v in d.get("violations", [])]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def _rate_limited(r: requests.Response) -> RateLimited:
+    ids = quota_ids(r)
+    return RateLimited(", ".join(ids) or r.text[:200], daily=any("PerDay" in i for i in ids))
 
 
 SCHEMA = {
@@ -73,7 +91,9 @@ You receive one article from another news site. Return JSON only.
    If this article covers the same event or the same topic as one of them, return that number;
    otherwise 0. Count as the same: the same incident reported by another outlet (e.g. one fire,
    one accident), the same weather forecast or weather period (several forecasts for the same days
-   are ONE story), the same announcement or event. NOT the same: a similar event in a different
+   are ONE story), the same announcement or event. A feast day or celebration (e.g. the feast of
+   Άγιος Νικόλαος) is ONE story per town: its programme, liturgy, procession, the mayor's wishes and
+   reports afterwards are all the same story. NOT the same: a similar event in a different
    place (e.g. a church feast in Argos and another in Nafplio), or a real new development of an
    earlier story (e.g. a road that was closed has now reopened).
 """
@@ -122,13 +142,13 @@ def summarize(source_title: str, source_text: str, feedback: str | None = None,
     r = _post(body)
     if r.status_code == 429:  # per-minute limit: wait as long as Gemini asks, then try once more
         wait = retry_delay(r)
-        if wait is None or wait > MAX_RETRY_WAIT:
-            raise RateLimited(r.text[:200])  # daily limit or long wait: stop, continue next run
+        if wait is None or wait > MAX_RETRY_WAIT or _rate_limited(r).daily:
+            raise _rate_limited(r)  # daily limit or long wait: stop, continue next run
         print(f"[news] Gemini asked to wait {wait:.0f}s")
         time.sleep(wait)
         r = _post(body)
         if r.status_code == 429:
-            raise RateLimited(r.text[:200])
+            raise _rate_limited(r)
     r.raise_for_status()
     time.sleep(DELAY_SECONDS)
     text = r.json()["candidates"][0]["content"]["parts"][0]["text"]

@@ -1,8 +1,9 @@
 """News pipeline: feeds -> new items -> AI summary -> copy check -> D1."""
+import re
 from datetime import datetime, timedelta, timezone
 
 import originality
-from config import MAX_NEW_ARTICLES_PER_RUN, SOURCES, mentions_argolida
+from config import MAX_NEW_ARTICLES_PER_RUN, SOURCES, _norm, find_locality, mentions_argolida
 from feeds import fetch_article_text, fetch_feed
 from summarize import MODEL, RateLimited, summarize
 
@@ -14,6 +15,17 @@ INSERT = """INSERT OR IGNORE INTO articles
 (id, url, source, source_name, published_at, fetched_at, status, skip_reason,
  title, summary, category, municipality, place, event_date, ai_model)
 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"""
+
+
+PAUSE_KEY = "gemini_pause_until"
+
+
+def next_quota_reset(now: datetime) -> str:
+    """Gemini daily quotas reset at midnight Pacific time; returned as UTC ISO."""
+    from zoneinfo import ZoneInfo
+    pt = now.astimezone(ZoneInfo("America/Los_Angeles"))
+    reset = (pt + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
+    return reset.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _now() -> str:
@@ -30,10 +42,35 @@ def _store(db, src: dict, item: dict, status: str, reason: str | None = None, ai
     ])
 
 
+STOPWORDS = {"στην", "στον", "στις", "στους", "στα", "απο", "για", "και", "μετα", "προς", "οπου", "την",
+             "του", "των", "τον", "της", "τις", "τους", "που", "ενα", "ενας", "μια", "μια", "οπως", "ειναι",
+             "σημερα", "αυριο", "μεχρι", "κατα", "λογω"}
+STOPWORDS = {_norm(w) for w in STOPWORDS}  # _norm turns final ς into σ
+
+
+def _stems(title: str) -> set[str]:
+    """4-letter stems of the meaningful words ('Αγίου Νικολάου' and 'Άγιο Νικόλαο' -> αγιο, νικο)."""
+    words = re.findall(r"\w+", _norm(title))
+    return {w[:4] for w in words if len(w) >= 4 and w not in STOPWORDS}
+
+
+def similar_title(a: str, b: str) -> bool:
+    """Same story worded differently: at least 3 shared stems, covering 75% of the shorter title,
+    and not two different towns (a feast in Κρανίδι and one in Ναύπλιο are two stories)."""
+    pa, pb = find_locality(a), find_locality(b)
+    if pa and pb and pa != pb:
+        return False
+    sa, sb = _stems(a), _stems(b)
+    shared = len(sa & sb)
+    return shared >= 3 and shared >= 0.75 * min(len(sa), len(sb))
+
+
 def duplicate_id(ai: dict, recent: list[dict]) -> str | None:
-    """Article id the AI says this repeats (duplicate_of is 1-based into `recent`), else None."""
+    """Article id this repeats: the AI's duplicate_of (1-based into `recent`), else a near-identical title."""
     n = ai.get("duplicate_of") or 0
-    return recent[n - 1]["id"] if isinstance(n, int) and 1 <= n <= len(recent) else None
+    if isinstance(n, int) and 1 <= n <= len(recent):
+        return recent[n - 1]["id"]
+    return next((r["id"] for r in recent if similar_title(ai.get("title", ""), r["title"])), None)
 
 
 def _outage_pointer(src: dict) -> dict:
@@ -75,11 +112,20 @@ def run(db) -> dict:
 
     # Stories already on the site, so the AI can spot the same story from another outlet.
     since = (datetime.now(timezone.utc) - timedelta(hours=DUPLICATE_WINDOW_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    recent = db.query("SELECT id, title FROM articles WHERE status = 'published' AND published_at >= ? "
-                      "ORDER BY published_at DESC LIMIT 40", [since])
+    # Upcoming events count too, even if they were announced days ago (feasts get announced repeatedly).
+    recent = db.query("SELECT id, title FROM articles WHERE status = 'published' AND "
+                      "(published_at >= ? OR event_date >= date('now')) "
+                      "ORDER BY published_at DESC LIMIT 60", [since])
+
+    paused = db.get_meta(PAUSE_KEY)
+    paused = paused if paused and paused > _now() else None
+    if paused:
+        print(f"[news] Gemini daily quota used up; AI paused until {paused} UTC")
 
     stats = {"published": 0, "skipped": 0}
     for src, item in new[:MAX_NEW_ARTICLES_PER_RUN]:
+        if paused and not src.get("outage_feed_category"):
+            continue  # needs AI; wait for the quota reset (utility notices may still be image-only pointers)
         text = item["text"]
         if src.get("allow_short_text"):
             text = f"{item['title']}. {text}"  # headline + snippet is all we get
@@ -99,6 +145,8 @@ def run(db) -> dict:
                 stats["skipped"] += 1
             continue
 
+        if paused:
+            continue
         try:
             titles = [r["title"] for r in recent]
             ai = summarize(item["title"], text, recent=titles)
@@ -107,8 +155,12 @@ def run(db) -> dict:
                 print(f"[news] copy check failed, retrying: {problem}")
                 ai = summarize(item["title"], text, feedback=problem, recent=titles)
                 problem = originality.check(ai["title"], ai["summary"], item["title"], text)
-        except RateLimited:
-            print("[news] Gemini rate limit reached; continuing next run")
+        except RateLimited as e:
+            print(f"[news] Gemini rate limit reached ({e}); continuing next run")
+            if e.daily:
+                paused = next_quota_reset(datetime.now(timezone.utc))
+                db.set_meta(PAUSE_KEY, paused)
+                print(f"[news] daily quota: AI paused until {paused} UTC")
             break
         except Exception as e:
             print(f"[news] AI failed for {item['url']}: {e}")
