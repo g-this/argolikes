@@ -78,7 +78,8 @@ You receive one article from another news site. Return JSON only.
      place and funeral details if stated. Do not name or describe relatives.
 5. category: one of the allowed values.
    - "Έκτακτο" ONLY for an immediate danger or disruption to people in or near Argolida:
-     earthquake, wildfire, flood, severe weather warning, 112 message, evacuation, closed road.
+     earthquake, wildfire, flood, severe weather warning, 112 message, evacuation, closed road,
+     schools closed or opening late in Argolida (snow, storm, heat, damage) — name which schools/areas and when.
      Also for such events outside Argolida (e.g. a strong earthquake near Athens) if the article
      says they were felt in or affect Argolida.
    - Also "Έκτακτο": a 112 message sent for an area of Argolida, and a fire-risk forecast that puts

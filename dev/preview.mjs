@@ -95,6 +95,25 @@ const qk = sqlite.prepare("INSERT INTO quakes VALUES (?,?,?,?,?,?,?)");
  ["q3", 70, 3.7, 15, 112, "Σεισμός 3,7 — 112 χλμ. νοτίως του Ναυπλίου"]]
   .forEach(([id, h, m, d, km, t]) => qk.run(id, iso(h), m, d, km, t, "https://www.seismicportal.eu/"));
 
+// PREVIEW_ADMIN=1 node dev/preview.mjs  -> /admin works locally with a fake Cloudflare Access login.
+const adminEnv = {};
+let adminToken = null;
+if (process.env.PREVIEW_ADMIN) {
+  const { subtle } = globalThis.crypto;
+  const kp = await subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+  const jwk = { ...(await subtle.exportKey("jwk", kp.publicKey)), kid: "dev" };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, ...r) => String(u).includes("/cdn-cgi/access/certs") ? new Response(JSON.stringify({ keys: [jwk] })) : realFetch(u, ...r);
+  const b64u = (x) => Buffer.from(x).toString("base64url");
+  const h = b64u(JSON.stringify({ alg: "RS256", kid: "dev" }));
+  const pl = b64u(JSON.stringify({ aud: ["dev"], iss: "https://dev.cloudflareaccess.com", exp: Date.now() / 1000 + 86400, email: "preview@local" }));
+  adminToken = `${h}.${pl}.${b64u(await subtle.sign("RSASSA-PKCS1-v1_5", kp.privateKey, new TextEncoder().encode(`${h}.${pl}`)))}`;
+  Object.assign(adminEnv, { ACCESS_TEAM: "dev", ACCESS_AUD: "dev" });
+  sqlite.prepare("INSERT INTO tips (created_at, message, area, contact) VALUES (?,?,?,?)").run(iso(1), "Πεσμένο δέντρο στον δρόμο προς Τολό, κλείνει τη μία λωρίδα.", "Τολό", "6900000000");
+  sqlite.prepare("INSERT INTO businesses (name, category, municipality, place, phone, contact, approved, featured, created_at) VALUES (?,?,?,?,?,?,0,0,?)")
+    .run("Φούρνος Παράδειγμα", "Καταστήματα", "epidavrou", "Λυγουριό", "2753000002", "owner@example.gr", iso(2));
+}
+
 const port = Number(process.argv[2] || 8787);
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
@@ -109,8 +128,10 @@ createServer(async (req, res) => {
   }
   const chunks = [];
   for await (const c of req) chunks.push(c);
-  const init = { method: req.method, headers: req.headers };
+  const headers = { ...req.headers };
+  if (adminToken && url.pathname.startsWith("/admin")) { headers["cf-access-jwt-assertion"] = adminToken; headers.origin ||= `http://localhost:${port}`; }
+  const init = { method: req.method, headers };
   if (!["GET", "HEAD"].includes(req.method)) init.body = Buffer.concat(chunks);
-  const r = await worker.fetch(new Request(url, init), { DB, VAPID_PUBLIC_KEY: "BPreviewOnlyNotARealKey" });
+  const r = await worker.fetch(new Request(url, init), { DB, VAPID_PUBLIC_KEY: "BPreviewOnlyNotARealKey", ...adminEnv });
   res.writeHead(r.status, Object.fromEntries(r.headers)).end(await r.text());
 }).listen(port, () => console.log(`preview on http://localhost:${port}`));

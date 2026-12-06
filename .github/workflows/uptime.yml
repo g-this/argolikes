@@ -1,0 +1,21 @@
+name: uptime
+
+# Checks every 30 minutes that argolikes.gr answers. A failed run makes GitHub email you.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Front page
+        run: |
+          for i in 1 2 3; do   # three tries a minute apart, so one hiccup doesn't email you
+            if curl -fsS --max-time 20 https://argolikes.gr/ | grep -q "argolikes"; then echo "up"; exit 0; fi
+            sleep 60
+          done
+          echo "::error title=argolikes.gr is down::The front page did not answer 3 times in a row"
+          exit 1

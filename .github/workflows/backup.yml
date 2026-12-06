@@ -1,0 +1,38 @@
+name: backup
+
+# Weekly encrypted copy of the database, kept 90 days as a workflow artifact.
+# The repository is public, so the file is encrypted with the BACKUP_PASSWORD secret
+# (it contains reader tips and contact details). Restore steps: ΟΔΗΓΙΕΣ.md -> "Αντίγραφα ασφαλείας".
+on:
+  schedule:
+    - cron: "17 2 * * 0"    # Sundays 02:17 UTC
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check password secret
+        env:
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+        run: test -n "$BACKUP_PASSWORD" || { echo "::error::Add the BACKUP_PASSWORD secret first"; exit 1; }
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          wranglerVersion: "4.171.0"
+          command: d1 export argolida-news --remote --output=backup.sql
+      - name: Encrypt
+        env:
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+        run: |
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in backup.sql -out "argolikes-$(date -u +%F).sql.enc" -pass env:BACKUP_PASSWORD
+          rm backup.sql
+          ls -l *.sql.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: argolikes-db-backup
+          path: "*.sql.enc"
+          retention-days: 90
