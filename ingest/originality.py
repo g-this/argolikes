@@ -13,7 +13,9 @@ def _words(s: str) -> list[str]:
 
 
 def _ngrams(words: list[str], n: int) -> set[tuple]:
-    return {tuple(words[i : i + n]) for i in range(len(words) - n + 1)}
+    """Word runs, except those with 2+ numbers: dates and times ('7 Δεκεμβρίου 2026 στις 19:30') are facts."""
+    runs = (tuple(words[i : i + n]) for i in range(len(words) - n + 1))
+    return {g for g in runs if sum(w.isdigit() for w in g) < 2}
 
 
 def shared_run(ours: str, source: str, n: int) -> str | None:

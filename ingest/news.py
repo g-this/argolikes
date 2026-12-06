@@ -2,6 +2,8 @@
 import re
 from datetime import datetime, timedelta, timezone
 
+import requests
+
 import originality
 from config import MAX_NEW_ARTICLES_PER_RUN, SOURCES, _norm, find_locality, mentions_argolida
 from feeds import fetch_article_text, fetch_feed
@@ -17,7 +19,7 @@ INSERT = """INSERT OR IGNORE INTO articles
 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"""
 
 
-PAUSE_KEY = "gemini_pause_until"
+PAUSE_KEY = f"gemini_pause_until:{MODEL}"  # per model: switching GEMINI_MODEL resumes at once
 
 
 def next_quota_reset(now: datetime) -> str:
@@ -123,6 +125,7 @@ def run(db) -> dict:
         print(f"[news] Gemini daily quota used up; AI paused until {paused} UTC")
 
     stats = {"published": 0, "skipped": 0}
+    outages = 0  # consecutive Gemini timeouts / 5xx
     for src, item in new[:MAX_NEW_ARTICLES_PER_RUN]:
         if paused and not src.get("outage_feed_category"):
             continue  # needs AI; wait for the quota reset (utility notices may still be image-only pointers)
@@ -165,7 +168,14 @@ def run(db) -> dict:
             break
         except Exception as e:
             print(f"[news] AI failed for {item['url']}: {e}")
+            transient = isinstance(e, (requests.Timeout, requests.ConnectionError)) or (
+                isinstance(e, requests.HTTPError) and e.response is not None and e.response.status_code >= 500)
+            outages = outages + 1 if transient else 0
+            if outages >= 2:
+                print("[news] Gemini is not responding; stopping this run, retrying next run")
+                break
             continue  # retry next run
+        outages = 0
 
         if problem:
             _store(db, src, item, "skipped", f"copy_check: {problem}", ai=ai)

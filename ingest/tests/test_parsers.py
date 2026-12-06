@@ -437,3 +437,50 @@ class OwnerAlerts(unittest.TestCase):
         db = DB("2026-12-05T09:00:00Z")
         self.assertIn("No new articles", stale_alert(db, now))
         self.assertIsNone(stale_alert(db, now))  # same day: no second email
+
+
+class FixesAfterLiveRun(unittest.TestCase):
+    def test_dates_and_times_are_not_copying(self):
+        from originality import check
+        src = "Η εκδήλωση θα πραγματοποιηθεί τη Δευτέρα 7 Δεκεμβρίου 2026 στις 19:30 στο δημαρχείο."
+        ours = "Ενημερωτική συνάντηση γίνεται τη Δευτέρα 7 Δεκεμβρίου 2026 στις 19:30 στο Ναύπλιο."
+        self.assertIsNone(check("Συνάντηση στο Ναύπλιο", ours, "Εκδήλωση", src))
+        # a real copied sentence is still caught
+        self.assertIsNotNone(check("x", "Η εκδήλωση θα πραγματοποιηθεί στην αίθουσα του δημοτικού συμβουλίου με ελεύθερη είσοδο",
+                                   "y", "Η εκδήλωση θα πραγματοποιηθεί στην αίθουσα του δημοτικού συμβουλίου με ελεύθερη είσοδο"))
+
+    def test_pause_is_per_model(self):
+        """Switching GEMINI_MODEL must not wait for the old model's quota reset."""
+        import news
+        self.assertIn(news.MODEL, news.PAUSE_KEY)
+
+    def test_gemini_outage_stops_run_early(self):
+        """Timeouts/503 twice in a row: stop instead of waiting 60 s on every article."""
+        import news, requests
+
+        class DB:
+            def __init__(s): s.stored = []
+            def existing_ids(s, ids): return set()
+            def get_meta(s, k): return None
+            def query(s, sql, params=None):
+                if sql.startswith("INSERT"): s.stored.append(params[6])
+                return []
+
+        long = "Κείμενο για εκδήλωση στο Ναύπλιο με αρκετές λέξεις. " * 10
+        items = [{"id": str(i), "url": f"https://a/{i}", "title": f"Θέμα {i} Ναύπλιο", "published_at": f"2099-01-01T1{i}:00:00Z",
+                  "categories": [], "text": long} for i in range(5)]
+        calls = []
+
+        def boom(*a, **k):
+            calls.append(1)
+            raise requests.exceptions.ReadTimeout("timed out")
+
+        orig = (news.SOURCES, news.fetch_feed, news.summarize)
+        news.SOURCES = [{"key": "a", "name": "A", "full_text_in_feed": True}]
+        news.fetch_feed = lambda src: items
+        news.summarize = boom
+        try:
+            news.run(DB())
+        finally:
+            news.SOURCES, news.fetch_feed, news.summarize = orig
+        self.assertEqual(len(calls), 2)
