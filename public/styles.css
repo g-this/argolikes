@@ -16,13 +16,25 @@
   --c-blue: #007aff; --c-indigo: #5856d6; --c-teal: #30b0c7; --c-green: #34a853; --c-purple: #af52de;
   --c-pink: #ff2d55; --c-orange: #ff9500; --c-red: #ff3b30; --c-gray: #8e8e93; --c-brown: #a2845e;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000000; --card: #1c1c1e; --fill: #2c2c2e; --label: #ffffff;
-    --label-2: rgba(235, 235, 245, .6); --sep: rgba(84, 84, 88, .55); --tint: #0a84ff;
-    --bar: rgba(22, 22, 24, .78); --shadow: none;
-  }
+/* Light by default; dark only when the reader picks it (button in the top bar). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --card: #1c1c1e; --fill: #2c2c2e; --label: #ffffff;
+  --label-2: rgba(235, 235, 245, .6); --sep: rgba(84, 84, 88, .55); --tint: #0a84ff;
+  --bar: rgba(22, 22, 24, .78); --shadow: none;
 }
+:root { color-scheme: light; }
+
+.theme-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0; border: 0; border-radius: 999px;
+  background: var(--fill); color: var(--label); cursor: pointer;
+}
+.theme-btn svg { width: 18px; height: 18px; }
+.theme-btn .sun { display: none; }
+:root[data-theme="dark"] .theme-btn .sun { display: block; }
+:root[data-theme="dark"] .theme-btn .moon { display: none; }
+.top-right { display: flex; align-items: center; gap: 8px; }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -262,3 +274,45 @@ h1, h2, h3, p { margin: 0; }
 .strip-text { flex: 1; font-size: 16px; }
 .note { font-size: 13px; color: var(--label-2); margin: 8px 4px 0; }
 .sub-head { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .02em; margin: 14px 4px 6px; }
+
+/* ---------- story pages, archive, forms ---------- */
+.story-link { color: inherit; }
+.story-link:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a.row-title { display: block; color: var(--label); }
+.lead h2 .story-link { color: #fff; }
+.alert { color: inherit; }
+.more-link { display: block; text-align: center; margin: 14px 0 4px; padding: 12px; font-weight: 600; font-size: 15px; }
+.story { background: var(--card); border-radius: var(--radius); padding: 20px 18px; box-shadow: var(--shadow); margin-top: 18px; }
+.story-title { font-size: 28px; line-height: 1.18; font-weight: 700; letter-spacing: -.02em; margin: 14px 0 6px; }
+.story-date { font-size: 14px; color: var(--label-2); margin-bottom: 14px; }
+.story-text { font-size: 18px; line-height: 1.6; }
+.source-btn {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px;
+  padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--tint) 10%, var(--card));
+  font-weight: 600; font-size: 15px;
+}
+.source-btn b { color: var(--label); font-weight: 650; }
+.source-k { display: block; font-size: 12px; color: var(--label-2); font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+.share-btn, .primary-btn {
+  margin-top: 14px; padding: 11px 18px; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.share-btn { background: var(--fill); color: var(--label); }
+.primary-btn { background: var(--tint); color: #fff; }
+.primary-btn:disabled { opacity: .5; }
+.cat-chips { margin-top: 18px; }
+.pager { display: flex; justify-content: space-between; align-items: center; margin: 16px 0; font-size: 14px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--pc); margin-right: 10px; vertical-align: 1px; }
+a.pill { text-decoration: none; }
+.form { padding: 4px 16px 18px; display: grid; gap: 14px; margin-top: 12px; }
+.form .prose { padding: 0; margin-top: 12px; }
+.form label { display: grid; gap: 6px; font-size: 15px; font-weight: 600; }
+.form input, .form textarea {
+  font: inherit; font-size: 16px; font-weight: 400; color: var(--label); background: var(--fill);
+  border: 0; border-radius: 10px; padding: 11px 12px; width: 100%;
+}
+.form textarea { resize: vertical; }
+.form .primary-btn { justify-self: start; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.banner.error { background: color-mix(in srgb, var(--red) 14%, var(--card)); }
+@media (min-width: 900px) { .story { padding: 28px 32px; } .story-title { font-size: 34px; } }
+.nowrap { white-space: nowrap; } .form label .muted { font-weight: 400; }

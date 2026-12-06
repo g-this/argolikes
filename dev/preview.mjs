@@ -14,7 +14,8 @@ sqlite.exec(readFileSync(join(root, "schema.sql"), "utf8"));
 const DB = {
   prepare(sql) {
     let args = [];
-    const stmt = { bind: (...a) => { args = a; return stmt; }, all: async () => ({ results: sqlite.prepare(sql).all(...args) }) };
+    const stmt = { bind: (...a) => { args = a; return stmt; }, all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
+                   run: async () => sqlite.prepare(sql).run(...args) };
     return stmt;
   },
 };
@@ -31,6 +32,7 @@ const samples = [ // fictional examples for layout only
   ["Τοπική ομάδα προκρίθηκε στην επόμενη φάση του κυπέλλου", "Με γκολ στο δεύτερο ημίχρονο η ομάδα πήρε τη νίκη και συνεχίζει στη διοργάνωση. Ο επόμενος αγώνας ορίστηκε για τις αρχές του μήνα.", "Αθλητικά", "argous-mykinon", "Νέα Κίος", null],
   ["Δωρεάν προληπτικές εξετάσεις για κατοίκους της περιοχής", "Κινητή μονάδα θα βρίσκεται στο λιμάνι για δύο ημέρες. Απαιτείται ραντεβού μέσω του δημαρχείου.", "Υγεία", "ermionidas", "Πόρτο Χέλι", null],
   ["Ημερίδα για τη διαχείριση του νερού στον κάμπο", "Φορείς και αγρότες θα συζητήσουν τρόπους εξοικονόμησης νερού άρδευσης. Η εκδήλωση είναι ανοιχτή στο κοινό.", "Εκδηλώσεις", "argolida", "Άργος", "EVENT"],
+  ["Ξεκινούν οι εγγραφές στους δημοτικούς βρεφονηπιακούς σταθμούς", "Οι αιτήσεις γίνονται ηλεκτρονικά έως το τέλος του μήνα. Οι δικαιούχοι voucher ΕΕΤΑΑ μπορούν να επιλέξουν σταθμό από τη λίστα του δήμου.", "Εγγραφές & Voucher", "argous-mykinon", "Άργος", null],
   ["Επαναλειτουργεί η δημοτική βιβλιοθήκη μετά τις εργασίες", "Η βιβλιοθήκη ανοίγει ξανά με νέο αναγνωστήριο και διευρυμένο ωράριο τα απογεύματα.", "Πολιτισμός", "nafplieon", "Τολό", null],
 ];
 samples.forEach(([t, s, c, mun, place, ev], i) => {
@@ -73,14 +75,19 @@ const w = sqlite.prepare("INSERT INTO weather VALUES (?,?,?,?,?,?,?)");
 const port = Number(process.argv[2] || 8787);
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
-  if (extname(url.pathname)) { // static assets
+  if (extname(url.pathname)) { // static assets first, like Cloudflare; otherwise the Worker (e.g. /sitemap.xml)
     try {
       const file = readFileSync(join(root, "public", url.pathname));
-      const type = { ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain" }[extname(url.pathname)];
+      const type = { ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain", ".js": "text/javascript",
+        ".png": "image/png" }[extname(url.pathname)];
       res.writeHead(200, { "content-type": type || "application/octet-stream" }).end(file);
-    } catch { res.writeHead(404).end(); }
-    return;
+      return;
+    } catch { /* fall through to the Worker */ }
   }
-  const r = await worker.fetch(new Request(url), { DB });
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  const init = { method: req.method, headers: req.headers };
+  if (!["GET", "HEAD"].includes(req.method)) init.body = Buffer.concat(chunks);
+  const r = await worker.fetch(new Request(url, init), { DB, VAPID_PUBLIC_KEY: "BPreviewOnlyNotARealKey" });
   res.writeHead(r.status, Object.fromEntries(r.headers)).end(await r.text());
 }).listen(port, () => console.log(`preview on http://localhost:${port}`));

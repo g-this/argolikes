@@ -352,3 +352,88 @@ class MoreLocalities(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Push(unittest.TestCase):
+    PRIV = None
+
+    @classmethod
+    def setUpClass(cls):
+        from cryptography.hazmat.primitives.asymmetric import ec
+        import base64
+        k = ec.generate_private_key(ec.SECP256R1())
+        cls.PRIV = base64.urlsafe_b64encode(k.private_numbers().private_value.to_bytes(32, "big")).rstrip(b"=").decode()
+
+    def test_vapid_jwt_verifies(self):
+        import base64, json
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+        from push import vapid_header
+        h = vapid_header("https://fcm.googleapis.com/fcm/send/abc", self.PRIV, now=1000)
+        t, k = h[len("vapid t="):].split(", k=")
+        d = lambda s: base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+        head, claims, sig = t.split(".")
+        self.assertEqual(json.loads(d(claims)), {"aud": "https://fcm.googleapis.com", "exp": 1000 + 43200,
+                                                 "sub": "mailto:contact@argolikes.gr"})
+        pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), d(k))
+        raw = d(sig)
+        der = encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big"))
+        pub.verify(der, f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256()))  # raises if invalid
+
+    def test_run_first_initialises_then_sends_and_prunes(self):
+        import json, os
+        import push
+
+        class DB:
+            def __init__(s):
+                s.meta, s.subs, s.alerts = {}, ["https://fcm.googleapis.com/a", "https://fcm.googleapis.com/gone"], [
+                    {"id": "old", "title": "Παλιό"}]
+            def get_meta(s, k): return s.meta.get(k)
+            def set_meta(s, k, v): s.meta[k] = v
+            def query(s, sql, params=None):
+                if sql.startswith("SELECT id, title"): return s.alerts
+                if sql.startswith("SELECT endpoint"): return [{"endpoint": e} for e in s.subs]
+                if sql.startswith("DELETE"): s.subs.remove(params[0])
+                return []
+
+        db, calls = DB(), []
+        orig_send = push.send
+        push.send = lambda ep, key: calls.append(ep) or (410 if ep.endswith("gone") else 201)
+        os.environ["VAPID_PRIVATE_KEY"] = self.PRIV
+        try:
+            self.assertEqual(push.run(db), 0)          # first run: remember "old", send nothing
+            self.assertEqual(calls, [])
+            db.alerts = [{"id": "new", "title": "Σεισμός"}, {"id": "old", "title": "Παλιό"}]
+            self.assertEqual(push.run(db), 1)          # one delivered, one expired
+            self.assertEqual(db.subs, ["https://fcm.googleapis.com/a"])
+            self.assertEqual(json.loads(db.meta["push_sent_ids"])[:2], ["new", "old"])
+            calls.clear()
+            self.assertEqual(push.run(db), 0)          # nothing new: no push
+            self.assertEqual(calls, [])
+        finally:
+            push.send = orig_send
+            del os.environ["VAPID_PRIVATE_KEY"]
+
+
+class OwnerAlerts(unittest.TestCase):
+    def test_failure_alert_schedule(self):
+        from run import failure_alert
+        self.assertEqual([n for n in range(1, 200) if failure_alert(n)], [4, 100, 196])
+
+    def test_stale_alert_once_a_day(self):
+        from datetime import datetime, timezone
+        from run import stale_alert
+
+        class DB:
+            meta = {}
+            def __init__(s, last): s.last = last
+            def query(s, sql, params=None): return [{"last": s.last}]
+            def get_meta(s, k): return s.meta.get(k)
+            def set_meta(s, k, v): s.meta[k] = v
+
+        now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+        self.assertIsNone(stale_alert(DB("2026-12-06T09:00:00Z"), now))
+        db = DB("2026-12-05T09:00:00Z")
+        self.assertIn("No new articles", stale_alert(db, now))
+        self.assertIsNone(stale_alert(db, now))  # same day: no second email

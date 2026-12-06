@@ -10,10 +10,20 @@
     { "pattern": "argolikes.gr", "custom_domain": true },
     { "pattern": "www.argolikes.gr", "custom_domain": true }
   ],
+  // Public values (safe to commit). Fill them in as described in ΟΔΗΓΙΕΣ.md.
+  "vars": {
+    "VAPID_PUBLIC_KEY": "BHtcg4c5wRYUZV3sUEN4Ryfsxanxpzq6b8l7fiWT7ixCW8pcvaXKyNyNHhhrxdgJtrPKupKepfqSBw3gFm1SK18",   // push notifications: public key from  node dev/vapid-keys.mjs
+    "CF_BEACON_TOKEN": "",    // Cloudflare Web Analytics token (Web Analytics -> Add site -> JS snippet)
+    "TIPS_EMAIL_TO": "contact@argolikes.gr"       // your email, verified in Email Routing; used with the TIPS_EMAIL binding below
+  },
+  // Reader tips by email (optional; tips are always saved in D1). Uncomment after verifying
+  // your address in Cloudflare -> argolikes.gr -> Email -> Email Routing -> Destination addresses.
+  // "send_email": [ { "name": "TIPS_EMAIL", "destination_address": "you@example.com" } ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "argolida-news",
+      // Replace with the id printed by: npx wrangler d1 create argolida-news
       "database_id": "8487ce16-f5a9-47a0-8886-dbd997119606"
     }
   ]

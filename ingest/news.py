@@ -160,6 +160,7 @@ def run(db) -> dict:
             if e.daily:
                 paused = next_quota_reset(datetime.now(timezone.utc))
                 db.set_meta(PAUSE_KEY, paused)
+                stats["quota_exhausted"] = True  # run.py turns this into an alert email
                 print(f"[news] daily quota: AI paused until {paused} UTC")
             break
         except Exception as e:

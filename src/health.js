@@ -25,15 +25,16 @@ export const HEALTH = [
   {
     name: "Κέντρο Υγείας Λυγουριού",
     municipality: "epidavrou",
-    address: "Λυγουριό",
-    phone: null, // TODO: confirm phone before adding
+    address: "Λεωφ. Ασκληπιού, Λυγουριό",
+    phone: "2753360000", // source: vrisko.gr health-centre listing, checked 2026-12-06
   },
   {
     name: "Κέντρο Υγείας Κρανιδίου",
     municipality: "ermionidas",
     address: "Κρανίδι",
     // Source: parliamentary question of 6/4/2026 (hellenicparliament.gr). Remove when renovation ends.
-    note: "Από 14/4/2026, λόγω ανακαίνισης, οι υπηρεσίες λειτουργούν προσωρινά στο Περιφερειακό Ιατρείο Ερμιόνης.",
-    phone: null, // TODO: confirm phone before adding
+    // Ερμιόνη clinic phone 2754031224: vrisko.gr, checked 2026-12-06.
+    note: "Από 14/4/2026, λόγω ανακαίνισης, οι υπηρεσίες λειτουργούν προσωρινά στο Περιφερειακό Ιατρείο Ερμιόνης (27540 31224).",
+    phone: "2754360110", // source: vrisko.gr health-centre listing, checked 2026-12-06
   },
 ];

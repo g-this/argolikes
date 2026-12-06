@@ -76,3 +76,21 @@ CREATE TABLE IF NOT EXISTS water_tests (
   url           TEXT NOT NULL,
   published_at  TEXT NOT NULL
 );
+
+-- Browsers subscribed to "Έκτακτο" push notifications (endpoint URL only; pushes carry no data).
+CREATE TABLE IF NOT EXISTS push_subs (
+  endpoint    TEXT PRIMARY KEY,
+  created_at  TEXT NOT NULL
+);
+
+-- "Στείλτε μας είδηση" form. Read with: npx wrangler d1 execute argolida-news --remote --file=dev/tips.sql
+CREATE TABLE IF NOT EXISTS tips (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at  TEXT NOT NULL,
+  message     TEXT NOT NULL,
+  area        TEXT,
+  link        TEXT,
+  contact     TEXT,
+  ip_hash     TEXT,                      -- daily-salted hash, only for the 5-per-day limit
+  done        INTEGER NOT NULL DEFAULT 0
+);

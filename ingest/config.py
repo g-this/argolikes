@@ -5,7 +5,7 @@ HTTP_TIMEOUT = 25
 
 # How often each kind of data is refreshed (minutes). The workflow runs every 15'.
 REFRESH_MINUTES = {"news": 15, "quakes": 15, "pharmacies": 60, "weather": 60, "namedays": 60,
-                   "power": 60, "water_tests": 360}
+                   "power": 60, "water_tests": 360, "push": 0}
 
 # Max new articles summarised per run (keeps Gemini usage inside the free tier).
 MAX_NEW_ARTICLES_PER_RUN = 10
@@ -47,6 +47,16 @@ SOURCES = [
         "allow_short_text": True,
         "low_priority": True,  # local sources first, these only with what quota is left
         "only_categories": ["Διακοπές", "Έκτακτο"],
+    },
+    # 112 messages and fire-risk warnings for Argolida, as reported in the news. The Civil Protection
+    # fire-risk map is only published as an image, so we rely on the reports that list the regions.
+    {
+        "key": "gnews-alerts",
+        "name": "Google News",
+        "feed": "https://news.google.com/rss/search?q=%28%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%20OR%20%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%CF%82%20OR%20%CE%86%CF%81%CE%B3%CE%BF%CF%82%20OR%20%CE%9D%CE%B1%CF%8D%CF%80%CE%BB%CE%B9%CE%BF%20OR%20%CE%95%CF%81%CE%BC%CE%B9%CE%BF%CE%BD%CE%AF%CE%B4%CE%B1%20OR%20%CE%95%CF%80%CE%AF%CE%B4%CE%B1%CF%85%CF%81%CE%BF%CF%82%20OR%20%CE%9A%CF%81%CE%B1%CE%BD%CE%AF%CE%B4%CE%B9%20OR%20%CE%9B%CF%85%CE%B3%CE%BF%CF%85%CF%81%CE%B9%CF%8C%29%20%28%22112%22%20OR%20%22%CE%BA%CE%AF%CE%BD%CE%B4%CF%85%CE%BD%CE%BF%CF%82%20%CF%80%CF%85%CF%81%CE%BA%CE%B1%CE%B3%CE%B9%CE%AC%CF%82%22%20OR%20%22%CE%BA%CE%AF%CE%BD%CE%B4%CF%85%CE%BD%CE%BF%20%CF%80%CF%85%CF%81%CE%BA%CE%B1%CE%B3%CE%B9%CE%AC%CF%82%22%20OR%20%22%CE%BA%CE%B1%CF%84%CE%B7%CE%B3%CE%BF%CF%81%CE%AF%CE%B1%20%CE%BA%CE%B9%CE%BD%CE%B4%CF%8D%CE%BD%CE%BF%CF%85%22%20OR%20%22%CE%AD%CE%BA%CF%84%CE%B1%CE%BA%CF%84%CE%BF%20%CE%B4%CE%B5%CE%BB%CF%84%CE%AF%CE%BF%22%20OR%20%22%CE%B5%CE%BA%CE%BA%CE%AD%CE%BD%CF%89%CF%83%CE%B7%22%29%20when%3A2d&hl=el&gl=GR&ceid=GR:el",
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "only_categories": ["Έκτακτο"],
     },
     # Water utilities: only outage/alert announcements are published from these.
     {
@@ -124,6 +134,7 @@ CATEGORIES = [
     "Κοινωνία", "Αυτοδιοίκηση", "Πολιτική", "Οικονομία", "Αγροτικά", "Πολιτισμός",
     "Εκδηλώσεις", "Αθλητικά", "Υγεία", "Παιδεία", "Τουρισμός", "Περιβάλλον",
     "Αστυνομικά", "Καιρός", "Ιστορία", "Έκτακτο", "Διακοπές", "Ατυχήματα", "Πένθη",
+    "Εγγραφές & Voucher",
 ]
 ALERT_CATEGORY = "Έκτακτο"
 OUTAGE_CATEGORY = "Διακοπές"  # water/power cuts: own page, not the main feed

@@ -11,9 +11,9 @@ WHERE status = 'published' AND (
 
 -- Άγιος Νικόλαος: keep the first published story, hide the rest
 UPDATE articles SET status = 'skipped', skip_reason = 'duplicate_manual'
-WHERE status = 'published' AND instr(title, 'Νικόλα') + instr(title, 'Νικολά') > 0
+WHERE status = 'published' AND instr(title, 'Νικόλα') + instr(title, 'Νικολά') + instr(title, 'Νικολα') > 0
   AND id <> (SELECT id FROM articles
-             WHERE status = 'published' AND instr(title, 'Νικόλα') + instr(title, 'Νικολά') > 0
+             WHERE status = 'published' AND instr(title, 'Νικόλα') + instr(title, 'Νικολά') + instr(title, 'Νικολα') > 0
              ORDER BY published_at ASC LIMIT 1);
 
 -- What is still on the site

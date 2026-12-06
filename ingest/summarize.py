@@ -79,6 +79,12 @@ You receive one article from another news site. Return JSON only.
      earthquake, wildfire, flood, severe weather warning, 112 message, evacuation, closed road.
      Also for such events outside Argolida (e.g. a strong earthquake near Athens) if the article
      says they were felt in or affect Argolida.
+   - Also "Έκτακτο": a 112 message sent for an area of Argolida, and a fire-risk forecast that puts
+     Argolida in category 4 (πολύ υψηλός κίνδυνος) or 5 (κατάσταση συναγερμού). Lower fire-risk
+     categories, or forecasts that do not name Argolida, are kind=other.
+   - "Εγγραφές & Voucher" for registrations, applications and vouchers people can act on: school,
+     kindergarten and βρεφονηπιακοί σταθμοί registrations, ΕΕΤΑΑ/voucher programmes, KAPI, summer camps,
+     municipal programmes, subsidies and benefits with a deadline. Name the deadline and where to apply.
    - "Διακοπές" for any water or electricity interruption (scheduled or due to damage), low water
      pressure, or water declared unfit to drink. Name the affected areas and times in the summary.
    - "Ατυχήματα" for road crashes, work accidents, drownings, falls and similar incidents.
