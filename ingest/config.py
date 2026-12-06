@@ -11,6 +11,20 @@ REFRESH_MINUTES = {"news": 15, "quakes": 15, "pharmacies": 60, "weather": 15, "n
 # Max new articles summarised per run (keeps Gemini usage inside the free tier).
 MAX_NEW_ARTICLES_PER_RUN = 10
 
+# Google News searches cover the whole of Argolida: the main towns plus the edges
+# (Κιβέρι and Αχλαδόκαμπος towards Arcadia, Ερμιόνη/Πόρτο Χέλι in the south).
+GNEWS_PLACES = ["Αργολίδα", "Αργολίδας", "Άργος", "Ναύπλιο", "Ερμιονίδα", "Επίδαυρος", "Κρανίδι",
+                "Λυγουριό", "Πόρτο Χέλι", "Πορτοχέλι", "Ερμιόνη", "Τολό", "Νέα Κίος", "Κιβέρι",
+                "Αχλαδόκαμπος", "Μυκήνες", "Ασίνη"]
+
+
+def gnews(terms: list[str], when: str) -> str:
+    from urllib.parse import quote
+    q = lambda xs: "(" + " OR ".join(f'"{x}"' if " " in x else x for x in xs) + ")"
+    return ("https://news.google.com/rss/search?q=" + quote(f"{q(GNEWS_PLACES)} {q(terms)} when:{when}")
+            + "&hl=el&gl=GR&ceid=GR:el")
+
+
 # News sources. Only RSS feeds; we never copy their text, only summarise and link.
 SOURCES = [
     {
@@ -32,6 +46,27 @@ SOURCES = [
         "feed": "https://www.argolikeseidhseis.gr/feeds/posts/default?alt=rss&redirect=false&max-results=25",
         "full_text_in_feed": True,
     },
+    # WordPress API with news categories only: no Απόψεις-Σχόλια (17), Παραπολιτικά (40),
+    # Αγγελίες (20), Εκκλησιαστικά (35) or the Argosaronic islands.
+    {
+        "key": "argolida24",
+        "name": "argolida24.gr",
+        "wp_api": ["https://argolida24.gr/wp-json/wp/v2/posts?categories=6,7,8,9,10,21,29,2,34"],
+        "full_text_in_feed": True,
+    },
+    # News categories only: no job ads, small ads, national news or live/TV posts.
+    {
+        "key": "argolidaplanet",
+        "name": "argolidaplanet.com",
+        "wp_api": ["https://argolidaplanet.com/wp-json/wp/v2/posts?categories=40,1028,1083,48,529,46"],
+        "full_text_in_feed": True,
+    },
+    {   # Blogger feed, like argolikeseidhseis
+        "key": "argonafplia",
+        "name": "argonafplia.gr",
+        "feed": "https://www.argonafplia.gr/feeds/posts/default?alt=rss&redirect=false&max-results=25",
+        "full_text_in_feed": True,
+    },
     {   # Official municipality announcements (events, closed roads, works in every village)
         "key": "ermionida-gov",
         "name": "Δήμος Ερμιονίδας",
@@ -43,7 +78,7 @@ SOURCES = [
     {
         "key": "gnews-outages",
         "name": "Google News",
-        "feed": "https://news.google.com/rss/search?q=%28%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%20OR%20%CE%86%CF%81%CE%B3%CE%BF%CF%82%20OR%20%CE%9D%CE%B1%CF%8D%CF%80%CE%BB%CE%B9%CE%BF%20OR%20%CE%95%CF%81%CE%BC%CE%B9%CE%BF%CE%BD%CE%AF%CE%B4%CE%B1%20OR%20%CE%95%CF%80%CE%AF%CE%B4%CE%B1%CF%85%CF%81%CE%BF%CF%82%20OR%20%CE%9A%CF%81%CE%B1%CE%BD%CE%AF%CE%B4%CE%B9%20OR%20%CE%9B%CF%85%CE%B3%CE%BF%CF%85%CF%81%CE%B9%CF%8C%20OR%20%22%CE%A0%CF%8C%CF%81%CF%84%CE%BF%20%CE%A7%CE%AD%CE%BB%CE%B9%22%20OR%20%CE%A4%CE%BF%CE%BB%CF%8C%20OR%20%22%CE%9D%CE%AD%CE%B1%20%CE%9A%CE%AF%CE%BF%CF%82%22%29%20%28%22%CE%B4%CE%B9%CE%B1%CE%BA%CE%BF%CF%80%CE%AE%20%CF%81%CE%B5%CF%8D%CE%BC%CE%B1%CF%84%CE%BF%CF%82%22%20OR%20%22%CE%B4%CE%B9%CE%B1%CE%BA%CE%BF%CF%80%CE%AD%CF%82%20%CF%81%CE%B5%CF%8D%CE%BC%CE%B1%CF%84%CE%BF%CF%82%22%20OR%20%22%CE%B4%CE%B9%CE%B1%CE%BA%CE%BF%CF%80%CE%AE%20%CE%BD%CE%B5%CF%81%CE%BF%CF%8D%22%20OR%20%22%CE%B4%CE%B9%CE%B1%CE%BA%CE%BF%CF%80%CE%AD%CF%82%20%CE%BD%CE%B5%CF%81%CE%BF%CF%8D%22%20OR%20%22%CE%B4%CE%B9%CE%B1%CE%BA%CE%BF%CF%80%CE%AE%20%CF%85%CE%B4%CF%81%CE%BF%CE%B4%CF%8C%CF%84%CE%B7%CF%83%CE%B7%CF%82%22%20OR%20%22%CF%87%CF%89%CF%81%CE%AF%CF%82%20%CF%81%CE%B5%CF%8D%CE%BC%CE%B1%22%20OR%20%22%CF%87%CF%89%CF%81%CE%AF%CF%82%20%CE%BD%CE%B5%CF%81%CF%8C%22%29%20when%3A7d&hl=el&gl=GR&ceid=GR:el",
+        "feed": gnews(["διακοπή ρεύματος", "διακοπές ρεύματος", "διακοπή νερού", "διακοπές νερού", "διακοπή υδροδότησης", "χωρίς ρεύμα", "χωρίς νερό"], "7d"),
         "full_text_in_feed": True,
         "allow_short_text": True,
         "low_priority": True,  # local sources first, these only with what quota is left
@@ -54,7 +89,7 @@ SOURCES = [
     {
         "key": "gnews-alerts",
         "name": "Google News",
-        "feed": "https://news.google.com/rss/search?q=%28%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%20OR%20%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%CF%82%20OR%20%CE%86%CF%81%CE%B3%CE%BF%CF%82%20OR%20%CE%9D%CE%B1%CF%8D%CF%80%CE%BB%CE%B9%CE%BF%20OR%20%CE%95%CF%81%CE%BC%CE%B9%CE%BF%CE%BD%CE%AF%CE%B4%CE%B1%20OR%20%CE%95%CF%80%CE%AF%CE%B4%CE%B1%CF%85%CF%81%CE%BF%CF%82%20OR%20%CE%9A%CF%81%CE%B1%CE%BD%CE%AF%CE%B4%CE%B9%20OR%20%CE%9B%CF%85%CE%B3%CE%BF%CF%85%CF%81%CE%B9%CF%8C%29%20%28%22112%22%20OR%20%22%CE%BA%CE%AF%CE%BD%CE%B4%CF%85%CE%BD%CE%BF%CF%82%20%CF%80%CF%85%CF%81%CE%BA%CE%B1%CE%B3%CE%B9%CE%AC%CF%82%22%20OR%20%22%CE%BA%CE%AF%CE%BD%CE%B4%CF%85%CE%BD%CE%BF%20%CF%80%CF%85%CF%81%CE%BA%CE%B1%CE%B3%CE%B9%CE%AC%CF%82%22%20OR%20%22%CE%BA%CE%B1%CF%84%CE%B7%CE%B3%CE%BF%CF%81%CE%AF%CE%B1%20%CE%BA%CE%B9%CE%BD%CE%B4%CF%8D%CE%BD%CE%BF%CF%85%22%20OR%20%22%CE%AD%CE%BA%CF%84%CE%B1%CE%BA%CF%84%CE%BF%20%CE%B4%CE%B5%CE%BB%CF%84%CE%AF%CE%BF%22%20OR%20%22%CE%B5%CE%BA%CE%BA%CE%AD%CE%BD%CF%89%CF%83%CE%B7%22%29%20when%3A2d&hl=el&gl=GR&ceid=GR:el",
+        "feed": gnews(["112", "κίνδυνος πυρκαγιάς", "κίνδυνο πυρκαγιάς", "κατηγορία κινδύνου", "έκτακτο δελτίο", "εκκένωση"], "2d"),
         "full_text_in_feed": True,
         "allow_short_text": True,
         "only_categories": ["Έκτακτο"],
@@ -63,7 +98,7 @@ SOURCES = [
     {
         "key": "gnews-jobs",
         "name": "Google News",
-        "feed": "https://news.google.com/rss/search?q=%28%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%20OR%20%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%CF%82%20OR%20%CE%86%CF%81%CE%B3%CE%BF%CF%82%20OR%20%CE%9D%CE%B1%CF%8D%CF%80%CE%BB%CE%B9%CE%BF%20OR%20%CE%95%CF%81%CE%BC%CE%B9%CE%BF%CE%BD%CE%AF%CE%B4%CE%B1%20OR%20%CE%95%CF%80%CE%AF%CE%B4%CE%B1%CF%85%CF%81%CE%BF%CF%82%20OR%20%CE%9A%CF%81%CE%B1%CE%BD%CE%AF%CE%B4%CE%B9%29%20%28%CF%80%CF%81%CE%BF%CF%83%CE%BB%CE%AE%CF%88%CE%B5%CE%B9%CF%82%20OR%20%CF%80%CF%81%CF%8C%CF%83%CE%BB%CE%B7%CF%88%CE%B7%20OR%20%22%CE%B8%CE%AD%CF%83%CE%B5%CE%B9%CF%82%20%CE%B5%CF%81%CE%B3%CE%B1%CF%83%CE%AF%CE%B1%CF%82%22%20OR%20%CE%94%CE%A5%CE%A0%CE%91%20OR%20%CE%91%CE%A3%CE%95%CE%A0%20OR%20%22%CE%BA%CE%BF%CE%B9%CE%BD%CF%89%CF%86%CE%B5%CE%BB%CE%BF%CF%8D%CF%82%20%CE%B5%CF%81%CE%B3%CE%B1%CF%83%CE%AF%CE%B1%CF%82%22%20OR%20%22%CF%80%CF%81%CF%8C%CE%B3%CF%81%CE%B1%CE%BC%CE%BC%CE%B1%20%CE%B1%CF%80%CE%B1%CF%83%CF%87%CF%8C%CE%BB%CE%B7%CF%83%CE%B7%CF%82%22%29%20when%3A7d&hl=el&gl=GR&ceid=GR:el",
+        "feed": gnews(["προσλήψεις", "πρόσληψη", "θέσεις εργασίας", "ΔΥΠΑ", "ΑΣΕΠ", "κοινωφελούς εργασίας", "πρόγραμμα απασχόλησης"], "7d"),
         "full_text_in_feed": True,
         "allow_short_text": True,
         "low_priority": True,
@@ -73,7 +108,7 @@ SOURCES = [
     {
         "key": "gnews-police",
         "name": "Google News",
-        "feed": "https://news.google.com/rss/search?q=%28%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%20OR%20%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%CF%82%20OR%20%CE%86%CF%81%CE%B3%CE%BF%CF%82%20OR%20%CE%9D%CE%B1%CF%8D%CF%80%CE%BB%CE%B9%CE%BF%20OR%20%CE%95%CF%81%CE%BC%CE%B9%CE%BF%CE%BD%CE%AF%CE%B4%CE%B1%20OR%20%CE%95%CF%80%CE%AF%CE%B4%CE%B1%CF%85%CF%81%CE%BF%CF%82%20OR%20%CE%9A%CF%81%CE%B1%CE%BD%CE%AF%CE%B4%CE%B9%29%20%28%CF%83%CF%85%CE%BD%CE%B5%CE%BB%CE%AE%CF%86%CE%B8%CE%B7%20OR%20%CF%83%CF%85%CE%BD%CE%B5%CE%BB%CE%AE%CF%86%CE%B8%CE%B7%CF%83%CE%B1%CE%BD%20OR%20%CF%83%CF%8D%CE%BB%CE%BB%CE%B7%CF%88%CE%B7%20OR%20%CF%84%CF%81%CE%BF%CF%87%CE%B1%CE%AF%CE%BF%20OR%20%22%CE%91%CF%83%CF%84%CF%85%CE%BD%CE%BF%CE%BC%CE%B9%CE%BA%CE%AE%CF%82%20%CE%94%CE%B9%CE%B5%CF%8D%CE%B8%CF%85%CE%BD%CF%83%CE%B7%CF%82%20%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%CF%82%22%20OR%20%CE%BB%CE%B9%CE%BC%CE%B5%CE%BD%CE%B9%CE%BA%CF%8C%29%20when%3A3d&hl=el&gl=GR&ceid=GR:el",
+        "feed": gnews(["συνελήφθη", "συνελήφθησαν", "σύλληψη", "τροχαίο", "Αστυνομικής Διεύθυνσης Αργολίδας", "λιμενικό"], "3d"),
         "full_text_in_feed": True,
         "allow_short_text": True,
         "low_priority": True,
@@ -109,7 +144,56 @@ SOURCES = [
         "wp_api": ["https://www.ppel.gov.gr/wp-json/wp/v2/posts?categories=332"],
         "full_text_in_feed": True,
     },
+    # Bus company: route changes, moved stops, extra and cancelled routes.
+    {
+        "key": "ktel-argolida",
+        "name": "ΚΤΕΛ Αργολίδας",
+        "wp_api": ["https://www.ktelargolida.gr/wp-json/wp/v2/posts?categories=94,97,100,40"],
+        "full_text_in_feed": True,
+        "only_categories": ["Διακοπές", "Έκτακτο", "Κοινωνία", "Εκδηλώσεις"],
+    },
+    # Secondary education office: mostly staff notices, so only school closures get through.
+    {
+        "key": "dide-argolida",
+        "name": "Δ/νση Δευτεροβάθμιας Εκπαίδευσης Αργολίδας",
+        "feed": "https://dide.arg.sch.gr/site/?feed=rss2",
+        "full_text_in_feed": True,
+        "low_priority": True,
+        "only_categories": ["Έκτακτο"],
+    },
+    # Primary education office (sch.gr blog): same as above, only school closures.
+    {
+        "key": "dipe-argolida",
+        "name": "Δ/νση Πρωτοβάθμιας Εκπαίδευσης Αργολίδας",
+        "feed": "https://blogs.sch.gr/dipearg/feed/",
+        "full_text_in_feed": True,
+        "low_priority": True,
+        "only_categories": ["Έκτακτο"],
+    },
+    # Chamber of commerce (Strapi CMS): news, events and funding programmes for local businesses.
+    # Nationwide seminars and laws are dropped by the AI's is_argolida check.
+    {
+        "key": "arcci",
+        "name": "Επιμελητήριο Αργολίδας",
+        "strapi_api": [
+            "https://cms.arcci.gr/api/pages/?filters%5Bcategories%5D%5Bid%5D%5B%24eq%5D=" + cat
+            + "&pagination%5BpageSize%5D=10&locale=el&sort%5B0%5D=published%3Adesc"
+            for cat in ("1", "2", "3")  # Νέα - Ανακοινώσεις, Εκδηλώσεις, Προγράμματα
+        ],
+        "strapi_link": "https://www.arcci.gr/page/{id}",
+        "full_text_in_feed": True,
+        "low_priority": True,
+    },
     # Water utilities: only outage/alert announcements are published from these.
+    {   # Water cuts (3), press releases (7) and water analyses (6, for "unfit to drink" notices);
+        # board-meeting notices and routine analyses get filtered out.
+        "key": "deya-arm",
+        "name": "ΔΕΥΑ Άργους-Μυκηνών",
+        "wp_api": ["https://deya-arm.gr/wp-json/wp/v2/posts?categories=3,7,6"],
+        "full_text_in_feed": True,
+        "only_categories": ["Διακοπές", "Έκτακτο", "Κοινωνία", "Οικονομία & Αγροτικά"],
+        "municipality": "argous-mykinon",
+    },
     {
         "key": "deyan",
         "name": "ΔΕΥΑ Ναυπλιέων",
@@ -136,6 +220,8 @@ WATER_TEST_FEEDS = [
      "feed": "https://deyan.gr/category/%ce%b1%ce%bd%ce%b1%ce%bb%cf%85%cf%83%ce%b5%ce%b9%cf%83-%ce%bd%ce%b5%cf%81%ce%bf%cf%85/feed/"},
     {"provider": "ΔΕΥΑ Ερμιονίδας", "municipality": "ermionidas",
      "feed": "https://deyaer.wordpress.com/feed/", "category_contains": "ΑΝΑΛΥΣ"},
+    {"provider": "ΔΕΥΑ Άργους-Μυκηνών", "municipality": "argous-mykinon",
+     "feed": "https://deya-arm.gr/analyseis-nerou/feed/"},
 ]
 
 # ΔΕΔΔΗΕ scheduled outages page (filled in the browser; we pick prefecture ΑΡΓΟΛΙΔΑΣ).
@@ -151,34 +237,73 @@ MUNICIPALITIES = {
 }
 ARGOLIDA_WIDE = "argolida"  # story concerns the whole regional unit / several municipalities
 
-# Localities -> municipality. Used to place pharmacies and as a hint to the AI.
+# Localities -> municipality: every town and village of each municipality (ELSTAT 2011 census
+# settlements, via el.wikipedia), plus common spellings and well-known beaches. Left out on purpose:
+# names found in two municipalities (Άγιος Νικόλαος, Αγία Παρασκευή, Μετόχι, Παναγία...) and
+# names that are also ordinary words or common elsewhere (Πανόραμα, Γαλάτι, Στέρνα, Πηγάδια,
+# Χαντάκια, Καλλιθέα, Νεοχώρι...), so news text does not get placed by mistake.
+# Used to place pharmacies, to spot Argolida news and as a hint to the AI.
 LOCALITIES = {
     "argous-mykinon": [
-        "Άργος", "Νέα Κίος", "Κουτσοπόδι", "Μυκήνες", "Φίχτι", "Μοναστηράκι", "Πρόσυμνα",
-        "Κεφαλάρι", "Μύλοι", "Λέρνα", "Κιβέρι", "Ίναχος", "Σκαφιδάκι", "Δαλαμανάρα", "Πυργέλα",
-        "Λυρκεία", "Καρυά", "Σχινοχώρι", "Γυμνό", "Μαλαντρένι", "Αχλαδόκαμπος", "Αλέα",
-        "Ελληνικό", "Κεφαλόβρυσο", "Λάλουκας",
+        # Άργος
+        "Άργος", "Άκοβα", "Κόκλα", "Τημένιο", "Δαλαμανάρα", "Ελληνικό", "Ζόγκα", "Τουρνίκι", "Ίναχος",
+        "Κεφαλάρι", "Κουρτάκι", "Λάλουκας", "Πυργέλα", "Πυργέλλα",
+        # Μυκήνες
+        "Μυκήνες", "Μοναστηράκι", "Μπόρσας", "Νέο Ηραίο", "Πρόσυμνα", "Φίχτι",
+        # Κουτσοπόδι
+        "Κουτσοπόδι", "Σταθαίικα", "Βρούστι", "Μαλαντρένι", "Σχινοχώρι", "Χέλμης",
+        # Λέρνα
+        "Λέρνα", "Μύλοι", "Κουγαίικα", "Ανδρίτσα", "Κιβέρι", "Σπηλιωτάκης", "Σκαφιδάκι",
+        # Λυρκεία
+        "Λυρκεία", "Λύρκεια", "Γυμνό", "Τσιρίστρα", "Καπαρέλλι", "Καρυά", "Αγριλίτσα", "Μποζιονελαίικα",
+        "Σπαναίικα", "Στραβή Ράχη", "Χούνη", "Κεφαλόβρυσο", "Δούκα Βρύση", "Φρέγκαινα", "Μερκούρι",
+        # Νέα Κίος, Αλέα, Αχλαδόκαμπος
+        "Νέα Κίος", "Αλέα", "Φρουσιούνα", "Αχλαδόκαμπος",
     ],
     "nafplieon": [
-        "Ναύπλιο", "Πρόνοια", "Άρια", "Τολό", "Ασίνη", "Δρέπανο", "Βιβάρι", "Ίρια", "Κάντια",
-        "Καρνεζαίικα", "Αγία Τριάδα", "Πανάριτη", "Μιδέα", "Ανυφί", "Μάνεσι", "Πυργιώτικα",
-        "Λευκάκια", "Νέα Τίρυνθα", "Άγιος Αδριανός", "Αργολικό", "Νέο Ροεινό",
+        # Ναύπλιο
+        "Ναύπλιο", "Πρόνοια", "Άρια", "Λευκάκια", "Πυργιώτικα", "Ασπρόβρυση", "Καραθώνα", "Αρβανιτιά",
+        # Ασίνη
+        "Δρέπανο", "Βιβάρι", "Μαραθέα", "Νέα Μαραθέα", "Τολό", "Ασίνη", "Παραλία Ασίνης", "Ίρια", "Κάντια",
+        "Κατσιγιανναίικα", "Καρνεζαίικα", "Άνω Καρνεζαίικα", "Καναπίτσα", "Σταυροπόδι",
+        # Μιδέα
+        "Αγία Τριάδα", "Ανυφί", "Αραχναίο", "Αμαριανός", "Αργολικό", "Ηραίο", "Μάνεσι", "Μάνεσης",
+        "Μιδέα", "Αμυγδαλίτσα", "Πανάριτη", "Παναρίτης", "Πουλλακίδα", "Πουλακίδα",
+        # Νέα Τίρυνθα
+        "Τίρυνθα", "Νέα Τίρυνθα", "Άγιος Αδριανός", "Νέο Ροεινό",
     ],
     "epidavrou": [
-        "Λυγουριό", "Αρχαία Επίδαυρος", "Νέα Επίδαυρος", "Τραχειά", "Αρκαδικό", "Αδάμι",
+        # Ασκληπιείο
+        "Λυγουριό", "Ασκληπιείο Επιδαύρου", "Αναστασοπουλαίικα", "Γιαννουλαίικα", "Κοκκινάδες", "Σπηλεία",
+        "Σταματαίικα", "Χάνι Μερκούρη", "Χουταλαίικα", "Γκάτζια", "Αδάμι", "Δημοσιά", "Αρκαδικό",
+        # Επίδαυρος
+        "Αρχαία Επίδαυρος", "Παλαιά Επίδαυρος", "Επάνω Επίδαυρος", "Νέα Επίδαυρος", "Πλατυχέρωμα",
+        "Δήμαινα", "Νέα Δήμαινα", "Τραχειά", "Βοθίκι", "Κολιάκι", "Κουτρουμπέικα", "Ματαράγκα",
     ],
     "ermionidas": [
-        "Κρανίδι", "Ερμιόνη", "Πόρτο Χέλι", "Πορτοχέλι", "Κόστα", "Κοιλάδα", "Δίδυμα", "Θερμησία",
-        "Ηλιόκαστρο", "Φούρνοι", "Σαλάντι", "Πηγαδάκια", "Λουκαΐτι", "Μπαρδούνια",
+        # Κρανίδι
+        "Κρανίδι", "Πόρτο Χέλι", "Πορτοχέλι", "Δισκούρια", "Δορούφι", "Θυνί", "Λάκκες", "Πετροθάλασσα",
+        "Άγιος Αιμιλιανός", "Βερβερούδα", "Κόστα", "Χινίτσα", "Δίδυμα", "Λουκαΐτι", "Πελεή", "Ράδο",
+        "Σαλάντι", "Κοιλάδα", "Φούρνοι", "Παραλία Φούρνων", "Πηγαδάκια", "Μπαρδούνια",
+        # Ερμιόνη
+        "Ερμιόνη", "Αχλαδίτσα", "Ηλιόκαστρο", "Θερμησία", "Ακτή Ύδρας", "Πλέπι",
     ],
 }
 
-# Weather points (one per municipality seat). Lat/lon for Open-Meteo.
+# Weather points across the whole of Argolida: the 4 municipality seats first (front-page bar),
+# then the edges: Κιβέρι on the coast towards Άστρος, Αχλαδόκαμπος in the mountains towards
+# Τρίπολη, and the coastal resorts. Lat/lon for Open-Meteo; "sea" = point for sea temperature/waves.
 WEATHER_PLACES = [
     {"place": "Άργος", "municipality": "argous-mykinon", "lat": 37.6333, "lon": 22.7300},
     {"place": "Ναύπλιο", "municipality": "nafplieon", "lat": 37.5675, "lon": 22.8017, "sea": (37.555, 22.80)},
     {"place": "Λυγουριό", "municipality": "epidavrou", "lat": 37.6150, "lon": 23.0350},
-    {"place": "Κρανίδι", "municipality": "ermionidas", "lat": 37.3800, "lon": 23.1600, "sea": (37.31, 23.14)},  # sea: Πόρτο Χέλι
+    {"place": "Κρανίδι", "municipality": "ermionidas", "lat": 37.3800, "lon": 23.1600},
+    {"place": "Κιβέρι", "municipality": "argous-mykinon", "lat": 37.5190, "lon": 22.7370, "sea": (37.51, 22.75)},
+    {"place": "Αχλαδόκαμπος", "municipality": "argous-mykinon", "lat": 37.5280, "lon": 22.5810},
+    {"place": "Τολό", "municipality": "nafplieon", "lat": 37.5200, "lon": 22.8600, "sea": (37.51, 22.86)},
+    {"place": "Αρχαία Επίδαυρος", "municipality": "epidavrou", "lat": 37.6370, "lon": 23.1580, "sea": (37.64, 23.17)},
+    {"place": "Πόρτο Χέλι", "municipality": "ermionidas", "lat": 37.3220, "lon": 23.1450, "sea": (37.31, 23.14)},
+    {"place": "Ερμιόνη", "municipality": "ermionidas", "lat": 37.3850, "lon": 23.2470, "sea": (37.38, 23.26)},
 ]
 
 CATEGORIES = [
@@ -270,4 +395,6 @@ VENUES = [
     # Ancient Theatre and Little Theatre of Epidaurus: the festival schedule is filled in only for the summer season.
     {"key": "aefestival", "name": "Φεστιβάλ Αθηνών Επιδαύρου", "town": "Επίδαυρος",
      "url": "https://aefestival.gr/schedule/?lang=el", "months": [5, 6, 7, 8, 9]},
+    {"key": "nafplionfestival", "name": "Φεστιβάλ Ναυπλίου", "town": "Ναύπλιο",
+     "url": "https://www.nafplionfestival.gr/", "months": [5, 6, 7]},
 ]

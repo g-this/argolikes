@@ -1,5 +1,5 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
-import { MUNICIPALITIES, SITE, SOURCES, VENUES } from "./config.js";
+import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER } from "./config.js";
 import { EMERGENCY, HEALTH } from "./health.js";
 import { quoteOf } from "./quotes.js";
 import { PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry } from "./useful.js";
@@ -118,9 +118,9 @@ async function loadCommon(db) {
     db.prepare("SELECT place, data FROM weather_detail").all(),
   ]);
   const details = Object.fromEntries(detail.results.map((r) => [r.place, safeJson(r.data)]));
-  const order = MUNICIPALITIES.map((m) => m.town);
+  const pos = (p) => (WEATHER_ORDER.indexOf(p) + 1) || 99;
   const rows = weather.results.map((w) => ({ ...w, d: details[w.place] || null }))
-    .sort((a, b) => order.indexOf(a.place) - order.indexOf(b.place));
+    .sort((a, b) => pos(a.place) - pos(b.place));
   return { pharmacies: pharmacies.results, weather: rows };
 }
 
@@ -184,15 +184,14 @@ async function dutiesPage(db, mun) {
   const [{ pharmacies }, geo] = await Promise.all([loadCommon(db), db.prepare("SELECT name, lat, lon FROM geo WHERE lat IS NOT NULL").all()]);
   const at = Object.fromEntries(geo.results.map((g) => [g.name, [g.lat, g.lon]]));
   const located = pharmacies.map((p) => ({ p, c: at[`${p.address}|${p.area}`] || at[p.area] })).filter((x) => x.c);
-  const shown = mun ? [mun] : MUNICIPALITIES;
-  const groups = shown.map((m) => {
-    const rows = pharmacies.filter((p) => p.municipality === m.slug);
-    return `<h2 class="section-head">${esc(m.name)}</h2>
-      <div class="group">${rows.length ? rows.map(pharmacyRow).join("") :
-        `<p class="row muted">Δεν υπάρχουν στοιχεία για σήμερα.</p>`}</div>`;
-  }).join("");
+  // Only municipalities with a pharmacy on duty today are listed; empty ones are left out.
+  const withDuty = MUNICIPALITIES.filter((m) => pharmacies.some((p) => p.municipality === m.slug));
+  const shown = mun ? withDuty.filter((m) => m.slug === mun.slug) : withDuty;
+  const groups = shown.map((m) => `<h2 class="section-head">${esc(m.name)}</h2>
+      <div class="group">${pharmacies.filter((p) => p.municipality === m.slug).map(pharmacyRow).join("")}</div>`).join("")
+    || `<div class="group"><p class="row muted">Δεν υπάρχουν στοιχεία για σήμερα.</p></div>`;
   const body = `
-    ${chips(mun?.slug ?? "all")}
+    ${chips(mun?.slug ?? "all", withDuty)}
     <p class="banner">Στοιχεία από τον <a href="https://fsargolidas.gr/efimeries-farmakeion/" rel="noopener">Φαρμακευτικό Σύλλογο Αργολίδας</a>.
       Επιβεβαιώστε τηλεφωνικά πριν μετακινηθείτε.</p>
     ${located.length ? `<button type="button" class="primary-btn near-btn" id="near-btn">📍 Τα πιο κοντινά σε μένα</button>
@@ -242,7 +241,7 @@ async function outagesPage(db) {
     <h2 class="section-head">Νερό &amp; ρεύμα — ανακοινώσεις</h2>
     <div class="group">${notices.results.length ? notices.results.map(noticeRow).join("") :
       `<p class="row muted">Καμία ανακοίνωση διακοπής τις τελευταίες 14 ημέρες.</p>`}</div>
-    <p class="note">Από ΔΕΥΑ Ναυπλιέων, ΔΕΥΑ Ερμιονίδας, Δήμο Ερμιονίδας, τοπικά και πανελλαδικά ειδησεογραφικά sites (μέσω Google News). Η πηγή κάθε ανακοίνωσης αναφέρεται δίπλα της.</p>
+    <p class="note">Από ΔΕΥΑ Άργους-Μυκηνών, ΔΕΥΑ Ναυπλιέων, ΔΕΥΑ Ερμιονίδας, Δήμο Ερμιονίδας, τοπικά και πανελλαδικά ειδησεογραφικά sites (μέσω Google News). Η πηγή κάθε ανακοίνωσης αναφέρεται δίπλα της.</p>
 
     <h2 class="section-head">Ποιότητα νερού — τελευταίες αναλύσεις</h2>
     ${Object.keys(byProvider).length ? Object.entries(byProvider).map(([provider, rows]) => `
@@ -911,7 +910,7 @@ async function showsPage(db, kind) {
     <div class="group">${VENUES.map((v) => `<div class="row"><span class="row-main">
       <span class="row-kicker">${esc(v.type)} · ${esc(v.town)}</span><span class="row-title">${esc(v.name)}</span>
       ${v.address ? `<span class="row-sub">${esc(v.address)}</span>` : ""}
-      <a class="row-action" href="${safeUrl(v.url)}" rel="noopener" target="_blank">Πρόγραμμα &amp; εισιτήρια ↗</a></span>
+      ${v.url ? `<a class="row-action" href="${safeUrl(v.url)}" rel="noopener" target="_blank">Πρόγραμμα &amp; εισιτήρια ↗</a>` : `<span class="row-sub">Πρόγραμμα: τηλεφωνικά</span>`}</span>
       ${v.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(v.phone)}" aria-label="Κλήση ${esc(v.name)}">${ICON.phone}</a></span>` : ""}
     </div>`).join("")}</div>
     <p class="note">Το πρόγραμμα διαβάζεται αυτόματα από τις σελίδες των αιθουσών και μπορεί να αλλάξει.
@@ -1100,8 +1099,8 @@ function thanksPage() {
 }
 
 // ---------- components ----------
-function chips(active) {
-  const items = [["all", "/efimeries", "Όλοι οι δήμοι"], ...MUNICIPALITIES.map((m) => [m.slug, `/efimeries?dimos=${m.slug}`, m.short])];
+function chips(active, munis = MUNICIPALITIES) {
+  const items = [["all", "/efimeries", "Όλοι οι δήμοι"], ...munis.map((m) => [m.slug, `/efimeries?dimos=${m.slug}`, m.short])];
   return `<nav class="chips" aria-label="Δήμοι">${items.map(([key, href, label]) =>
     `<a href="${href}" class="chip"${key === active ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("")}</nav>`;
 }
@@ -1213,7 +1212,8 @@ async function weatherPage(db) {
       d.sea?.temp != null && ["Θάλασσα", `${r0(d.sea.temp)}°${d.sea.wave != null ? ` · κύμα ${d.sea.wave.toFixed(1).replace(".", ",")} μ.` : ""}`],
       d.air?.aqi != null && ["Ποιότητα αέρα", `${airLabel(d.air)}${d.air.dust >= 50 ? " · σκόνη" : ""}`],
     ].filter(Boolean);
-    return `<section class="wx" id="${esc(w.municipality)}">
+    const seat = MUNICIPALITIES.some((m) => m.town === w.place);  // anchor once per municipality
+    return `<section class="wx"${seat ? ` id="${esc(w.municipality)}"` : ""}>
       <div class="wx-now">
         <div><p class="w-label">${esc(w.place)}</p><p class="wx-temp">${r0(w.temp_c)}°</p>
           <p class="wx-label">${esc(label)} · ${r0(w.temp_min)}°/${r0(w.temp_max)}°</p></div>
@@ -1256,8 +1256,9 @@ function dateCard(today, names) {
 
 // Front page: one compact weather line for the four towns. Tap = weather page.
 function weatherBar(weather) {
-  if (!weather.length) return "";
-  const [first, ...others] = weather;
+  const seats = MUNICIPALITIES.map((m) => m.town);
+  const [first, ...others] = weather.filter((w) => seats.includes(w.place));
+  if (!first) return "";
   const d = first.d || {};
   const [label, icon] = weatherOf(first.code, d.is_day ?? 1, d.precip || 0);
   return `<a class="wbar" href="/kairos" aria-label="Καιρός: περισσότερα">

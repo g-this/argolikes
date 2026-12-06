@@ -69,7 +69,8 @@ const ph = sqlite.prepare("INSERT INTO pharmacies VALUES (?,?,?,?,?,?,?,?)");
   .forEach((r) => ph.run(today, r[0], r[1], r[2], r[3], r[4], r[5], iso(0)));
 const w = sqlite.prepare("INSERT INTO weather VALUES (?,?,?,?,?,?,?)");
 [["Άργος", "argous-mykinon", 14.2, 1, 17, 8], ["Ναύπλιο", "nafplieon", 15.1, 2, 17, 10],
- ["Λυγουριό", "epidavrou", 12.8, 3, 15, 7], ["Κρανίδι", "ermionidas", 15.6, 61, 16, 11]]
+ ["Λυγουριό", "epidavrou", 12.8, 3, 15, 7], ["Κρανίδι", "ermionidas", 15.6, 61, 16, 11],
+ ["Αχλαδόκαμπος", "argous-mykinon", 7.4, 3, 10, 2], ["Πόρτο Χέλι", "ermionidas", 16.1, 2, 17, 12]]
   .forEach((r) => w.run(...r, iso(0)));
 const wd = sqlite.prepare("INSERT INTO weather_detail VALUES (?,?,?)");
 const hrs = (base, code) => Array.from({ length: 12 }, (_, i) => ({ t: `${String((13 + i) % 24).padStart(2, "0")}:00`,
