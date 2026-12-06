@@ -7,8 +7,9 @@ import requests
 
 from config import ARGOLIDA_WIDE, CATEGORIES, LOCALITIES, MUNICIPALITIES
 
+# Flash-Lite: the free tier allows far more requests per day than Flash.
 # Override without a code change: GitHub repo -> Settings -> Variables -> GEMINI_MODEL
-MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash"
+MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 # Pause between requests. The free tier allows only a few requests per minute; with billing
 # enabled you can lower it (GitHub variable GEMINI_DELAY_SECONDS, e.g. 2).
 DELAY_SECONDS = float(os.environ.get("GEMINI_DELAY_SECONDS") or 13)
@@ -35,7 +36,7 @@ def quota_ids(r: requests.Response) -> list[str]:
 
 def _rate_limited(r: requests.Response) -> RateLimited:
     ids = quota_ids(r)
-    return RateLimited(", ".join(ids) or r.text[:200], daily=any("PerDay" in i for i in ids))
+    return RateLimited(f"{MODEL}: " + (", ".join(ids) or r.text[:200]), daily=any("PerDay" in i for i in ids))
 
 
 SCHEMA = {

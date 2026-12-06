@@ -110,7 +110,7 @@ def run(db) -> dict:
             _store(db, src, item, "skipped", "prefilter_not_argolida")
     print(f"[news] {len(new) - len(relevant)} skipped without AI (no Argolida place mentioned)")
     new = relevant
-    print(f"[news] {len(new)} new, processing up to {MAX_NEW_ARTICLES_PER_RUN}")
+    print(f"[news] {len(new)} new, processing up to {MAX_NEW_ARTICLES_PER_RUN} with {MODEL}")
 
     # Stories already on the site, so the AI can spot the same story from another outlet.
     since = (datetime.now(timezone.utc) - timedelta(hours=DUPLICATE_WINDOW_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")

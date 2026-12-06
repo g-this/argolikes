@@ -69,7 +69,7 @@ def main() -> int:
             db.set_meta(f"fail_count_{part}", "0")
             if isinstance(result, dict) and result.get("quota_exhausted"):
                 alerts.append("Gemini daily quota used up: no new AI summaries until it resets "
-                              "(about 10:00 Athens time). Consider GEMINI_MODEL=gemini-3.5-flash-lite or billing.")
+                              "(about 10:00 Athens time). Consider another GEMINI_MODEL (e.g. gemini-3.1-flash-lite) or billing.")
         except Exception as e:
             # One source being down (e.g. a 502) must not mark the whole run failed;
             # it shows as a warning on the run page and is retried next run.
