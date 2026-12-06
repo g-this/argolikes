@@ -71,6 +71,19 @@ const w = sqlite.prepare("INSERT INTO weather VALUES (?,?,?,?,?,?,?)");
 [["Άργος", "argous-mykinon", 14.2, 1, 17, 8], ["Ναύπλιο", "nafplieon", 15.1, 2, 17, 10],
  ["Λυγουριό", "epidavrou", 12.8, 3, 15, 7], ["Κρανίδι", "ermionidas", 15.6, 61, 16, 11]]
   .forEach((r) => w.run(...r, iso(0)));
+const wd = sqlite.prepare("INSERT INTO weather_detail VALUES (?,?,?)");
+const hrs = (base, code) => Array.from({ length: 12 }, (_, i) => ({ t: `${String((13 + i) % 24).padStart(2, "0")}:00`,
+  temp: base - Math.round(i / 3), code: i < 4 ? code : 3, pop: i < 4 ? 70 : 20, day: 13 + i < 17 ? 1 : 0 }));
+const dys = (mx) => Array.from({ length: 6 }, (_, i) => ({ date: new Date(Date.now() + i * 86400e3).toISOString().slice(0, 10),
+  code: [61, 3, 2, 0, 80, 1][i], max: mx + (i % 3), min: mx - 7 + (i % 2), pop: [80, 30, 10, 0, 60, 10][i], bft: [4, 3, 2, 2, 5, 3][i] }));
+[["Άργος", 14, 0.6], ["Ναύπλιο", 15, 0], ["Λυγουριό", 13, 0], ["Κρανίδι", 16, 1.2]].forEach(([place, t, pr]) =>
+  wd.run(place, JSON.stringify({ feels: t - 3, precip: pr, is_day: 1, wind_bft: 4, wind_dir: 20, humidity: 82, pop_today: 80,
+    hours: hrs(t, pr ? 61 : 3), days: dys(t + 2) }), iso(0)));
+const qk = sqlite.prepare("INSERT INTO quakes VALUES (?,?,?,?,?,?,?)");
+[["q1", 0.5, 4.6, 10, 31, "Σεισμός 4,6 — 31 χλμ. νοτιοανατολικά του Κρανιδίου"],
+ ["q2", 20, 2.8, 8, 64, "Σεισμός 2,8 — 64 χλμ. βόρεια του Άργους"],
+ ["q3", 70, 3.7, 15, 112, "Σεισμός 3,7 — 112 χλμ. νοτίως του Ναυπλίου"]]
+  .forEach(([id, h, m, d, km, t]) => qk.run(id, iso(h), m, d, km, t, "https://www.seismicportal.eu/"));
 
 const port = Number(process.argv[2] || 8787);
 createServer(async (req, res) => {

@@ -94,3 +94,21 @@ CREATE TABLE IF NOT EXISTS tips (
   ip_hash     TEXT,                      -- daily-salted hash, only for the 5-per-day limit
   done        INTEGER NOT NULL DEFAULT 0
 );
+
+-- Weather details per town (JSON: feels-like, rain now, wind, next 12 hours, next days).
+CREATE TABLE IF NOT EXISTS weather_detail (
+  place       TEXT PRIMARY KEY,
+  data        TEXT NOT NULL,
+  fetched_at  TEXT NOT NULL
+);
+
+-- Recent earthquakes near Argolida (M2.5+, within 150 km), listed on /ektakta.
+CREATE TABLE IF NOT EXISTS quakes (
+  id     TEXT PRIMARY KEY,                 -- EMSC unid
+  time   TEXT NOT NULL,                    -- UTC ISO
+  mag    REAL NOT NULL,
+  depth  REAL,
+  km     INTEGER NOT NULL,                 -- distance from central Argolida
+  title  TEXT NOT NULL,
+  url    TEXT NOT NULL
+);

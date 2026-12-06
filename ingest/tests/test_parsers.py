@@ -484,3 +484,43 @@ class FixesAfterLiveRun(unittest.TestCase):
         finally:
             news.SOURCES, news.fetch_feed, news.summarize = orig
         self.assertEqual(len(calls), 2)
+
+
+class GeminiOverload(unittest.TestCase):
+    def test_503_is_retried_once(self):
+        import summarize
+
+        class R:
+            def __init__(s, code): s.status_code = code
+            def raise_for_status(s):
+                if s.status_code >= 400: raise summarize.requests.HTTPError(response=s)
+            def json(s): return {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}
+
+        replies = [R(503), R(200)]
+        orig = (summarize._post, summarize.time.sleep)
+        summarize._post = lambda body: replies.pop(0)
+        summarize.time.sleep = lambda s: None
+        try:
+            self.assertEqual(summarize.summarize("t", "x"), {"ok": True})
+            self.assertEqual(replies, [])
+        finally:
+            summarize._post, summarize.time.sleep = orig
+
+
+class WeatherDetail(unittest.TestCase):
+    def test_summarise_open_meteo(self):
+        from weather import beaufort, summarise
+        hours = [f"2026-12-06T{h:02d}:00" for h in range(24)]
+        d = {"current": {"time": "2026-12-06T13:00", "temperature_2m": 11, "apparent_temperature": 8.5,
+                         "weather_code": 3, "precipitation": 0.4, "is_day": 1, "wind_speed_10m": 25,
+                         "wind_direction_10m": 20, "relative_humidity_2m": 88},
+             "hourly": {"time": hours, "temperature_2m": list(range(24)), "weather_code": [61] * 24,
+                        "precipitation_probability": [70] * 24, "is_day": [1] * 24},
+             "daily": {"time": ["2026-12-06", "2026-12-07"], "weather_code": [61, 3], "temperature_2m_max": [13, 14],
+                       "temperature_2m_min": [7, 6], "precipitation_probability_max": [80, 20], "wind_speed_10m_max": [30, 10]}}
+        s = summarise(d)
+        self.assertEqual(s["hours"][0]["t"], "13:00")      # starts at the current hour
+        self.assertEqual(len(s["hours"]), 11)               # until the end of the data (max 12)
+        self.assertEqual((s["precip"], s["pop_today"], s["wind_bft"]), (0.4, 80, 4))
+        self.assertEqual(s["days"][1], {"date": "2026-12-07", "code": 3, "max": 14, "min": 6, "pop": 20, "bft": 2})
+        self.assertEqual([beaufort(k) for k in (0, 5, 40, 120)], [0, 1, 6, 12])

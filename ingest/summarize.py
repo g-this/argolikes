@@ -14,6 +14,7 @@ MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 # enabled you can lower it (GitHub variable GEMINI_DELAY_SECONDS, e.g. 2).
 DELAY_SECONDS = float(os.environ.get("GEMINI_DELAY_SECONDS") or 13)
 MAX_RETRY_WAIT = 60
+OVERLOAD_WAIT = 8
 URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
 
 
@@ -147,6 +148,10 @@ def summarize(source_title: str, source_text: str, feedback: str | None = None,
         },
     }
     r = _post(body)
+    if r.status_code in (500, 503):  # Gemini overloaded: usually fine a few seconds later
+        print(f"[news] Gemini {r.status_code}, retrying in {OVERLOAD_WAIT}s")
+        time.sleep(OVERLOAD_WAIT)
+        r = _post(body)
     if r.status_code == 429:  # per-minute limit: wait as long as Gemini asks, then try once more
         wait = retry_delay(r)
         if wait is None or wait > MAX_RETRY_WAIT or _rate_limited(r).daily:
