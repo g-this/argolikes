@@ -184,14 +184,15 @@ async function dutiesPage(db, mun) {
   const [{ pharmacies }, geo] = await Promise.all([loadCommon(db), db.prepare("SELECT name, lat, lon FROM geo WHERE lat IS NOT NULL").all()]);
   const at = Object.fromEntries(geo.results.map((g) => [g.name, [g.lat, g.lon]]));
   const located = pharmacies.map((p) => ({ p, c: at[`${p.address}|${p.area}`] || at[p.area] })).filter((x) => x.c);
-  // Only municipalities with a pharmacy on duty today are listed; empty ones are left out.
-  const withDuty = MUNICIPALITIES.filter((m) => pharmacies.some((p) => p.municipality === m.slug));
-  const shown = mun ? withDuty.filter((m) => m.slug === mun.slug) : withDuty;
-  const groups = shown.map((m) => `<h2 class="section-head">${esc(m.name)}</h2>
-      <div class="group">${pharmacies.filter((p) => p.municipality === m.slug).map(pharmacyRow).join("")}</div>`).join("")
-    || `<div class="group"><p class="row muted">Δεν υπάρχουν στοιχεία για σήμερα.</p></div>`;
+  const shown = mun ? [mun] : MUNICIPALITIES;
+  const groups = shown.map((m) => {
+    const rows = pharmacies.filter((p) => p.municipality === m.slug);
+    return `<h2 class="section-head">${esc(m.name)}</h2>
+      <div class="group">${rows.length ? rows.map(pharmacyRow).join("") :
+        `<p class="row muted">Δεν υπάρχουν στοιχεία για σήμερα.</p>`}</div>`;
+  }).join("");
   const body = `
-    ${chips(mun?.slug ?? "all", withDuty)}
+    ${chips(mun?.slug ?? "all")}
     <p class="banner">Στοιχεία από τον <a href="https://fsargolidas.gr/efimeries-farmakeion/" rel="noopener">Φαρμακευτικό Σύλλογο Αργολίδας</a>.
       Επιβεβαιώστε τηλεφωνικά πριν μετακινηθείτε.</p>
     ${located.length ? `<button type="button" class="primary-btn near-btn" id="near-btn">📍 Τα πιο κοντινά σε μένα</button>
@@ -241,7 +242,7 @@ async function outagesPage(db) {
     <h2 class="section-head">Νερό &amp; ρεύμα — ανακοινώσεις</h2>
     <div class="group">${notices.results.length ? notices.results.map(noticeRow).join("") :
       `<p class="row muted">Καμία ανακοίνωση διακοπής τις τελευταίες 14 ημέρες.</p>`}</div>
-    <p class="note">Από ΔΕΥΑ Άργους-Μυκηνών, ΔΕΥΑ Ναυπλιέων, ΔΕΥΑ Ερμιονίδας, Δήμο Ερμιονίδας, τοπικά και πανελλαδικά ειδησεογραφικά sites (μέσω Google News). Η πηγή κάθε ανακοίνωσης αναφέρεται δίπλα της.</p>
+    <p class="note">Από ΔΕΥΑ Ναυπλιέων, ΔΕΥΑ Ερμιονίδας, Δήμο Ερμιονίδας, τοπικά και πανελλαδικά ειδησεογραφικά sites (μέσω Google News). Η πηγή κάθε ανακοίνωσης αναφέρεται δίπλα της.</p>
 
     <h2 class="section-head">Ποιότητα νερού — τελευταίες αναλύσεις</h2>
     ${Object.keys(byProvider).length ? Object.entries(byProvider).map(([provider, rows]) => `
@@ -1099,8 +1100,8 @@ function thanksPage() {
 }
 
 // ---------- components ----------
-function chips(active, munis = MUNICIPALITIES) {
-  const items = [["all", "/efimeries", "Όλοι οι δήμοι"], ...munis.map((m) => [m.slug, `/efimeries?dimos=${m.slug}`, m.short])];
+function chips(active) {
+  const items = [["all", "/efimeries", "Όλοι οι δήμοι"], ...MUNICIPALITIES.map((m) => [m.slug, `/efimeries?dimos=${m.slug}`, m.short])];
   return `<nav class="chips" aria-label="Δήμοι">${items.map(([key, href, label]) =>
     `<a href="${href}" class="chip"${key === active ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("")}</nav>`;
 }

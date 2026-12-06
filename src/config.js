@@ -16,9 +16,6 @@ export const SOURCES = [
   { name: "argolika.gr", url: "https://argolika.gr/" },
   { name: "anagnostis.org", url: "https://www.anagnostis.org/" },
   { name: "argolikeseidhseis.gr", url: "https://www.argolikeseidhseis.gr/" },
-  { name: "argolida24.gr", url: "https://argolida24.gr/" },
-  { name: "argolidaplanet.com", url: "https://argolidaplanet.com/" },
-  { name: "argonafplia.gr", url: "https://www.argonafplia.gr/" },
   { name: "Δήμος Άργους-Μυκηνών", url: "https://argos.gov.gr/" },
   { name: "Δήμος Ναυπλιέων", url: "https://nafplio.gr/" },
   { name: "Δήμος Επιδαύρου", url: "https://epidavros.gr/municipality/" },
@@ -26,11 +23,6 @@ export const SOURCES = [
   { name: "Π.Ε. Αργολίδας", url: "https://www.ppel.gov.gr/" },
   { name: "ΔΕΥΑ Ναυπλιέων", url: "https://deyan.gr/" },
   { name: "ΔΕΥΑ Ερμιονίδας", url: "https://deyaer.wordpress.com/" },
-  { name: "ΔΕΥΑ Άργους-Μυκηνών", url: "https://deya-arm.gr/" },
-  { name: "ΚΤΕΛ Αργολίδας", url: "https://www.ktelargolida.gr/" },
-  { name: "Δ/νση Δευτεροβάθμιας Εκπ. Αργολίδας", url: "https://dide.arg.sch.gr/" },
-  { name: "Δ/νση Πρωτοβάθμιας Εκπ. Αργολίδας", url: "https://blogs.sch.gr/dipearg/" },
-  { name: "Επιμελητήριο Αργολίδας", url: "https://www.arcci.gr/" },
 ];
 
 // Cinemas, theatres, cultural venues (keys match ingest/config.py VENUES).

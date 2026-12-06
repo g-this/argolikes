@@ -32,27 +32,6 @@ SOURCES = [
         "feed": "https://www.argolikeseidhseis.gr/feeds/posts/default?alt=rss&redirect=false&max-results=25",
         "full_text_in_feed": True,
     },
-    # WordPress API with news categories only: no Απόψεις-Σχόλια (17), Παραπολιτικά (40),
-    # Αγγελίες (20), Εκκλησιαστικά (35) or the Argosaronic islands.
-    {
-        "key": "argolida24",
-        "name": "argolida24.gr",
-        "wp_api": ["https://argolida24.gr/wp-json/wp/v2/posts?categories=6,7,8,9,10,21,29,2,34"],
-        "full_text_in_feed": True,
-    },
-    # News categories only: no job ads, small ads, national news or live/TV posts.
-    {
-        "key": "argolidaplanet",
-        "name": "argolidaplanet.com",
-        "wp_api": ["https://argolidaplanet.com/wp-json/wp/v2/posts?categories=40,1028,1083,48,529,46"],
-        "full_text_in_feed": True,
-    },
-    {   # Blogger feed, like argolikeseidhseis
-        "key": "argonafplia",
-        "name": "argonafplia.gr",
-        "feed": "https://www.argonafplia.gr/feeds/posts/default?alt=rss&redirect=false&max-results=25",
-        "full_text_in_feed": True,
-    },
     {   # Official municipality announcements (events, closed roads, works in every village)
         "key": "ermionida-gov",
         "name": "Δήμος Ερμιονίδας",
@@ -130,56 +109,7 @@ SOURCES = [
         "wp_api": ["https://www.ppel.gov.gr/wp-json/wp/v2/posts?categories=332"],
         "full_text_in_feed": True,
     },
-    # Bus company: route changes, moved stops, extra and cancelled routes.
-    {
-        "key": "ktel-argolida",
-        "name": "ΚΤΕΛ Αργολίδας",
-        "wp_api": ["https://www.ktelargolida.gr/wp-json/wp/v2/posts?categories=94,97,100,40"],
-        "full_text_in_feed": True,
-        "only_categories": ["Διακοπές", "Έκτακτο", "Κοινωνία", "Εκδηλώσεις"],
-    },
-    # Secondary education office: mostly staff notices, so only school closures get through.
-    {
-        "key": "dide-argolida",
-        "name": "Δ/νση Δευτεροβάθμιας Εκπαίδευσης Αργολίδας",
-        "feed": "https://dide.arg.sch.gr/site/?feed=rss2",
-        "full_text_in_feed": True,
-        "low_priority": True,
-        "only_categories": ["Έκτακτο"],
-    },
-    # Primary education office (sch.gr blog): same as above, only school closures.
-    {
-        "key": "dipe-argolida",
-        "name": "Δ/νση Πρωτοβάθμιας Εκπαίδευσης Αργολίδας",
-        "feed": "https://blogs.sch.gr/dipearg/feed/",
-        "full_text_in_feed": True,
-        "low_priority": True,
-        "only_categories": ["Έκτακτο"],
-    },
-    # Chamber of commerce (Strapi CMS): news, events and funding programmes for local businesses.
-    # Nationwide seminars and laws are dropped by the AI's is_argolida check.
-    {
-        "key": "arcci",
-        "name": "Επιμελητήριο Αργολίδας",
-        "strapi_api": [
-            "https://cms.arcci.gr/api/pages/?filters%5Bcategories%5D%5Bid%5D%5B%24eq%5D=" + cat
-            + "&pagination%5BpageSize%5D=10&locale=el&sort%5B0%5D=published%3Adesc"
-            for cat in ("1", "2", "3")  # Νέα - Ανακοινώσεις, Εκδηλώσεις, Προγράμματα
-        ],
-        "strapi_link": "https://www.arcci.gr/page/{id}",
-        "full_text_in_feed": True,
-        "low_priority": True,
-    },
     # Water utilities: only outage/alert announcements are published from these.
-    {   # Water cuts (3), press releases (7) and water analyses (6, for "unfit to drink" notices);
-        # board-meeting notices and routine analyses get filtered out.
-        "key": "deya-arm",
-        "name": "ΔΕΥΑ Άργους-Μυκηνών",
-        "wp_api": ["https://deya-arm.gr/wp-json/wp/v2/posts?categories=3,7,6"],
-        "full_text_in_feed": True,
-        "only_categories": ["Διακοπές", "Έκτακτο", "Κοινωνία", "Οικονομία & Αγροτικά"],
-        "municipality": "argous-mykinon",
-    },
     {
         "key": "deyan",
         "name": "ΔΕΥΑ Ναυπλιέων",
@@ -206,8 +136,6 @@ WATER_TEST_FEEDS = [
      "feed": "https://deyan.gr/category/%ce%b1%ce%bd%ce%b1%ce%bb%cf%85%cf%83%ce%b5%ce%b9%cf%83-%ce%bd%ce%b5%cf%81%ce%bf%cf%85/feed/"},
     {"provider": "ΔΕΥΑ Ερμιονίδας", "municipality": "ermionidas",
      "feed": "https://deyaer.wordpress.com/feed/", "category_contains": "ΑΝΑΛΥΣ"},
-    {"provider": "ΔΕΥΑ Άργους-Μυκηνών", "municipality": "argous-mykinon",
-     "feed": "https://deya-arm.gr/analyseis-nerou/feed/"},
 ]
 
 # ΔΕΔΔΗΕ scheduled outages page (filled in the browser; we pick prefecture ΑΡΓΟΛΙΔΑΣ).
@@ -223,56 +151,25 @@ MUNICIPALITIES = {
 }
 ARGOLIDA_WIDE = "argolida"  # story concerns the whole regional unit / several municipalities
 
-# Localities -> municipality: every town and village of each municipality (ELSTAT 2011 census
-# settlements, via el.wikipedia), plus common spellings and well-known beaches. Left out on purpose:
-# names found in two municipalities (Άγιος Νικόλαος, Αγία Παρασκευή, Μετόχι, Παναγία...) and
-# names that are also ordinary words or common elsewhere (Πανόραμα, Γαλάτι, Στέρνα, Πηγάδια,
-# Χαντάκια, Καλλιθέα, Νεοχώρι...), so news text does not get placed by mistake.
-# Used to place pharmacies, to spot Argolida news and as a hint to the AI.
+# Localities -> municipality. Used to place pharmacies and as a hint to the AI.
 LOCALITIES = {
     "argous-mykinon": [
-        # Άργος
-        "Άργος", "Άκοβα", "Κόκλα", "Τημένιο", "Δαλαμανάρα", "Ελληνικό", "Ζόγκα", "Τουρνίκι", "Ίναχος",
-        "Κεφαλάρι", "Κουρτάκι", "Λάλουκας", "Πυργέλα", "Πυργέλλα",
-        # Μυκήνες
-        "Μυκήνες", "Μοναστηράκι", "Μπόρσας", "Νέο Ηραίο", "Πρόσυμνα", "Φίχτι",
-        # Κουτσοπόδι
-        "Κουτσοπόδι", "Σταθαίικα", "Βρούστι", "Μαλαντρένι", "Σχινοχώρι", "Χέλμης",
-        # Λέρνα
-        "Λέρνα", "Μύλοι", "Κουγαίικα", "Ανδρίτσα", "Κιβέρι", "Σπηλιωτάκης", "Σκαφιδάκι",
-        # Λυρκεία
-        "Λυρκεία", "Λύρκεια", "Γυμνό", "Τσιρίστρα", "Καπαρέλλι", "Καρυά", "Αγριλίτσα", "Μποζιονελαίικα",
-        "Σπαναίικα", "Στραβή Ράχη", "Χούνη", "Κεφαλόβρυσο", "Δούκα Βρύση", "Φρέγκαινα", "Μερκούρι",
-        # Νέα Κίος, Αλέα, Αχλαδόκαμπος
-        "Νέα Κίος", "Αλέα", "Φρουσιούνα", "Αχλαδόκαμπος",
+        "Άργος", "Νέα Κίος", "Κουτσοπόδι", "Μυκήνες", "Φίχτι", "Μοναστηράκι", "Πρόσυμνα",
+        "Κεφαλάρι", "Μύλοι", "Λέρνα", "Κιβέρι", "Ίναχος", "Σκαφιδάκι", "Δαλαμανάρα", "Πυργέλα",
+        "Λυρκεία", "Καρυά", "Σχινοχώρι", "Γυμνό", "Μαλαντρένι", "Αχλαδόκαμπος", "Αλέα",
+        "Ελληνικό", "Κεφαλόβρυσο", "Λάλουκας",
     ],
     "nafplieon": [
-        # Ναύπλιο
-        "Ναύπλιο", "Πρόνοια", "Άρια", "Λευκάκια", "Πυργιώτικα", "Ασπρόβρυση", "Καραθώνα", "Αρβανιτιά",
-        # Ασίνη
-        "Δρέπανο", "Βιβάρι", "Μαραθέα", "Νέα Μαραθέα", "Τολό", "Ασίνη", "Παραλία Ασίνης", "Ίρια", "Κάντια",
-        "Κατσιγιανναίικα", "Καρνεζαίικα", "Άνω Καρνεζαίικα", "Καναπίτσα", "Σταυροπόδι",
-        # Μιδέα
-        "Αγία Τριάδα", "Ανυφί", "Αραχναίο", "Αμαριανός", "Αργολικό", "Ηραίο", "Μάνεσι", "Μάνεσης",
-        "Μιδέα", "Αμυγδαλίτσα", "Πανάριτη", "Παναρίτης", "Πουλλακίδα", "Πουλακίδα",
-        # Νέα Τίρυνθα
-        "Τίρυνθα", "Νέα Τίρυνθα", "Άγιος Αδριανός", "Νέο Ροεινό",
+        "Ναύπλιο", "Πρόνοια", "Άρια", "Τολό", "Ασίνη", "Δρέπανο", "Βιβάρι", "Ίρια", "Κάντια",
+        "Καρνεζαίικα", "Αγία Τριάδα", "Πανάριτη", "Μιδέα", "Ανυφί", "Μάνεσι", "Πυργιώτικα",
+        "Λευκάκια", "Νέα Τίρυνθα", "Άγιος Αδριανός", "Αργολικό", "Νέο Ροεινό",
     ],
     "epidavrou": [
-        # Ασκληπιείο
-        "Λυγουριό", "Ασκληπιείο Επιδαύρου", "Αναστασοπουλαίικα", "Γιαννουλαίικα", "Κοκκινάδες", "Σπηλεία",
-        "Σταματαίικα", "Χάνι Μερκούρη", "Χουταλαίικα", "Γκάτζια", "Αδάμι", "Δημοσιά", "Αρκαδικό",
-        # Επίδαυρος
-        "Αρχαία Επίδαυρος", "Παλαιά Επίδαυρος", "Επάνω Επίδαυρος", "Νέα Επίδαυρος", "Πλατυχέρωμα",
-        "Δήμαινα", "Νέα Δήμαινα", "Τραχειά", "Βοθίκι", "Κολιάκι", "Κουτρουμπέικα", "Ματαράγκα",
+        "Λυγουριό", "Αρχαία Επίδαυρος", "Νέα Επίδαυρος", "Τραχειά", "Αρκαδικό", "Αδάμι",
     ],
     "ermionidas": [
-        # Κρανίδι
-        "Κρανίδι", "Πόρτο Χέλι", "Πορτοχέλι", "Δισκούρια", "Δορούφι", "Θυνί", "Λάκκες", "Πετροθάλασσα",
-        "Άγιος Αιμιλιανός", "Βερβερούδα", "Κόστα", "Χινίτσα", "Δίδυμα", "Λουκαΐτι", "Πελεή", "Ράδο",
-        "Σαλάντι", "Κοιλάδα", "Φούρνοι", "Παραλία Φούρνων", "Πηγαδάκια", "Μπαρδούνια",
-        # Ερμιόνη
-        "Ερμιόνη", "Αχλαδίτσα", "Ηλιόκαστρο", "Θερμησία", "Ακτή Ύδρας", "Πλέπι",
+        "Κρανίδι", "Ερμιόνη", "Πόρτο Χέλι", "Πορτοχέλι", "Κόστα", "Κοιλάδα", "Δίδυμα", "Θερμησία",
+        "Ηλιόκαστρο", "Φούρνοι", "Σαλάντι", "Πηγαδάκια", "Λουκαΐτι", "Μπαρδούνια",
     ],
 }
 

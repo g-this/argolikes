@@ -36,8 +36,6 @@ export const PHONES = [
     { label: "ΔΕΔΔΗΕ — βλάβες ρεύματος", phone: "11500" },
     { label: "ΔΕΥΑ Ερμιονίδας", phone: "2754022945" },               // ΔΕΥΑΕΡ, έγγραφο 22/8/2024 (hellenicparliament.gr)
     { label: "ΔΕΥΑ Ναυπλιέων", url: "https://deyan.gr/" },
-    { label: "ΔΕΥΑ Άργους-Μυκηνών — βλάβες", phone: "2751023939" },   // deya-arm.gr/epikoinonia
-    { label: "ΔΕΥΑ Άργους-Μυκηνών — καταναλωτές", phone: "2751068278" }, // deya-arm.gr/epikoinonia
   ] },
   { group: "Συγκοινωνίες", items: [
     { label: "ΚΤΕΛ Αργολίδας — εκδοτήριο Ναυπλίου", phone: "2752027323" }, // ktelargolida.gr
