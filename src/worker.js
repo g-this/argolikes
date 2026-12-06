@@ -147,30 +147,26 @@ async function homePage(db) {
   const [lead, ...rest] = articles.results.filter((a) => !alertIds.has(a.id));
 
   const body = `
-    ${catChips(null, true)}
-    ${alerts.results.length ? `<h2 class="section-head"><a href="/ektakta">Έκτακτα ›</a></h2>` : ""}
+    ${dateCard(today, nameday.results[0]?.value)}
+    ${weatherBar(common.weather)}
     ${alertBanner(alerts.results, true)}
-    <h2 class="section-head">Σήμερα</h2>
-    <section class="widgets" aria-label="Σήμερα">
-      ${weatherWidget(common.weather)}
-      ${calendarWidget(today, nameday.results[0]?.value)}
-    </section>
     ${pharmacyStrip(common.pharmacies)}
     ${outageStrip(outageCount.results[0]?.n || 0)}
     ${airStrip(common.weather)}
-    <h2 class="section-head">Κύριο θέμα</h2>
-    ${lead ? leadCard(lead) : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}
     ${eventsRow(events.results)}
-    ${rest.length ? `<h2 class="section-head">Τελευταία νέα</h2><div class="feed">${rest.map(card).join("")}</div>` : ""}
-    <a class="more-link" href="/kat/ola">Όλες οι ειδήσεις, με τις παλαιότερες ›</a>
     <nav class="tiles" aria-label="Περισσότερα">
-      <a class="tile" href="/evdomada"><span>🗞️</span>Η εβδομάδα</a>
       <a class="tile" href="/xartis"><span>🗺️</span>Χάρτης</a>
+      <a class="tile" href="/evdomada"><span>🗞️</span>Η εβδομάδα</a>
       <a class="tile" href="/xrisima"><span>☎️</span>Χρήσιμα</a>
       <a class="tile" href="/odigos"><span>🏪</span>Οδηγός επιχειρήσεων</a>
     </nav>
+    <h2 class="section-head">Τελευταία νέα</h2>
+    ${catChips(null, true)}
+    ${lead ? leadCard(lead) : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}
+    ${rest.length ? `<div class="feed">${rest.map(card).join("")}</div>` : ""}
+    <a class="more-link" href="/kat/ola">Όλες οι ειδήσεις, με τις παλαιότερες ›</a>
     ${quietSection(quietRows.results)}`;
-  return layout({ heading: "Αργολίδα", sub: longDate(today), body, active: "news" });
+  return layout({ body, active: "news" });
 }
 
 async function dutiesPage(db, mun) {
@@ -890,21 +886,6 @@ function airStrip(weather) {
 const WIND_DIR = ["Β", "ΒΑ", "Α", "ΝΑ", "Ν", "ΝΔ", "Δ", "ΒΔ"];
 const r0 = (n) => Math.round(n);
 
-function weatherWidget(weather) {
-  if (!weather.length) return "";
-  const [first, ...others] = weather;
-  const d = first.d || {};
-  const [label, icon] = weatherOf(first.code, d.is_day ?? 1, d.precip || 0);
-  const extras = [d.feels != null ? `Αίσθ. ${r0(d.feels)}°` : "", d.pop_today != null ? `☔${d.pop_today}%` : "",
-    d.wind_bft != null ? `${d.wind_bft}Bf` : ""].filter(Boolean).join(" · ");
-  return `<a class="widget small w-weather" href="/kairos" aria-label="Καιρός: περισσότερα">
-    <span class="w-label">${esc(first.place)}</span>
-    <span class="w-now"><span class="w-temp">${r0(first.temp_c)}°</span><span class="w-icon">${icon}</span></span>
-    <span class="w-place">${esc(label)} · ${r0(first.temp_min)}°/${r0(first.temp_max)}°</span>
-    ${extras ? `<span class="w-extra">${extras}</span>` : ""}
-    <span class="w-mini">${others.map((w) => `<span><span>${esc(w.place)}</span><span>${weatherOf(w.code, w.d?.is_day ?? 1, w.d?.precip || 0)[1]} ${r0(w.temp_c)}°</span></span>`).join("")}</span>
-  </a>`;
-}
 
 async function weatherPage(db) {
   const { weather } = await loadCommon(db);
@@ -944,27 +925,37 @@ async function weatherPage(db) {
 }
 
 // Tear-off calendar: front = date + namedays, tap = saying of the day.
-function calendarWidget(today, names) {
+// Front page: the date as a small tear-off calendar card. Tap = saying of the day.
+function dateCard(today, names) {
   const [y, m, d] = today.split("-").map(Number);
   const dow = DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   const q = quoteOf(today);
-  return `<button type="button" class="widget small w-cal" aria-pressed="false"
+  return `<button type="button" class="date-card" aria-pressed="false" aria-label="Σήμερα, ${dow} ${d} ${MONTHS[m - 1]}. Πατήστε για το απόφθεγμα της ημέρας"
       onclick="this.classList.toggle('flipped');this.setAttribute('aria-pressed',this.classList.contains('flipped'))">
-    <span class="cal-face front">
-      <span class="cal-head">${MONTHS_SHORT[m - 1]} ${y}</span>
-      <span class="cal-day">${d}</span>
-      <span class="cal-dow">${dow}</span>
-      <span class="cal-names">${names ? `<b>Γιορτάζουν:</b> ${esc(names)}` : "Καμία γνωστή γιορτή"}</span>
-      <span class="cal-hint">Απόφθεγμα ημέρας ›</span>
+    <span class="dc-face front">
+      <span class="dc-cal"><span class="dc-m">${MONTHS_SHORT[m - 1]}</span><span class="dc-d">${d}</span></span>
+      <span class="dc-text"><span class="dc-dow">${dow} · Αργολίδα</span>
+        <span class="dc-names">${names ? `Γιορτάζουν: ${esc(names)}` : "Καμία γνωστή γιορτή"}</span></span>
+      <span class="dc-hint">❝</span>
     </span>
-    <span class="cal-face back">
-      <span class="cal-head">Το απόφθεγμα της ημέρας</span>
-      <span class="q-t">«${esc(q.t)}»</span>
-      <span class="q-m">${esc(q.m)}</span>
-      <span class="q-a">— ${esc(q.a)}</span>
-    </span>
+    <span class="dc-face back"><span class="q-t">«${esc(q.t)}»</span><span class="q-m">${esc(q.m)} — ${esc(q.a)}</span></span>
   </button>`;
 }
+
+// Front page: one compact weather line for the four towns. Tap = weather page.
+function weatherBar(weather) {
+  if (!weather.length) return "";
+  const [first, ...others] = weather;
+  const d = first.d || {};
+  const [label, icon] = weatherOf(first.code, d.is_day ?? 1, d.precip || 0);
+  return `<a class="wbar" href="/kairos" aria-label="Καιρός: περισσότερα">
+    <span class="wb-main"><span class="wb-icon">${icon}</span><span class="wb-temp">${r0(first.temp_c)}°</span>
+      <span class="wb-txt"><b>${esc(first.place)}</b><small>${esc(label)}${d.pop_today != null ? ` · ☔${d.pop_today}%` : ""}</small></span></span>
+    <span class="wb-others">${others.map((w) => `<span><small>${esc(w.place)}</small>${weatherOf(w.code, w.d?.is_day ?? 1, w.d?.precip || 0)[1]} ${r0(w.temp_c)}°</span>`).join("")}</span>
+    <span class="chev">›</span>
+  </a>`;
+}
+
 
 function pharmacyStrip(pharmacies) {
   const areas = [...new Set(pharmacies.map((p) => p.area))].slice(0, 4).join(", ");
@@ -1112,19 +1103,26 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <a class="brand" href="/" aria-label="${esc(SITE.name)}"><img src="/favicon.svg" alt="" width="28" height="28"><span class="wm">argolikes<span>.gr</span></span></a>
+    <a class="brand" href="/" aria-label="${esc(SITE.name)}"><img src="/favicon.svg" alt="" width="36" height="36"><span class="wm">argolikes<span>.gr</span></span></a>
     <div class="top-right">
       <nav class="toplinks">${tabLinks("toplink")}</nav>
-      <button class="theme-btn fs-btn" type="button" aria-label="Μέγεθος γραμμάτων" onclick="cycleFs()">Αα</button>
-      <a class="theme-btn" href="/oroi" aria-label="Πληροφορίες"${active === "info" ? ' aria-current="page"' : ""}>${ICON.info}</a>
       <a class="theme-btn" href="/eidopoiiseis" aria-label="Ειδοποιήσεις για έκτακτα"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></a>
-      <button class="theme-btn" type="button" aria-label="Αλλαγή φωτεινού / σκούρου θέματος" onclick="toggleTheme()">
-        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-      </button>
+      <details class="menu">
+        <summary class="theme-btn" aria-label="Μενού"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary>
+        <div class="menu-pop">
+          <button type="button" onclick="toggleTheme()"><span class="moon">🌙 Σκούρο θέμα</span><span class="sun">☀️ Φωτεινό θέμα</span></button>
+          <button type="button" onclick="cycleFs()">Αα Μέγεθος γραμμάτων</button>
+          <a href="/kairos">🌦️ Καιρός</a>
+          <a href="/xrisima">☎️ Χρήσιμα</a>
+          <a href="/xartis">🗺️ Χάρτης</a>
+          <a href="/steile">✉️ Στείλτε μας είδηση</a>
+          <a href="/oroi">ⓘ Πληροφορίες &amp; όροι</a>
+        </div>
+      </details>
     </div>
   </div>
 </header>
+<script>document.addEventListener("click",function(e){var m=document.querySelector("details.menu[open]");if(m&&!m.contains(e.target))m.removeAttribute("open")});</script>
 <script>function cycleFs(){var d=document.documentElement,n=((+d.dataset.fs||0)+1)%3;if(n){d.dataset.fs=n}else{delete d.dataset.fs}try{localStorage.setItem("fs",n)}catch(e){}}</script>
 <script>function toggleTheme(){var d=document.documentElement,dark=d.dataset.theme!=="dark";if(dark){d.dataset.theme="dark"}else{delete d.dataset.theme}document.querySelector('meta[name=theme-color]').content=dark?"#000000":"#f2f2f7";try{localStorage.setItem("theme",dark?"dark":"light")}catch(e){}}</script>
 <main class="page">
