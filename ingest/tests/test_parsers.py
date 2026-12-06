@@ -579,3 +579,27 @@ class Fix17(unittest.TestCase):
         self.assertEqual(items[0]["published_at"], "2026-12-05T20:47:06Z")
         self.assertEqual(items[0]["text"], "Ο Δήμος ανακοινώνει δωρεάν στάθμευση.")
         self.assertEqual(items[0]["url"], "https://argos.gov.gr/deltia-typou/x/")
+
+
+class Venues(unittest.TestCase):
+    AI = {"shows": [
+        {"title": "Όβολος", "kind": "film", "info": "Ελληνική ταινία, 1ω33", "times": [
+            {"date": "2026-12-07", "time": "21:30"}, {"date": "2026-12-08", "time": "21:30"}]},
+        {"title": "Υπάρχει και φιλότιμο!", "kind": "theatre", "info": "Κωμωδία", "times": [{"date": "2026-12-07", "time": "19:30"}]},
+        {"title": "Παλιό", "kind": "film", "info": "", "times": [{"date": "2026-11-01", "time": "20:00"}]},
+        {"title": "Κακό", "kind": "film", "info": "", "times": [{"date": "7/12", "time": "9"}]},
+    ]}
+
+    def test_rows_keep_future_valid_times_only(self):
+        from venues import rows_from_ai
+        rows = rows_from_ai({"key": "cinevalia"}, self.AI, today="2026-12-06")
+        self.assertEqual([(r["title"], r["date"], r["time"]) for r in rows], [
+            ("Όβολος", "2026-12-07", "21:30"), ("Όβολος", "2026-12-08", "21:30"),
+            ("Υπάρχει και φιλότιμο!", "2026-12-07", "19:30")])
+        self.assertEqual(rows[2]["kind"], "theatre")
+
+    def test_unknown_kind_becomes_other(self):
+        from venues import rows_from_ai
+        rows = rows_from_ai({"key": "x"}, {"shows": [{"title": "A", "kind": "opera", "info": "", "times": [
+            {"date": "2026-12-07", "time": "20:00"}]}]}, today="2026-12-06")
+        self.assertEqual(rows[0]["kind"], "other")

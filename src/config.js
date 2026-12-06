@@ -24,3 +24,14 @@ export const SOURCES = [
   { name: "ΔΕΥΑ Ναυπλιέων", url: "https://deyan.gr/" },
   { name: "ΔΕΥΑ Ερμιονίδας", url: "https://deyaer.wordpress.com/" },
 ];
+
+// Cinemas, theatres, cultural venues (keys match ingest/config.py VENUES).
+export const VENUES = [
+  { key: "cinevalia", name: "Cine Valia", town: "Άργος", type: "Σινεμά & θέατρο", url: "https://www.cinevalia.gr/",
+    phone: "6994720566", address: "Χειμερινός: Εθν. Αντιστάσεως & Αγ. Κωνσταντίνου · Θερινός: Ικτίνου 4" },
+  { key: "cine-nafplio", name: "Cine Nafplio", town: "Ναύπλιο", type: "Σινεμά", url: "https://www.cine-nafplio.gr/",
+    phone: "2752021466", address: "25ης Μαρτίου 2 (χειμερινός) · 25ης Μαρτίου & Κυρηνείας (θερινός)" },
+  { key: "fougaro", name: "Φουγάρο", town: "Ναύπλιο", type: "Πολιτιστικό κέντρο", url: "https://fougaro.gr/el/events" },
+  { key: "aefestival", name: "Φεστιβάλ Αθηνών Επιδαύρου", town: "Επίδαυρος", type: "Αρχαίο & Μικρό Θέατρο (καλοκαίρι)",
+    url: "https://aefestival.gr/" },
+];

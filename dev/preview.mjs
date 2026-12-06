@@ -89,6 +89,12 @@ const ge = sqlite.prepare("INSERT INTO geo VALUES (?,?,?,?)");
 const bz = sqlite.prepare("INSERT INTO businesses (name, category, municipality, place, phone, description, approved, featured, created_at) VALUES (?,?,?,?,?,?,1,?,?)");
 bz.run("Ταβέρνα Παράδειγμα", "Φαγητό & καφές", "nafplieon", "Τολό", "2752000001", "Ψάρι και μαγειρευτά δίπλα στη θάλασσα.", 1, iso(0));
 bz.run("Υδραυλικός Παράδειγμα", "Τεχνίτες", "argous-mykinon", "Άργος", "6900000000", "Επισκευές, θερμοσίφωνες.", 0, iso(0));
+const sh = sqlite.prepare("INSERT INTO shows (venue, title, kind, info, date, time, fetched_at) VALUES (?,?,?,?,?,?,?)");
+const dayIso = (n) => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
+[[0, "cinevalia", "Όβολος", "film", "Ελληνική ταινία, 1ω33", ["21:30"]], [0, "cinevalia", "Υπάρχει και φιλότιμο!", "theatre", "Κωμωδία, 1ω40", ["19:30"]],
+ [0, "cine-nafplio", "Άγρια Νύχτα 2", "film", "Περιπέτεια, υπότιτλοι", ["19:00", "21:30"]], [0, "cine-nafplio", "Το Μαγεμένο Βασίλειο", "kids", "Μεταγλωττισμένη", ["16:30"]],
+ [1, "cinevalia", "Το σόι της συμφοράς", "film", "Κωμωδία, 1ω38", ["19:30"]], [1, "fougaro", "Κουκλοθέατρο", "kids", "Βιβλιοθήκη", ["12:30"]]]
+  .forEach(([d, v, t, k, i, times]) => times.forEach((tm) => sh.run(v, t, k, i, dayIso(d), tm, iso(0))));
 const qk = sqlite.prepare("INSERT INTO quakes VALUES (?,?,?,?,?,?,?)");
 [["q1", 0.5, 4.6, 10, 31, "Σεισμός 4,6 — 31 χλμ. νοτιοανατολικά του Κρανιδίου"],
  ["q2", 20, 2.8, 8, 64, "Σεισμός 2,8 — 64 χλμ. βόρεια του Άργους"],

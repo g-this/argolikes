@@ -482,3 +482,11 @@ form.inline select { font: inherit; font-size: 14px; padding: 5px 8px; border-ra
 @keyframes sp-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sp-pop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .splash-screen, .splash-screen img { animation: none; } }
+
+/* ---------- cinema & theatre ---------- */
+.show-icon { font-size: 24px; width: 34px; flex: none; text-align: center; margin-right: 8px; }
+.show-times { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.show-times span { font-size: 14px; font-weight: 700; padding: 3px 9px; border-radius: 8px; background: color-mix(in srgb, var(--tint) 12%, var(--card)); color: var(--tint); }
+.strip-pink { background: color-mix(in srgb, var(--c-pink) 12%, var(--card)); }
+.strip-pink .strip-icon { background: var(--c-pink); }
+@media (min-width: 700px) { .tiles { grid-template-columns: repeat(5, 1fr); } }

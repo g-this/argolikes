@@ -1,5 +1,5 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
-import { MUNICIPALITIES, SITE, SOURCES } from "./config.js";
+import { MUNICIPALITIES, SITE, SOURCES, VENUES } from "./config.js";
 import { EMERGENCY, HEALTH } from "./health.js";
 import { quoteOf } from "./quotes.js";
 import { PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry } from "./useful.js";
@@ -57,6 +57,7 @@ export default {
       }
       if (path === "/kairos") return html(await weatherPage(env.DB));
       if (path === "/evdomada") return html(await weekPage(env.DB));
+      if (path === "/sinema") return html(await showsPage(env.DB, url.searchParams.get("k")));
       if (path === "/dimos") return html(municipalitiesPage());
       if (path.startsWith("/dimos/")) {
         const mun = MUN_BY_SLUG[path.slice(7)];
@@ -163,6 +164,7 @@ async function homePage(db) {
     ${airStrip(common.weather)}
     ${eventsRow(events.results)}
     <nav class="tiles" aria-label="Περισσότερα">
+      <a class="tile" href="/sinema"><span>🎬</span>Σινεμά &amp; Θέατρο</a>
       <a class="tile" href="/xartis"><span>🗺️</span>Χάρτης</a>
       <a class="tile" href="/evdomada"><span>🗞️</span>Η εβδομάδα</a>
       <a class="tile" href="/xrisima"><span>☎️</span>Χρήσιμα</a>
@@ -349,6 +351,8 @@ async function eventsPage(db, mun) {
   }).join("");
   const items = [["all", "/ekdiloseis", "Όλοι οι δήμοι"], ...MUNICIPALITIES.map((m) => [m.slug, `/ekdiloseis?dimos=${m.slug}`, m.short])];
   const body = `
+    <a class="strip strip-pink" href="/sinema"><span class="strip-icon">🎬</span>
+      <span class="strip-text">Σινεμά &amp; θέατρο<small>Ταινίες και παραστάσεις σε Άργος, Ναύπλιο, Επίδαυρο</small></span><span class="chev">›</span></a>
     <nav class="chips" aria-label="Δήμοι">${items.map(([key, href, label]) =>
       `<a href="${href}" class="chip"${key === (mun?.slug ?? "all") ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("")}</nav>
     ${sections || `<p class="empty">Δεν υπάρχουν προγραμματισμένες εκδηλώσεις${mun ? " σε αυτόν τον δήμο" : ""}.</p>`}
@@ -867,6 +871,55 @@ async function admin(request, env, url, path) {
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 
+// ---------- Σινεμά & Θέατρο ----------
+const SHOW_KINDS = { film: ["🎬", "Ταινία"], theatre: ["🎭", "Θέατρο"], music: ["🎵", "Μουσική"], kids: ["🧸", "Παιδικό"],
+  exhibition: ["🖼️", "Έκθεση"], workshop: ["✏️", "Εργαστήρι"], other: ["📅", "Εκδήλωση"] };
+const SHOW_FILTERS = [["", "Όλα"], ["film", "🎬 Σινεμά"], ["theatre", "🎭 Θέατρο"], ["kids", "🧸 Παιδικά"], ["music", "🎵 Μουσική"]];
+
+async function showsPage(db, kind) {
+  const today = todayAthens();
+  const k = SHOW_FILTERS.some(([v]) => v === kind) ? kind : "";
+  const { results } = await db.prepare(`SELECT * FROM shows WHERE date >= ? AND date <= ? ${k ? "AND kind = ?" : ""}
+                                        ORDER BY date, time`).bind(...[today, addDays(today, 13), k].filter(Boolean)).all();
+  const byVenue = Object.fromEntries(VENUES.map((v) => [v.key, v]));
+  const days = [...new Set(results.map((r) => r.date))];
+  const dayName = (d) => (d === today ? "Σήμερα" : d === addDays(today, 1) ? "Αύριο"
+    : `${DAYS[new Date(d + "T12:00:00Z").getUTCDay()]} ${d.split("-").reverse().slice(0, 2).join("/")}`);
+  const sections = days.map((d) => {
+    const groups = [];  // one row per title + venue, with all its times that day
+    for (const r of results.filter((x) => x.date === d)) {
+      const g = groups.find((x) => x.title === r.title && x.venue === r.venue);
+      g ? g.times.push(r.time) : groups.push({ ...r, times: [r.time] });
+    }
+    return `<h2 class="section-head">${dayName(d)}</h2><div class="group">${groups.map((g) => {
+      const v = byVenue[g.venue] || { name: g.venue, town: "", url: "#" };
+      const [icon, label] = SHOW_KINDS[g.kind] || SHOW_KINDS.other;
+      return `<a class="row row-link" href="${safeUrl(v.url)}" rel="noopener" target="_blank">
+        <span class="show-icon" aria-hidden="true">${icon}</span>
+        <span class="row-main"><span class="row-kicker">${esc(label)} · ${esc(v.name)} · ${esc(v.town)}</span>
+          <span class="row-title">${esc(g.title)}</span>
+          ${g.info ? `<span class="row-sub">${esc(g.info)}</span>` : ""}
+          <span class="show-times">${g.times.map((t) => `<span>${esc(t)}</span>`).join("")}</span></span>
+        <span class="chev">↗</span></a>`;
+    }).join("")}</div>`;
+  }).join("");
+  const body = `
+    <nav class="chips" aria-label="Είδος">${SHOW_FILTERS.map(([v, l]) =>
+      `<a class="chip" href="/sinema${v ? `?k=${v}` : ""}"${v === k ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
+    ${sections || `<p class="empty">Δεν βρέθηκε πρόγραμμα για τις επόμενες ημέρες.</p>`}
+    <h2 class="section-head">Αίθουσες &amp; χώροι</h2>
+    <div class="group">${VENUES.map((v) => `<div class="row"><span class="row-main">
+      <span class="row-kicker">${esc(v.type)} · ${esc(v.town)}</span><span class="row-title">${esc(v.name)}</span>
+      ${v.address ? `<span class="row-sub">${esc(v.address)}</span>` : ""}
+      <a class="row-action" href="${safeUrl(v.url)}" rel="noopener" target="_blank">Πρόγραμμα &amp; εισιτήρια ↗</a></span>
+      ${v.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(v.phone)}" aria-label="Κλήση ${esc(v.name)}">${ICON.phone}</a></span>` : ""}
+    </div>`).join("")}</div>
+    <p class="note">Το πρόγραμμα διαβάζεται αυτόματα από τις σελίδες των αιθουσών και μπορεί να αλλάξει.
+      Επιβεβαιώστε ώρες και εισιτήρια στην αίθουσα. Λείπει κάποιος χώρος; <a href="mailto:${esc(SITE.contactEmail)}">Γράψτε μας</a>.</p>`;
+  return layout({ title: "Σινεμά & Θέατρο", heading: "Σινεμά & Θέατρο", sub: "Αργολίδα", body, path: "/sinema", active: "events",
+    description: "Ταινίες και παραστάσεις στην Αργολίδα: Cine Valia Άργος, Cine Nafplio, Φουγάρο, Φεστιβάλ Επιδαύρου." });
+}
+
 function catChips(active, top = false) {
   const cats = Object.keys(CAT_SLUG).filter((c) => !top || !["Διακοπές", "Έκτακτο"].includes(c));
   return `<nav class="chips cat-chips${top ? " top" : ""}" aria-label="Κατηγορίες">
@@ -908,7 +961,7 @@ async function categoryPage(db, cat, slug, page) {
 async function sitemap(db) {
   const { results } = await db.prepare(`SELECT id, published_at FROM articles WHERE status = 'published'
                                         ORDER BY published_at DESC LIMIT 5000`).all();
-  const fixed = ["/", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
+  const fixed = ["/", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
     ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/eidopoiiseis",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`)];
   const urls = [...fixed.map((p) => `<url><loc>${SITE.url}${p}</loc></url>`),

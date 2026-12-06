@@ -15,6 +15,7 @@ import news
 import pharmacies
 import power
 import push
+import venues
 import quakes
 import water_tests
 import weather
@@ -23,7 +24,7 @@ from d1 import D1
 
 PARTS = {"quakes": quakes.run, "weather": weather.run, "namedays": namedays.run,
          "pharmacies": pharmacies.run, "power": power.run, "water_tests": water_tests.run,
-         "fuel": fuel.run, "news": news.run, "geo": geo.run, "push": push.run}
+         "fuel": fuel.run, "venues": venues.run, "news": news.run, "geo": geo.run, "push": push.run}
 FAIL_ALERT_AFTER = 4          # consecutive failed runs of one part (about an hour for news)
 FAIL_ALERT_REPEAT = 96        # then again every 96 failures (about a day at 15-minute runs)
 STALE_HOURS = 24

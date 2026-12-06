@@ -6,7 +6,7 @@ HTTP_TIMEOUT = 25
 # How often each kind of data is refreshed (minutes). The workflow runs every 15'.
 REFRESH_MINUTES = {"news": 15, "quakes": 15, "pharmacies": 60, "weather": 15, "namedays": 60,
                    "power": 60, "water_tests": 360, "push": 0,
-                   "fuel": 360, "geo": 60}
+                   "fuel": 360, "geo": 60, "venues": 360}
 
 # Max new articles summarised per run (keeps Gemini usage inside the free tier).
 MAX_NEW_ARTICLES_PER_RUN = 10
@@ -259,3 +259,15 @@ def _norm(s: str) -> str:
     s = unicodedata.normalize("NFD", s or "")
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
     return s.lower().replace("ς", "σ").strip()
+
+
+# Cinemas, theatres and cultural venues. Their programme pages are read by venues.py (AI extraction).
+# Keep "key" in sync with VENUES in src/config.js.
+VENUES = [
+    {"key": "cinevalia", "name": "Cine Valia", "town": "Άργος", "url": "https://www.cinevalia.gr/"},
+    {"key": "cine-nafplio", "name": "Cine Nafplio", "town": "Ναύπλιο", "url": "https://www.cine-nafplio.gr/"},
+    {"key": "fougaro", "name": "Φουγάρο", "town": "Ναύπλιο", "url": "https://fougaro.gr/el/events"},
+    # Ancient Theatre and Little Theatre of Epidaurus: the festival schedule is filled in only for the summer season.
+    {"key": "aefestival", "name": "Φεστιβάλ Αθηνών Επιδαύρου", "town": "Επίδαυρος",
+     "url": "https://aefestival.gr/schedule/?lang=el", "months": [5, 6, 7, 8, 9]},
+]

@@ -180,3 +180,16 @@ CREATE TABLE IF NOT EXISTS business_leads (
   done        INTEGER NOT NULL DEFAULT 0,
   ip_hash     TEXT
 );
+
+-- Cinema / theatre programme per venue (src/config.js VENUES), replaced on each read of the venue page.
+CREATE TABLE IF NOT EXISTS shows (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  venue       TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  kind        TEXT NOT NULL,              -- film | theatre | music | kids | exhibition | workshop | other
+  info        TEXT,
+  date        TEXT NOT NULL,              -- YYYY-MM-DD (Athens)
+  time        TEXT NOT NULL,              -- HH:MM
+  fetched_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS shows_date ON shows (date, time);
