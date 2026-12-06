@@ -389,26 +389,12 @@ button.chip[aria-pressed="false"] { opacity: .45; }
 .form select { font: inherit; font-size: 16px; color: var(--label); background: var(--fill); border: 0; border-radius: 10px; padding: 11px 12px; width: 100%; }
 .form label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 14px; }
 .form label.check input { width: auto; margin-top: 3px; }
-.fs-btn { font: inherit; font-size: 14px; font-weight: 700; }
-:root[data-fs="1"] .page { zoom: 1.12; }
-:root[data-fs="2"] .page { zoom: 1.25; }
 
 /* ---------- front page v3: date card, weather bar, top menu ---------- */
 .topbar-in { height: 56px; }
 .brand { font-size: 22px; gap: 10px; }
 .brand img { width: 36px; height: 36px; border-radius: 9px; }
 .top-right { gap: 6px; }
-.menu { position: relative; }
-.menu summary { list-style: none; cursor: pointer; }
-.menu summary::-webkit-details-marker { display: none; }
-.menu-pop { position: absolute; right: 0; top: 42px; min-width: 230px; padding: 6px; border-radius: 14px; background: var(--card);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .18); border: .5px solid var(--sep); display: flex; flex-direction: column; z-index: 20; }
-.menu-pop a, .menu-pop button { display: block; text-align: left; padding: 10px 12px; border-radius: 9px; font: inherit; font-size: 16px;
-  color: var(--label); background: none; border: 0; cursor: pointer; }
-.menu-pop a:hover, .menu-pop button:hover { background: var(--fill); }
-.menu-pop .sun { display: none; }
-:root[data-theme="dark"] .menu-pop .sun { display: inline; }
-:root[data-theme="dark"] .menu-pop .moon { display: none; }
 
 .date-card { position: relative; display: block; width: 100%; margin-top: 14px; padding: 0; border: 0; text-align: left; font: inherit;
   color: var(--label); background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); cursor: pointer; min-height: 72px; overflow: hidden; }
@@ -464,3 +450,35 @@ form.inline select { font: inherit; font-size: 14px; padding: 5px 8px; border-ra
 .a2hs-go { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--tint); color: #fff; }
 .a2hs-x { border: 0; background: none; font-size: 16px; color: var(--label-2); padding: 6px; cursor: pointer; }
 @media (min-width: 1000px) { .a2hs { display: none !important; } }
+
+/* ---------- fix-17 ---------- */
+.lang-btn { font-weight: 700; font-size: 13px; text-decoration: none; }
+.add-biz summary { list-style: none; cursor: pointer; }
+.add-biz summary::-webkit-details-marker { display: none; }
+.add-biz .form { margin-top: 0; }
+
+/* ---------- bigger brand with tagline, splash screen ---------- */
+.topbar-in { height: 60px; }
+.brand { gap: 10px; }
+.brand img { width: 42px; height: 42px; border-radius: 10px; box-shadow: 0 2px 8px rgba(11, 26, 51, .25); }
+.brand-text { display: flex; flex-direction: column; line-height: 1.05; }
+.brand .wm { font-size: 23px; font-weight: 800; letter-spacing: -.02em; }
+.brand .tag { font-size: 11.5px; font-weight: 600; color: var(--label-2); letter-spacing: 0; margin-top: 2px; }
+@media (max-width: 360px) { .brand .wm { font-size: 20px; } .brand .tag { font-size: 10.5px; } }
+
+.splash-screen { display: none; }
+:root.splash .splash-screen {
+  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 24px; text-align: center; color: #fff; cursor: pointer;
+  background: radial-gradient(120% 90% at 50% 30%, #1d3b6e 0%, #0b1a33 70%);
+  animation: sp-in .45s ease-out both;
+}
+:root.splash-out .splash-screen { opacity: 0; transition: opacity .35s ease; }
+.splash-screen img { border-radius: 26px; box-shadow: 0 12px 40px rgba(0, 0, 0, .45); animation: sp-pop .6s cubic-bezier(.2, .9, .3, 1.2) both; }
+.sp-wm { font-size: 34px; font-weight: 800; letter-spacing: -.02em; margin-top: 8px; }
+.sp-wm span { color: #5aa9ff; }
+.sp-tag { font-size: 18px; font-weight: 600; opacity: .95; }
+.sp-sub { font-size: 13px; opacity: .7; }
+@keyframes sp-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sp-pop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .splash-screen, .splash-screen img { animation: none; } }

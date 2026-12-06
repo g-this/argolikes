@@ -19,6 +19,20 @@ INSERT = """INSERT OR IGNORE INTO articles
 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"""
 
 
+SKIP_KINDS = ("advertisement", "other", "opinion", "obituary")
+# Cheap checks on the headline before any AI request.
+OPINION_RE = re.compile(r"^\s*(άρθρο (του|της)|γράφει (ο|η)|άποψη|σχόλιο|ευχές|μήνυμα (του|της)|συνέντευξη)", re.I)
+OBITUARY_RE = re.compile(r"(απεβίωσε|κηδεία|κηδεύεται|έφυγε από τη ζωή|πένθος|συλλυπητήρια|σαράντα ημέρες|μνημόσυνο|εξόδιος)", re.I)
+
+
+def skip_without_ai(title: str) -> str | None:
+    if OPINION_RE.search(title or ""):
+        return "prefilter_opinion"
+    if OBITUARY_RE.search(title or ""):
+        return "prefilter_obituary"
+    return None
+
+
 PAUSE_KEY = f"gemini_pause_until:{MODEL}"  # per model: switching GEMINI_MODEL resumes at once
 
 
@@ -104,6 +118,9 @@ def run(db) -> dict:
     # Free check before any AI request: articles that never mention Argolida are skipped.
     relevant = []
     for src, item in new:
+        if reason := skip_without_ai(item["title"]):
+            _store(db, src, item, "skipped", reason)
+            continue
         if src.get("municipality") or mentions_argolida(f"{item['title']} {item['text']} {' '.join(item['categories'])}"):
             relevant.append((src, item))
         else:
@@ -181,7 +198,7 @@ def run(db) -> dict:
             _store(db, src, item, "skipped", f"copy_check: {problem}", ai=ai)
         elif not ai["is_argolida"]:
             _store(db, src, item, "skipped", "not_argolida", ai=ai)
-        elif ai["kind"] in ("advertisement", "other"):
+        elif ai["kind"] in SKIP_KINDS:
             _store(db, src, item, "skipped", f"kind_{ai['kind']}", ai=ai)
         elif src.get("only_categories") and ai["category"] not in src["only_categories"]:
             _store(db, src, item, "skipped", f"category_{ai['category']}", ai=ai)
@@ -193,8 +210,6 @@ def run(db) -> dict:
                 ai["category"] = "Εκδηλώσεις"
             else:
                 ai["event_date"] = ""
-            if ai["kind"] == "obituary":
-                ai["category"] = "Πένθη"
             _store(db, src, item, "published", ai=ai)
             recent.append({"id": item["id"], "title": ai["title"]})  # later items in this run see it too
             stats["published"] += 1

@@ -166,3 +166,17 @@ CREATE TABLE IF NOT EXISTS businesses (
   created_at   TEXT NOT NULL,
   ip_hash      TEXT
 );
+-- 2026-12: death notices are no longer published.
+UPDATE articles SET status = 'skipped', skip_reason = 'removed_obituary' WHERE category = 'Πένθη' AND status = 'published';
+
+-- Business guide: paid listings, so businesses send an enquiry instead of a free listing.
+CREATE TABLE IF NOT EXISTS business_leads (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at  TEXT NOT NULL,
+  business    TEXT NOT NULL,
+  name        TEXT,
+  contact     TEXT NOT NULL,
+  message     TEXT,
+  done        INTEGER NOT NULL DEFAULT 0,
+  ip_hash     TEXT
+);

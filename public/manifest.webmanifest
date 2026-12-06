@@ -1,9 +1,11 @@
 {
-  "name": "argolikes.gr",
+  "name": "argolikes.gr — Ειδήσεις Αργολίδας",
   "short_name": "argolikes",
+  "description": "Ειδήσεις, έκτακτα, εφημερίες, διακοπές και εκδηλώσεις για όλη την Αργολίδα.",
+  "lang": "el",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f2f2f7",
+  "background_color": "#0b1a33",
   "theme_color": "#0b1a33",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

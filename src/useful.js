@@ -5,8 +5,19 @@ export const PHONES = [
   { group: "Δήμοι", items: [
     { label: "Δήμος Ναυπλιέων", phone: "2752360900" },              // vrisko.gr / travel.gr, checked 2026-12-06
     { label: "Δήμος Ερμιονίδας", phone: "2754360000" },             // Δήμος Ερμιονίδας, προκήρυξη 2021 (sadas-pea.gr)
-    { label: "Δήμος Άργους-Μυκηνών", url: "https://www.argos.gr/" }, // no verified switchboard number yet
-    { label: "Δήμος Επιδαύρου", url: "https://epidavros.gr/" },      // no verified switchboard number yet
+    { label: "Δήμος Άργους-Μυκηνών — γραμματεία", phone: "2751360000" }, // argos.gov.gr/epikoinonia, checked 2026-12-06
+    { label: "Δήμος Επιδαύρου", url: "https://epidavros.gr/municipality/" }, // no verified switchboard number yet
+  ] },
+  { group: "Δήμος Άργους-Μυκηνών", items: [                         // all: argos.gov.gr (Υπηρεσίες / ΚΕΠ), checked 2026-12-06
+    { label: "ΚΕΠ Άργους", phone: "2751360791" },
+    { label: "ΚΕΠ Νέας Κίου", phone: "2751051634" },
+    { label: "ΚΕΠ Κουτσοποδίου", phone: "2751360925" },
+    { label: "ΚΕΠ Μυκηνών", phone: "2751361209" },
+    { label: "Πολιτική Προστασία", phone: "2751360758" },
+    { label: "ΚΑΠΗ", phone: "2751062093" },
+    { label: "Βοήθεια στο Σπίτι", phone: "2751067549" },
+    { label: "Κοινωνικό Παντοπωλείο", phone: "2751022755" },
+    { label: "Κέντρο Κοινότητας", phone: "2751181390" },
   ] },
   { group: "Αστυνομία", items: [
     { label: "Άμεση δράση", phone: "100" },

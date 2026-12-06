@@ -59,7 +59,34 @@ def parse_feed(xml_bytes: bytes) -> list[dict]:
     return items
 
 
+def parse_wp(posts: list[dict]) -> list[dict]:
+    """WordPress REST API posts -> the same item shape as parse_feed."""
+    import html as htmllib
+    items = []
+    for p in posts:
+        url, date = p.get("link"), p.get("date_gmt")
+        title = htmllib.unescape(re.sub(r"<[^>]+>", "", (p.get("title") or {}).get("rendered", ""))).strip()
+        if not url or not date or not title:
+            continue
+        items.append({
+            "source_name": None,
+            "id": article_id(url),
+            "url": url,
+            "title": title,
+            "published_at": date[:19] + "Z",
+            "categories": [],
+            "text": html_to_text((p.get("content") or {}).get("rendered", ""))[:MAX_TEXT_CHARS],
+        })
+    return items
+
+
 def fetch_feed(source: dict) -> list[dict]:
+    if source.get("wp_api"):
+        items = []
+        for url in source["wp_api"]:
+            sep = "&" if "?" in url else "?"
+            items += parse_wp(http_get(f"{url}{sep}per_page=15&_fields=id,date_gmt,link,title,content").json())
+        return items
     return parse_feed(http_get(source["feed"]).content)
 
 

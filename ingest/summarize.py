@@ -44,7 +44,7 @@ SCHEMA = {
     "type": "OBJECT",
     "properties": {
         "is_argolida": {"type": "BOOLEAN"},
-        "kind": {"type": "STRING", "enum": ["news", "event", "obituary", "advertisement", "other"]},
+        "kind": {"type": "STRING", "enum": ["news", "event", "opinion", "obituary", "advertisement", "other"]},
         "title": {"type": "STRING"},
         "summary": {"type": "STRING"},
         "category": {"type": "STRING", "enum": CATEGORIES},
@@ -64,18 +64,21 @@ You receive one article from another news site. Return JSON only.
 
 1. is_argolida: true only if the article is mainly about Argolida (its towns, villages, people, institutions).
 2. kind: news | event (an upcoming event, festival, performance, meeting open to the public) |
+   opinion (opinion piece, column, "άρθρο του ...", political party or politician statement or attack,
+   wishes/greetings, a speech, anything without a concrete new fact that affects people) |
    obituary (death notice, funeral, condolences) | advertisement (paid, promotional, job ad) | other.
+   We only publish news with a concrete point for residents: decisions, works, incidents, services,
+   closures, events, registrations, hiring. Everything else is opinion or other.
 3. title: a NEW Greek headline, max 12 words, factual, no clickbait, no exclamation marks.
    It must not repeat the original headline.
-4. summary: 2 to 4 sentences in Greek, max 70 words, written COMPLETELY IN YOUR OWN WORDS.
+4. summary: a SHORT abstract, 1 or 2 sentences in Greek, max 35 words, COMPLETELY IN YOUR OWN WORDS.
+   It tells the reader what happened and why it matters; the details stay in the original article.
    - Never copy any sequence of 5 or more words from the article. No quotations.
    - Only facts stated in the article. No opinions, guesses or added background.
    - If you only received a headline and a short snippet, write 1 to 2 sentences using only those facts.
    - Do NOT name private individuals involved in crimes, accidents, arrests or illnesses;
      describe them by age, role or place (e.g. "ένας 45χρονος από το Άργος").
      Public officials, organisations and businesses may be named.
-   - Exception, kind=obituary: you may name the deceased as given in the public death notice, with
-     place and funeral details if stated. Do not name or describe relatives.
 5. category: one of the allowed values.
    - "Έκτακτο" ONLY for an immediate danger or disruption to people in or near Argolida:
      earthquake, wildfire, flood, severe weather warning, 112 message, evacuation, closed road,
@@ -95,7 +98,6 @@ You receive one article from another news site. Return JSON only.
    - "Αιτήσεις & Προσλήψεις" for jobs and hiring: municipal and public-sector hiring, ΑΣΕΠ, ΔΥΠΑ
      programmes, community-work schemes, internships, seasonal staff. Name the deadline and how to
      apply. A single private job advert is kind=advertisement.
-   - "Πένθη" for every obituary (kind=obituary).
 6. municipality: the municipality the story is about. Localities per municipality: {_localities}.
    Use "{ARGOLIDA_WIDE}" if it concerns the whole regional unit or several municipalities.
 7. place: the town/village (in Greek, proper case), or "" if none.

@@ -550,3 +550,32 @@ class Fuel(unittest.TestCase):
         self.assertEqual(rows[0]["unleaded_95"], 1.75)
         self.assertEqual(rows[0]["unleaded_95_gr"], 1.7)
         self.assertEqual(rows[0]["autogas_gr"], 1.04)        # blanks are skipped in the average
+
+
+class Fix17(unittest.TestCase):
+    def test_opinion_and_obituary_titles_skipped_without_ai(self):
+        from news import skip_without_ai
+        self.assertEqual(skip_without_ai("Άρθρο του Παναγιώτη Νίκα για την ανάπτυξη"), "prefilter_opinion")
+        self.assertEqual(skip_without_ai("Γράφει ο Γιώργος Παπαδόπουλος: σκέψεις για το Ναύπλιο"), "prefilter_opinion")
+        self.assertEqual(skip_without_ai("Απεβίωσε ο Ιωάννης Π. σε ηλικία 87 ετών"), "prefilter_obituary")
+        self.assertEqual(skip_without_ai("Κηδεία σήμερα στο Κουτσοπόδι"), "prefilter_obituary")
+        self.assertIsNone(skip_without_ai("Κλειστός ο δρόμος προς Τολό λόγω κατολίσθησης"))
+
+    def test_no_obituary_category(self):
+        from config import CATEGORIES
+        self.assertNotIn("Πένθη", CATEGORIES)
+
+    def test_ai_kinds_skipped(self):
+        from news import SKIP_KINDS
+        self.assertEqual(set(SKIP_KINDS), {"advertisement", "other", "opinion", "obituary"})
+
+    def test_wordpress_posts_parsed(self):
+        from feeds import parse_wp
+        posts = [{"id": 9866, "date_gmt": "2026-12-05T20:47:06", "link": "https://argos.gov.gr/deltia-typou/x/",
+                  "title": {"rendered": "Δωρεάν στάθμευση &#8211; Κυριακή"},
+                  "content": {"rendered": "<p>Ο Δήμος <b>ανακοινώνει</b> δωρεάν στάθμευση.</p>"}}]
+        items = parse_wp(posts)
+        self.assertEqual(items[0]["title"], "Δωρεάν στάθμευση – Κυριακή")
+        self.assertEqual(items[0]["published_at"], "2026-12-05T20:47:06Z")
+        self.assertEqual(items[0]["text"], "Ο Δήμος ανακοινώνει δωρεάν στάθμευση.")
+        self.assertEqual(items[0]["url"], "https://argos.gov.gr/deltia-typou/x/")

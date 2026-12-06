@@ -42,7 +42,7 @@ samples.forEach(([t, s, c, mun, place, ev], i) => {
 [ // fictional alert + quiet-section examples
   ["Σεισμός 4,6 — 31 χλμ. νοτιοανατολικά του Κρανιδίου", "Σεισμική δόνηση μεγέθους 4,6 καταγράφηκε με επίκεντρο θαλάσσια περιοχή. Τα στοιχεία είναι αρχικά και μπορεί να αναθεωρηθούν.", "Έκτακτο", "Κρανίδι", 0.5],
   ["Κλειστός ο δρόμος προς τη Νέα Επίδαυρο λόγω κατολίσθησης", "Η κυκλοφορία διακόπηκε προσωρινά σε τμήμα του δρόμου. Συνιστάται εναλλακτική διαδρομή.", "Έκτακτο", "Νέα Επίδαυρος", 3],
-  ["Απεβίωσε σε ηλικία 87 ετών ο Παράδειγμα Παραδειγματόπουλος", "Η κηδεία θα γίνει αύριο το μεσημέρι στον ιερό ναό του χωριού.", "Πένθη", "Κουτσοπόδι", 4],
+  ["Σύλληψη για κλοπές σε σπίτια στο Κουτσοπόδι", "Ένας 32χρονος συνελήφθη μετά από καταγγελίες κατοίκων. Η δικογραφία διαβιβάστηκε στον εισαγγελέα.", "Αστυνομικά & Ατυχήματα", "Κουτσοπόδι", 4],
   ["Τροχαίο με δύο τραυματίες στην εθνική οδό", "Δύο οδηγοί μεταφέρθηκαν στο νοσοκομείο με ελαφρά τραύματα μετά από σύγκρουση οχημάτων.", "Αστυνομικά & Ατυχήματα", "Μύλοι", 6],
 ].forEach(([t, s, c, place, h], i) =>
   ins.run(`extra${i}xxxxxxxxx`, `https://example.org/x${i}`, "sample", "παράδειγμα", iso(h), iso(0), t, s, c, "argolida", place, null));
@@ -110,8 +110,8 @@ if (process.env.PREVIEW_ADMIN) {
   adminToken = `${h}.${pl}.${b64u(await subtle.sign("RSASSA-PKCS1-v1_5", kp.privateKey, new TextEncoder().encode(`${h}.${pl}`)))}`;
   Object.assign(adminEnv, { ACCESS_TEAM: "dev", ACCESS_AUD: "dev" });
   sqlite.prepare("INSERT INTO tips (created_at, message, area, contact) VALUES (?,?,?,?)").run(iso(1), "Πεσμένο δέντρο στον δρόμο προς Τολό, κλείνει τη μία λωρίδα.", "Τολό", "6900000000");
-  sqlite.prepare("INSERT INTO businesses (name, category, municipality, place, phone, contact, approved, featured, created_at) VALUES (?,?,?,?,?,?,0,0,?)")
-    .run("Φούρνος Παράδειγμα", "Καταστήματα", "epidavrou", "Λυγουριό", "2753000002", "owner@example.gr", iso(2));
+  sqlite.prepare("INSERT INTO business_leads (created_at, business, name, contact, message) VALUES (?,?,?,?,?)")
+    .run(iso(2), "Φούρνος Παράδειγμα", "Μαρία Π.", "owner@example.gr", "Ενδιαφέρομαι για προβολή στο Λυγουριό.");
 }
 
 const port = Number(process.argv[2] || 8787);

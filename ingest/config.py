@@ -69,6 +69,46 @@ SOURCES = [
         "low_priority": True,
         "only_categories": ["Αιτήσεις & Προσλήψεις"],
     },
+    # Police and accident reports for Argolida.
+    {
+        "key": "gnews-police",
+        "name": "Google News",
+        "feed": "https://news.google.com/rss/search?q=%28%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%20OR%20%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%CF%82%20OR%20%CE%86%CF%81%CE%B3%CE%BF%CF%82%20OR%20%CE%9D%CE%B1%CF%8D%CF%80%CE%BB%CE%B9%CE%BF%20OR%20%CE%95%CF%81%CE%BC%CE%B9%CE%BF%CE%BD%CE%AF%CE%B4%CE%B1%20OR%20%CE%95%CF%80%CE%AF%CE%B4%CE%B1%CF%85%CF%81%CE%BF%CF%82%20OR%20%CE%9A%CF%81%CE%B1%CE%BD%CE%AF%CE%B4%CE%B9%29%20%28%CF%83%CF%85%CE%BD%CE%B5%CE%BB%CE%AE%CF%86%CE%B8%CE%B7%20OR%20%CF%83%CF%85%CE%BD%CE%B5%CE%BB%CE%AE%CF%86%CE%B8%CE%B7%CF%83%CE%B1%CE%BD%20OR%20%CF%83%CF%8D%CE%BB%CE%BB%CE%B7%CF%88%CE%B7%20OR%20%CF%84%CF%81%CE%BF%CF%87%CE%B1%CE%AF%CE%BF%20OR%20%22%CE%91%CF%83%CF%84%CF%85%CE%BD%CE%BF%CE%BC%CE%B9%CE%BA%CE%AE%CF%82%20%CE%94%CE%B9%CE%B5%CF%8D%CE%B8%CF%85%CE%BD%CF%83%CE%B7%CF%82%20%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%CF%82%22%20OR%20%CE%BB%CE%B9%CE%BC%CE%B5%CE%BD%CE%B9%CE%BA%CF%8C%29%20when%3A3d&hl=el&gl=GR&ceid=GR:el",
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "low_priority": True,
+        "only_categories": ["Αστυνομικά & Ατυχήματα", "Έκτακτο"],
+    },
+    # Official sites (public bodies) through their WordPress API. Only news-type categories:
+    # no council invitations, tenders or the mayor's opinion articles.
+    {
+        "key": "argos-gov",
+        "name": "Δήμος Άργους-Μυκηνών",
+        "wp_api": ["https://argos.gov.gr/wp-json/wp/v2/posts?categories=1,65,64",
+                   "https://argos.gov.gr/wp-json/wp/v2/ekdiloseis"],
+        "full_text_in_feed": True,
+        "municipality": "argous-mykinon",
+    },
+    {
+        "key": "nafplio-gov",
+        "name": "Δήμος Ναυπλιέων",
+        "wp_api": ["https://nafplio.gr/wp-json/wp/v2/posts?categories=6,7,8,31,41"],
+        "full_text_in_feed": True,
+        "municipality": "nafplieon",
+    },
+    {
+        "key": "epidavros-gov",
+        "name": "Δήμος Επιδαύρου",
+        "wp_api": ["https://epidavros.gr/municipality/wp-json/wp/v2/posts?categories=18,20,12,70,120,123"],
+        "full_text_in_feed": True,
+        "municipality": "epidavrou",
+    },
+    {
+        "key": "ppel-argolida",
+        "name": "Περιφέρεια Πελοποννήσου — Π.Ε. Αργολίδας",
+        "wp_api": ["https://www.ppel.gov.gr/wp-json/wp/v2/posts?categories=332"],
+        "full_text_in_feed": True,
+    },
     # Water utilities: only outage/alert announcements are published from these.
     {
         "key": "deyan",
@@ -144,13 +184,13 @@ WEATHER_PLACES = [
 CATEGORIES = [
     "Κοινωνία", "Αυτοδιοίκηση & Πολιτική", "Οικονομία & Αγροτικά", "Πολιτισμός & Τουρισμός",
     "Υγεία & Παιδεία", "Καιρός & Περιβάλλον", "Αθλητικά", "Εκδηλώσεις", "Εγγραφές & Voucher",
-    "Αιτήσεις & Προσλήψεις", "Έκτακτο", "Διακοπές", "Αστυνομικά & Ατυχήματα", "Πένθη",
+    "Αιτήσεις & Προσλήψεις", "Έκτακτο", "Διακοπές", "Αστυνομικά & Ατυχήματα",
 ]
 JOBS_CATEGORY = "Αιτήσεις & Προσλήψεις"
 ALERT_CATEGORY = "Έκτακτο"
 OUTAGE_CATEGORY = "Διακοπές"  # water/power cuts: own page, not the main feed
 # Shown in their own low-key section, not in the main feed.
-QUIET_CATEGORIES = ["Πένθη", "Αστυνομικά & Ατυχήματα"]
+QUIET_CATEGORIES = ["Αστυνομικά & Ατυχήματα"]
 
 # Earthquake alerts (EMSC FDSN API). An event becomes an alert if it is within
 # max_km of central Argolida AND at least min_mag. Athens (~90 km) needs M4.5+.

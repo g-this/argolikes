@@ -16,7 +16,11 @@ export const SOURCES = [
   { name: "argolika.gr", url: "https://argolika.gr/" },
   { name: "anagnostis.org", url: "https://www.anagnostis.org/" },
   { name: "argolikeseidhseis.gr", url: "https://www.argolikeseidhseis.gr/" },
+  { name: "Δήμος Άργους-Μυκηνών", url: "https://argos.gov.gr/" },
+  { name: "Δήμος Ναυπλιέων", url: "https://nafplio.gr/" },
+  { name: "Δήμος Επιδαύρου", url: "https://epidavros.gr/municipality/" },
   { name: "Δήμος Ερμιονίδας", url: "https://www.ermionida.gr/" },
+  { name: "Π.Ε. Αργολίδας", url: "https://www.ppel.gov.gr/" },
   { name: "ΔΕΥΑ Ναυπλιέων", url: "https://deyan.gr/" },
   { name: "ΔΕΥΑ Ερμιονίδας", url: "https://deyaer.wordpress.com/" },
 ];
