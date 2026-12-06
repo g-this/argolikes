@@ -628,3 +628,29 @@ class Strapi(unittest.TestCase):
         for k in ("argolida24", "argolidaplanet", "argonafplia", "deya-arm", "dipe-argolida", "arcci"):
             self.assertIn(k, keys)
         self.assertNotIn("17", keys["argolida24"]["wp_api"][0].split("categories=")[1].split(","))
+
+
+class AllLocalities(unittest.TestCase):
+    def test_villages_map_to_their_municipality(self):
+        cases = {"Ίρια": "nafplieon", "Τολό": "nafplieon", "Κιβέρι": "argous-mykinon", "Πουλλακίδα": "nafplieon",
+                 "Τημένιο": "argous-mykinon", "Φρέγκαινα": "argous-mykinon", "Δήμαινα": "epidavrou",
+                 "Θυνί": "ermionidas", "Πλέπι": "ermionidas", "Καραθώνα": "nafplieon"}
+        for name, slug in cases.items():
+            self.assertEqual(municipality_of(name), slug, name)
+
+    def test_names_unique_and_no_common_words(self):
+        from config import LOCALITIES
+        names = [_n for v in LOCALITIES.values() for _n in v]
+        self.assertEqual(len(names), len(set(names)))  # a name in two municipalities would be ambiguous
+        self.assertGreater(len(names), 120)
+        for word in ("Το νερό είναι πανόραμα με γάλα στη στέρνα", "βρήκαν πηγάδια και χαντάκια"):
+            self.assertIsNone(find_locality(word), word)
+        self.assertEqual(find_locality("Τροχαίο στη Νέα Δήμαινα"), "Νέα Δήμαινα")  # longest name wins
+
+
+class PharmacyCities(unittest.TestCase):
+    def test_city_options(self):
+        from pharmacies import city_values
+        html = '<select name="poleis_efimeries"><option value="">Επιλογή Πόλης</option>' \
+               '<option value="65">Αγία Τριάδα</option><option value="87">Τολό</option></select>'
+        self.assertEqual(city_values(html), ["65", "87"])

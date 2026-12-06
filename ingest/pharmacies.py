@@ -90,6 +90,17 @@ def _parse_block(block: list[str]) -> dict | None:
     }
 
 
+CITY_SELECT = 'select[name="poleis_efimeries"]'
+
+
+def city_values(html: str) -> list[str]:
+    """Option values of the 'Επιλογή Πόλης' list on the 'other areas' page. The default view
+    leaves some towns out (e.g. Τολό, Κουτσοπόδι, Νέα Κίος), so we open every town."""
+    from bs4 import BeautifulSoup
+    sel = BeautifulSoup(html, "html.parser").select_one(CITY_SELECT)
+    return [o["value"] for o in sel.find_all("option") if o.get("value")] if sel else []
+
+
 def fetch_rendered_texts() -> list[str]:
     from playwright.sync_api import sync_playwright
 
@@ -104,6 +115,16 @@ def fetch_rendered_texts() -> list[str]:
                 texts.append(page.inner_text("body"))
             except Exception as e:
                 print(f"[pharmacies] {url}: {e}")
+                continue
+            for value in city_values(page.content()):
+                try:
+                    # The filter reloads the list through admin-ajax; wait for that answer.
+                    with page.expect_response(lambda r: "admin-ajax" in r.url, timeout=30000):
+                        page.select_option(CITY_SELECT, value)
+                    page.wait_for_timeout(800)
+                    texts.append(page.inner_text("body"))
+                except Exception as e:
+                    print(f"[pharmacies] {url} town {value}: {e}")
         browser.close()
     return texts
 
