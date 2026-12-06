@@ -45,6 +45,7 @@ SOURCES = [
         "feed": "https://news.google.com/rss/search?q=%28%CE%91%CF%81%CE%B3%CE%BF%CE%BB%CE%AF%CE%B4%CE%B1%20OR%20%CE%86%CF%81%CE%B3%CE%BF%CF%82%20OR%20%CE%9D%CE%B1%CF%8D%CF%80%CE%BB%CE%B9%CE%BF%20OR%20%CE%95%CF%81%CE%BC%CE%B9%CE%BF%CE%BD%CE%AF%CE%B4%CE%B1%20OR%20%CE%95%CF%80%CE%AF%CE%B4%CE%B1%CF%85%CF%81%CE%BF%CF%82%20OR%20%CE%9A%CF%81%CE%B1%CE%BD%CE%AF%CE%B4%CE%B9%20OR%20%CE%9B%CF%85%CE%B3%CE%BF%CF%85%CF%81%CE%B9%CF%8C%20OR%20%22%CE%A0%CF%8C%CF%81%CF%84%CE%BF%20%CE%A7%CE%AD%CE%BB%CE%B9%22%20OR%20%CE%A4%CE%BF%CE%BB%CF%8C%20OR%20%22%CE%9D%CE%AD%CE%B1%20%CE%9A%CE%AF%CE%BF%CF%82%22%29%20%28%22%CE%B4%CE%B9%CE%B1%CE%BA%CE%BF%CF%80%CE%AE%20%CF%81%CE%B5%CF%8D%CE%BC%CE%B1%CF%84%CE%BF%CF%82%22%20OR%20%22%CE%B4%CE%B9%CE%B1%CE%BA%CE%BF%CF%80%CE%AD%CF%82%20%CF%81%CE%B5%CF%8D%CE%BC%CE%B1%CF%84%CE%BF%CF%82%22%20OR%20%22%CE%B4%CE%B9%CE%B1%CE%BA%CE%BF%CF%80%CE%AE%20%CE%BD%CE%B5%CF%81%CE%BF%CF%8D%22%20OR%20%22%CE%B4%CE%B9%CE%B1%CE%BA%CE%BF%CF%80%CE%AD%CF%82%20%CE%BD%CE%B5%CF%81%CE%BF%CF%8D%22%20OR%20%22%CE%B4%CE%B9%CE%B1%CE%BA%CE%BF%CF%80%CE%AE%20%CF%85%CE%B4%CF%81%CE%BF%CE%B4%CF%8C%CF%84%CE%B7%CF%83%CE%B7%CF%82%22%20OR%20%22%CF%87%CF%89%CF%81%CE%AF%CF%82%20%CF%81%CE%B5%CF%8D%CE%BC%CE%B1%22%20OR%20%22%CF%87%CF%89%CF%81%CE%AF%CF%82%20%CE%BD%CE%B5%CF%81%CF%8C%22%29%20when%3A7d&hl=el&gl=GR&ceid=GR:el",
         "full_text_in_feed": True,
         "allow_short_text": True,
+        "low_priority": True,  # local sources first, these only with what quota is left
         "only_categories": ["Διακοπές", "Έκτακτο"],
     },
     # Water utilities: only outage/alert announcements are published from these.
@@ -156,6 +157,17 @@ PHARMACY_PAGES = [
     "https://fsargolidas.gr/efimeries-nafplio/",
     "https://fsargolidas.gr/efimeries-loipes-perioxes/",
 ]
+
+
+# Word stems (accent-free, lowercase) that show a text is about Argolida. Used to skip
+# articles before spending an AI request on them. Localities above are checked too.
+ARGOLIDA_STEMS = ["αργολ", "αργουσ", "ναυπλ", "ερμιον", "επιδαυρ", "μυκην", "κρανιδ", "λυγουρ",
+                  "πορτοχελ", "πορτο χελ", "ασκληπιει", "τιρυνθ", "μπουρτζ", "παλαμηδ"]
+
+
+def mentions_argolida(text: str) -> bool:
+    t = _norm(text)
+    return any(s in t for s in ARGOLIDA_STEMS) or find_locality(text) is not None
 
 
 def municipality_of(locality: str) -> str | None:

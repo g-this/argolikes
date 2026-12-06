@@ -281,6 +281,17 @@ class GeminiRetry(unittest.TestCase):
         self.assertIsNone(retry_delay(R({"error": {"code": 429}})))
 
 
+class Prefilter(unittest.TestCase):
+    def test_mentions_argolida(self):
+        from config import mentions_argolida
+        self.assertTrue(mentions_argolida("Φωτιά σε διαμέρισμα της οδού Θεάτρου στο Άργος"))
+        self.assertTrue(mentions_argolida("Άναψε το χριστουγεννιάτικο δέντρο του Δήμου Ναυπλιέων"))
+        self.assertTrue(mentions_argolida("Συναυλία στο Πορτοχέλι"))
+        self.assertTrue(mentions_argolida("Παγετός στην Αργολίδα"))
+        self.assertFalse(mentions_argolida("Βλαχοκερασιά Τριπόλεως: χάθηκε μαζεύοντας μανιτάρια"))
+        self.assertFalse(mentions_argolida("Το χειμερινό σινεμά επιστρέφει στο Κιάτο"))
+
+
 class MoreLocalities(unittest.TestCase):
     def test_argonafplia(self):
         self.assertEqual(municipality_of("Νέο Ροεινό"), "nafplieon")

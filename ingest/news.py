@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 
 import originality
-from config import MAX_NEW_ARTICLES_PER_RUN, SOURCES
+from config import MAX_NEW_ARTICLES_PER_RUN, SOURCES, mentions_argolida
 from feeds import fetch_article_text, fetch_feed
 from summarize import MODEL, RateLimited, summarize
 
@@ -60,6 +60,17 @@ def run(db) -> dict:
     known = db.existing_ids([it["id"] for _, it in candidates])
     new = [(s, it) for s, it in candidates if it["id"] not in known]
     new.sort(key=lambda p: p[1]["published_at"], reverse=True)
+    new.sort(key=lambda p: bool(p[0].get("low_priority")))  # stable: local sources first, newest first
+
+    # Free check before any AI request: articles that never mention Argolida are skipped.
+    relevant = []
+    for src, item in new:
+        if src.get("municipality") or mentions_argolida(f"{item['title']} {item['text']} {' '.join(item['categories'])}"):
+            relevant.append((src, item))
+        else:
+            _store(db, src, item, "skipped", "prefilter_not_argolida")
+    print(f"[news] {len(new) - len(relevant)} skipped without AI (no Argolida place mentioned)")
+    new = relevant
     print(f"[news] {len(new)} new, processing up to {MAX_NEW_ARTICLES_PER_RUN}")
 
     # Stories already on the site, so the AI can spot the same story from another outlet.
@@ -104,16 +115,16 @@ def run(db) -> dict:
             continue  # retry next run
 
         if problem:
-            _store(db, src, item, "skipped", f"copy_check: {problem}")
+            _store(db, src, item, "skipped", f"copy_check: {problem}", ai=ai)
         elif not ai["is_argolida"]:
-            _store(db, src, item, "skipped", "not_argolida")
+            _store(db, src, item, "skipped", "not_argolida", ai=ai)
         elif ai["kind"] in ("advertisement", "other"):
-            _store(db, src, item, "skipped", f"kind_{ai['kind']}")
+            _store(db, src, item, "skipped", f"kind_{ai['kind']}", ai=ai)
         elif src.get("only_categories") and ai["category"] not in src["only_categories"]:
-            _store(db, src, item, "skipped", f"category_{ai['category']}")
+            _store(db, src, item, "skipped", f"category_{ai['category']}", ai=ai)
         elif dup := duplicate_id(ai, recent):
             print(f"[news] duplicate of {dup}: {ai['title']}")
-            _store(db, src, item, "skipped", f"duplicate_of:{dup}")
+            _store(db, src, item, "skipped", f"duplicate_of:{dup}", ai=ai)
         else:
             if ai["kind"] == "event":
                 ai["category"] = "Εκδηλώσεις"
