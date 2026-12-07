@@ -92,7 +92,17 @@ def run(db) -> int:
     now = datetime.now(timezone.utc)
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     today = now.date().isoformat()
-    pages = [p for p in http_get(PAGES_API).json() if is_timetable_page(p)]
+    pages = []
+    for n in range(1, 4):  # KTEL has a bit over 100 pages (Greek + English copies)
+        try:
+            batch = http_get(f"{PAGES_API}&page={n}").json()
+        except Exception:
+            if n == 1:
+                raise
+            break  # WordPress answers 400 past the last page
+        pages += [p for p in batch if is_timetable_page(p)]
+        if len(batch) < 100:
+            break
     known = {r["page_id"]: r["modified"] for r in db.query("SELECT DISTINCT page_id, modified FROM timetables")}
     live = {p["id"] for p in pages}
     for gone in set(known) - live:  # page removed by KTEL

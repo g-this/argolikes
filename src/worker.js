@@ -103,6 +103,8 @@ export default {
   },
 };
 
+const RELAY_HOSTS = ["www.ktelargolida.gr", "ktelargolida.gr"];
+
 // ---------- KTEL timetables ----------
 const DAY_TABS = [["weekdays", "Καθημερινές"], ["saturday", "Σάββατο"], ["sunday", "Κυριακή & αργίες"]];
 const DAY_MATCH = { weekdays: ["weekdays", "mon_sat", "daily"], saturday: ["saturday", "mon_sat", "weekend", "daily"],
@@ -1155,6 +1157,18 @@ function notifyPage(vapidKey) {
 async function api(request, env, path) {
   const json = (data, status = 200) => new Response(JSON.stringify(data),
     { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  // Relay for the ingest job: a few sites refuse GitHub's servers, so the job asks us to fetch them.
+  // Only for the listed hosts and only with the shared secret (RELAY_TOKEN, set in Cloudflare and GitHub).
+  if (path === "/api/relay") {
+    const token = request.headers.get("X-Relay-Token");
+    if (!env.RELAY_TOKEN || token !== env.RELAY_TOKEN) return new Response("forbidden", { status: 403 });
+    let target;
+    try { target = new URL(new URL(request.url).searchParams.get("url") || ""); } catch { return new Response("bad url", { status: 400 }); }
+    if (target.protocol !== "https:" || !RELAY_HOSTS.includes(target.hostname)) return new Response("host not allowed", { status: 403 });
+    const r = await fetch(target, { headers: { "User-Agent": "argolikes.gr news reader (+https://argolikes.gr)" },
+      signal: AbortSignal.timeout(25000), cf: { cacheTtl: 300 } });
+    return new Response(r.body, { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") || "text/plain" } });
+  }
   if (path === "/api/alert/latest") {
     const since = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
     const { results } = await env.DB.prepare(`SELECT * FROM articles WHERE status = 'published' AND category = ?

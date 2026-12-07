@@ -36,6 +36,8 @@ jobs:
           CF_D1_DATABASE_ID: ${{ secrets.CF_D1_DATABASE_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          RELAY_URL: https://argolikes.gr/api/relay
+          RELAY_TOKEN: ${{ secrets.RELAY_TOKEN }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GEMINI_DELAY_SECONDS: ${{ vars.GEMINI_DELAY_SECONDS }}
         run: python run.py ${{ inputs.force && '--force' || '' }}

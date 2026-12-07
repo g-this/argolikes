@@ -776,3 +776,17 @@ class OfficialBackfill(unittest.TestCase):
         self.assertEqual(skip_without_ai("Πρόσκληση για συνεδρίαση δημοτικού συμβουλίου στις 18/8/2026"), "prefilter_board")
         self.assertEqual(skip_without_ai("Πίνακας συζητηθέντων θεμάτων κατά την υπ’ 21/2026 Τακτική Συνεδρίαση"), "prefilter_board")
         self.assertIsNone(skip_without_ai("Υποβολή νέων αιτήσεων voucher ΕΣΠΑ για εγγραφή παιδιών"))
+
+
+class Relay(unittest.TestCase):
+    def test_blocked_hosts_go_through_the_worker(self):
+        import feeds
+        from unittest import mock
+        env = {"RELAY_URL": "https://argolikes.gr/api/relay", "RELAY_TOKEN": "t"}
+        with mock.patch.dict(os.environ, env):
+            url, headers = feeds.route("https://www.ktelargolida.gr/wp-json/wp/v2/pages?per_page=100")
+            self.assertTrue(url.startswith("https://argolikes.gr/api/relay?url=https%3A%2F%2Fwww.ktelargolida.gr"))
+            self.assertEqual(headers["X-Relay-Token"], "t")
+            self.assertEqual(feeds.route("https://argos.gov.gr/feed/")[0], "https://argos.gov.gr/feed/")
+        with mock.patch.dict(os.environ, {}, clear=True):  # no relay configured: direct
+            self.assertEqual(feeds.route("https://www.ktelargolida.gr/")[0], "https://www.ktelargolida.gr/")

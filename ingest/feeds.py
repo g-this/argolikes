@@ -1,9 +1,11 @@
 """Fetch RSS feeds and article text. Text is used only as AI input, never stored or shown."""
 import hashlib
+import os
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from urllib.parse import quote, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -18,8 +20,22 @@ def article_id(url: str) -> str:
     return hashlib.sha1(url.encode("utf-8")).hexdigest()
 
 
+# Sites that refuse connections from GitHub's servers (they answer only from Greece / not datacenters).
+# Their requests go through our own Cloudflare Worker (/api/relay) when RELAY_URL and RELAY_TOKEN are set.
+RELAY_HOSTS = {"www.ktelargolida.gr", "ktelargolida.gr"}
+
+
+def route(url: str) -> tuple[str, dict]:
+    """(URL to request, extra headers): through the Worker relay for blocked hosts, else direct."""
+    relay, token = os.environ.get("RELAY_URL"), os.environ.get("RELAY_TOKEN")
+    if relay and token and urlparse(url).hostname in RELAY_HOSTS:
+        return f"{relay}?url={quote(url, safe='')}", {"X-Relay-Token": token}
+    return url, {}
+
+
 def http_get(url: str) -> requests.Response:
-    r = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=HTTP_TIMEOUT)
+    url, extra = route(url)
+    r = requests.get(url, headers={"User-Agent": USER_AGENT, **extra}, timeout=HTTP_TIMEOUT)
     r.raise_for_status()
     return r
 
