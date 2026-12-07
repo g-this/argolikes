@@ -2,7 +2,7 @@
 import os
 import sys
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -258,6 +258,9 @@ class Duplicates(unittest.TestCase):
             def get_meta(self, key):
                 return None
 
+            def set_meta(self, key, value):
+                pass
+
             def query(self, sql, params=None):
                 if sql.startswith("INSERT"):
                     self.stored.append((params[6], params[7], params[8]))  # status, reason, title
@@ -282,7 +285,7 @@ class Duplicates(unittest.TestCase):
         orig = (news.SOURCES, news.fetch_feed, news.summarize)
         news.SOURCES = [{"key": "a", "name": "A", "full_text_in_feed": True},
                         {"key": "b", "name": "B", "full_text_in_feed": True}]
-        news.fetch_feed = lambda src: items[src["key"]]
+        news.fetch_feed = lambda src, **kw: items[src["key"]]
         news.summarize = fake_summarize
         try:
             db = FakeDB()
@@ -462,6 +465,7 @@ class FixesAfterLiveRun(unittest.TestCase):
             def __init__(s): s.stored = []
             def existing_ids(s, ids): return set()
             def get_meta(s, k): return None
+            def set_meta(s, k, v): pass
             def query(s, sql, params=None):
                 if sql.startswith("INSERT"): s.stored.append(params[6])
                 return []
@@ -477,7 +481,7 @@ class FixesAfterLiveRun(unittest.TestCase):
 
         orig = (news.SOURCES, news.fetch_feed, news.summarize)
         news.SOURCES = [{"key": "a", "name": "A", "full_text_in_feed": True}]
-        news.fetch_feed = lambda src: items
+        news.fetch_feed = lambda src, **kw: items
         news.summarize = boom
         try:
             news.run(DB())
@@ -718,3 +722,57 @@ class Beaches(unittest.TestCase):
         self.assertEqual(alert_sample([bad], today="2026-07-15"), bad)
         self.assertIsNone(alert_sample([bad], today="2026-08-15"))          # too old
         self.assertIsNone(alert_sample([dict(bad, ok=True)], today="2026-07-15"))
+
+
+class Timetables(unittest.TestCase):
+    def test_timetable_pages(self):
+        from timetables import is_timetable_page
+        page = {"link": "https://www.ktelargolida.gr/naufplio-tolo/",
+                "content": {"rendered": "<p>ΝΑΥΠΛΙΟ – ΤΟΛΟ</p><p>07:00 – 10:30 – 14:30 – 16:30 – 18:30 – 20:30</p>"}}
+        self.assertTrue(is_timetable_page(page))
+        self.assertFalse(is_timetable_page(dict(page, link="https://www.ktelargolida.gr/en/drepano-tolo/")))
+        self.assertFalse(is_timetable_page(dict(page, content={"rendered": "<p>Επικοινωνία 09:00 – 17:00</p>"})))
+
+    def test_rows_from_ai(self):
+        from timetables import rows_from_ai
+        ai = {"routes": [
+            {"origin": "Ναύπλιο", "destination": "Τολό", "via": ["Άρια", "Δρέπανο"], "days": "weekdays",
+             "times": ["07:00", "10:30", "7:5", "25:00", "14:30"], "notes": "", "valid_from": "", "valid_to": ""},
+            {"origin": "Ναύπλιο", "destination": "Καραθώνα", "via": [], "days": "funday",
+             "times": ["09:30"], "notes": "Μόνο καλοκαίρι", "valid_from": "2026-06-17", "valid_to": "2026-08-16"},
+            {"origin": "", "destination": "Άργος", "via": [], "days": "daily", "times": ["09:00"]},
+        ]}
+        rows = rows_from_ai(ai)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["times"], ["07:00", "10:30", "14:30"])
+        self.assertEqual(rows[0]["via"], "Άρια, Δρέπανο")
+        self.assertEqual(rows[1]["days"], "daily")          # unknown day type falls back to daily
+        self.assertEqual(rows[1]["valid_to"], "2026-08-16")
+
+
+class OfficialBackfill(unittest.TestCase):
+    def test_official_sources_keep_90_days(self):
+        from config import SOURCES
+        from news import source_cutoff
+        now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+        keys = {s["key"]: s for s in SOURCES}
+        self.assertEqual(source_cutoff(keys["argos-gov"], now), "2026-09-08T12:00:00Z")
+        self.assertEqual(source_cutoff(keys["argolika"], now), "2026-12-04T12:00:00Z")  # news sites: 3 days
+        for k in ("argos-gov", "nafplio-gov", "epidavros-gov", "ermionida-gov", "ppel-argolida", "arcci", "ktel-argolida"):
+            self.assertGreaterEqual(keys[k].get("backfill_days", 0), 90, k)
+
+    def test_deep_wp_url(self):
+        from feeds import wp_url
+        now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+        base = "https://argos.gov.gr/wp-json/wp/v2/posts?categories=1,65,64"
+        self.assertIn("per_page=15", wp_url(base, None, now))
+        deep = wp_url(base, 90, now)
+        self.assertIn("per_page=100", deep)
+        self.assertIn("after=2026-09-08T12:00:00", deep)
+        self.assertTrue(deep.startswith(base + "&"))
+
+    def test_board_notices_skipped_without_ai(self):
+        from news import skip_without_ai
+        self.assertEqual(skip_without_ai("Πρόσκληση για συνεδρίαση δημοτικού συμβουλίου στις 18/8/2026"), "prefilter_board")
+        self.assertEqual(skip_without_ai("Πίνακας συζητηθέντων θεμάτων κατά την υπ’ 21/2026 Τακτική Συνεδρίαση"), "prefilter_board")
+        self.assertIsNone(skip_without_ai("Υποβολή νέων αιτήσεων voucher ΕΣΠΑ για εγγραφή παιδιών"))

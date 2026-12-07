@@ -22,6 +22,8 @@ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"""
 SKIP_KINDS = ("advertisement", "other", "opinion", "obituary")
 # Cheap checks on the headline before any AI request.
 OPINION_RE = re.compile(r"^\s*(άρθρο (του|της)|γράφει (ο|η)|άποψη|σχόλιο|ευχές|μήνυμα (του|της)|συνέντευξη)", re.I)
+# Council/committee meeting notices and agendas from the municipalities: no news value on their own.
+BOARD_RE = re.compile(r"(πρόσκληση (για |σε )?(τακτική |έκτακτη |ειδική )?συνεδρίαση|πίνακας συζητηθέντων|ημερήσια διάταξη)", re.I)
 OBITUARY_RE = re.compile(r"(απεβίωσε|κηδεία|κηδεύεται|έφυγε από τη ζωή|πένθος|συλλυπητήρια|σαράντα ημέρες|μνημόσυνο|εξόδιος)", re.I)
 
 
@@ -30,7 +32,19 @@ def skip_without_ai(title: str) -> str | None:
         return "prefilter_opinion"
     if OBITUARY_RE.search(title or ""):
         return "prefilter_obituary"
+    if BOARD_RE.search(title or ""):
+        return "prefilter_board"
     return None
+
+
+DEEP_FETCH_HOURS = 6  # how often sources with backfill_days are read in full
+
+
+def source_cutoff(src: dict, now: datetime) -> str:
+    """Oldest publication time still taken from a source: official announcements (applications,
+    vouchers, hirings) stay valid for weeks, so they keep backfill_days; news sites keep MAX_AGE_DAYS."""
+    days = src.get("backfill_days") or MAX_AGE_DAYS
+    return (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 PAUSE_KEY = f"gemini_pause_until:{MODEL}"  # per model: switching GEMINI_MODEL resumes at once
@@ -99,14 +113,17 @@ def _outage_pointer(src: dict) -> dict:
 
 
 def run(db) -> dict:
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = datetime.now(timezone.utc)
+    last_deep = db.get_meta("news_deep_fetch_at")
+    deep = not last_deep or now - datetime.fromisoformat(last_deep) > timedelta(hours=DEEP_FETCH_HOURS)
     candidates = []  # (source, item)
     for src in SOURCES:
         try:
-            items = fetch_feed(src)
+            items = fetch_feed(src, deep=deep)
         except Exception as e:  # one broken source must not stop the others
             print(f"[news] {src['key']}: feed failed: {e}")
             continue
+        cutoff = source_cutoff(src, now)
         candidates += [(src, it) for it in items if it["published_at"] >= cutoff]
         print(f"[news] {src['key']}: {len(items)} items in feed")
 
@@ -128,6 +145,11 @@ def run(db) -> dict:
     print(f"[news] {len(new) - len(relevant)} skipped without AI (no Argolida place mentioned)")
     new = relevant
     print(f"[news] {len(new)} new, processing up to {MAX_NEW_ARTICLES_PER_RUN} with {MODEL}")
+    if deep:
+        # Keep reading in full every run until the backlog of older official posts is through.
+        if len(new) <= MAX_NEW_ARTICLES_PER_RUN:
+            db.set_meta("news_deep_fetch_at", now.isoformat())
+        print(f"[news] full read of official sources ({len(new)} waiting)")
 
     # Stories already on the site, so the AI can spot the same story from another outlet.
     since = (datetime.now(timezone.utc) - timedelta(hours=DUPLICATE_WINDOW_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")

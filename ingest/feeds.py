@@ -2,7 +2,7 @@
 import hashlib
 import re
 import xml.etree.ElementTree as ET
-from datetime import timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 import requests
@@ -104,7 +104,21 @@ def parse_strapi(data: dict, link: str) -> list[dict]:
     return items
 
 
-def fetch_feed(source: dict) -> list[dict]:
+WP_FIELDS = "_fields=id,date_gmt,link,title,content"
+
+
+def wp_url(url: str, deep_days: int | None, now=None) -> str:
+    """WordPress API URL: the latest 15 posts, or (deep) every post of the last `deep_days` days."""
+    sep = "&" if "?" in url else "?"
+    if not deep_days:
+        return f"{url}{sep}per_page=15&{WP_FIELDS}"
+    after = ((now or datetime.now(timezone.utc)) - timedelta(days=deep_days)).strftime("%Y-%m-%dT%H:%M:%S")
+    return f"{url}{sep}per_page=100&after={after}&{WP_FIELDS}"
+
+
+def fetch_feed(source: dict, deep: bool = False) -> list[dict]:
+    """deep: for sources with backfill_days, read their whole recent history, not just the latest posts."""
+    deep_days = source.get("backfill_days") if deep else None
     if source.get("strapi_api"):
         items = []
         for url in source["strapi_api"]:
@@ -113,8 +127,7 @@ def fetch_feed(source: dict) -> list[dict]:
     if source.get("wp_api"):
         items = []
         for url in source["wp_api"]:
-            sep = "&" if "?" in url else "?"
-            items += parse_wp(http_get(f"{url}{sep}per_page=15&_fields=id,date_gmt,link,title,content").json())
+            items += parse_wp(http_get(wp_url(url, deep_days)).json())
         return items
     return parse_feed(http_get(source["feed"]).content)
 

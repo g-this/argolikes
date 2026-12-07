@@ -6,7 +6,7 @@ HTTP_TIMEOUT = 25
 # How often each kind of data is refreshed (minutes). The workflow runs every 15'.
 REFRESH_MINUTES = {"news": 15, "quakes": 15, "pharmacies": 60, "weather": 15, "namedays": 60,
                    "power": 60, "water_tests": 360, "push": 0,
-                   "fuel": 360, "geo": 60, "venues": 360, "beaches": 60}
+                   "fuel": 360, "geo": 60, "venues": 360, "beaches": 60, "timetables": 360}
 
 # Max new articles summarised per run (keeps Gemini usage inside the free tier).
 MAX_NEW_ARTICLES_PER_RUN = 10
@@ -69,6 +69,7 @@ SOURCES = [
     },
     {   # Official municipality announcements (events, closed roads, works in every village)
         "key": "ermionida-gov",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "Δήμος Ερμιονίδας",
         "feed": "https://www.ermionida.gr/feed/",
         "full_text_in_feed": True,
@@ -118,6 +119,7 @@ SOURCES = [
     # no council invitations, tenders or the mayor's opinion articles.
     {
         "key": "argos-gov",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "Δήμος Άργους-Μυκηνών",
         "wp_api": ["https://argos.gov.gr/wp-json/wp/v2/posts?categories=1,65,64",
                    "https://argos.gov.gr/wp-json/wp/v2/ekdiloseis"],
@@ -126,6 +128,7 @@ SOURCES = [
     },
     {
         "key": "nafplio-gov",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "Δήμος Ναυπλιέων",
         "wp_api": ["https://nafplio.gr/wp-json/wp/v2/posts?categories=6,7,8,31,41"],
         "full_text_in_feed": True,
@@ -133,6 +136,7 @@ SOURCES = [
     },
     {
         "key": "epidavros-gov",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "Δήμος Επιδαύρου",
         "wp_api": ["https://epidavros.gr/municipality/wp-json/wp/v2/posts?categories=18,20,12,70,120,123"],
         "full_text_in_feed": True,
@@ -140,6 +144,7 @@ SOURCES = [
     },
     {
         "key": "ppel-argolida",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "Περιφέρεια Πελοποννήσου — Π.Ε. Αργολίδας",
         "wp_api": ["https://www.ppel.gov.gr/wp-json/wp/v2/posts?categories=332"],
         "full_text_in_feed": True,
@@ -147,6 +152,7 @@ SOURCES = [
     # Bus company: route changes, moved stops, extra and cancelled routes.
     {
         "key": "ktel-argolida",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "ΚΤΕΛ Αργολίδας",
         "wp_api": ["https://www.ktelargolida.gr/wp-json/wp/v2/posts?categories=94,97,100,40"],
         "full_text_in_feed": True,
@@ -155,6 +161,7 @@ SOURCES = [
     # Secondary education office: mostly staff notices, so only school closures get through.
     {
         "key": "dide-argolida",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "Δ/νση Δευτεροβάθμιας Εκπαίδευσης Αργολίδας",
         "feed": "https://dide.arg.sch.gr/site/?feed=rss2",
         "full_text_in_feed": True,
@@ -164,6 +171,7 @@ SOURCES = [
     # Primary education office (sch.gr blog): same as above, only school closures.
     {
         "key": "dipe-argolida",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "Δ/νση Πρωτοβάθμιας Εκπαίδευσης Αργολίδας",
         "feed": "https://blogs.sch.gr/dipearg/feed/",
         "full_text_in_feed": True,
@@ -174,6 +182,7 @@ SOURCES = [
     # Nationwide seminars and laws are dropped by the AI's is_argolida check.
     {
         "key": "arcci",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "Επιμελητήριο Αργολίδας",
         "strapi_api": [
             "https://cms.arcci.gr/api/pages/?filters%5Bcategories%5D%5Bid%5D%5B%24eq%5D=" + cat
@@ -188,6 +197,7 @@ SOURCES = [
     {   # Water cuts (3), press releases (7) and water analyses (6, for "unfit to drink" notices);
         # board-meeting notices and routine analyses get filtered out.
         "key": "deya-arm",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "ΔΕΥΑ Άργους-Μυκηνών",
         "wp_api": ["https://deya-arm.gr/wp-json/wp/v2/posts?categories=3,7,6"],
         "full_text_in_feed": True,
@@ -196,6 +206,7 @@ SOURCES = [
     },
     {
         "key": "deyan",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "ΔΕΥΑ Ναυπλιέων",
         "feed": "https://deyan.gr/feed/",
         "full_text_in_feed": False,
@@ -205,6 +216,7 @@ SOURCES = [
     },
     {
         "key": "deyaer",
+        "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "ΔΕΥΑ Ερμιονίδας",
         "feed": "https://deyaer.wordpress.com/feed/",
         "full_text_in_feed": True,

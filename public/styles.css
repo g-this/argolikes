@@ -494,3 +494,19 @@ form.inline select { font: inherit; font-size: 14px; padding: 5px 8px; border-ra
 /* Beaches */
 .row-sub.warn { color: var(--c-red, #d93025); font-weight: 600; }
 .row-title .pill { vertical-align: 2px; margin-left: 4px; font-size: 11px; }
+
+/* KTEL timetables */
+.tt-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 12px; }
+.tt-form label { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--label-2); }
+.tt-form select { width: 100%; min-width: 0; font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sep);
+  background: var(--card); color: var(--label); }
+.tt-group > summary { cursor: pointer; list-style: none; }
+.tt-group > summary::-webkit-details-marker { display: none; }
+.tt-group > summary::after { content: "›"; float: right; transform: rotate(90deg); transition: transform .15s; }
+.tt-group:not([open]) > summary::after { transform: none; }
+.tt-group > summary small { color: var(--label-2); font-weight: 500; font-size: 14px; }
+.times { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.time-chip { font-size: 14px; font-weight: 700; padding: 3px 9px; border-radius: 8px; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--tint) 12%, var(--card)); color: var(--tint); }
+.time-chip.past { opacity: .4; font-weight: 500; }
+.time-chip.next { background: var(--tint); color: #fff; }

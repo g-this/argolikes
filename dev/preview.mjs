@@ -72,6 +72,14 @@ const w = sqlite.prepare("INSERT INTO weather VALUES (?,?,?,?,?,?,?)");
  ["Λυγουριό", "epidavrou", 12.8, 3, 15, 7], ["Κρανίδι", "ermionidas", 15.6, 61, 16, 11],
  ["Αχλαδόκαμπος", "argous-mykinon", 7.4, 3, 10, 2], ["Πόρτο Χέλι", "ermionidas", 16.1, 2, 17, 12]]
   .forEach((r) => w.run(...r, iso(0)));
+// KTEL timetables (sample rows).
+const tt = sqlite.prepare("INSERT INTO timetables (page_id,idx,page_title,link,modified,origin,destination,via,days,times,notes,valid_from,valid_to,fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+[[1, 0, "Ναύπλιο", "Τολό", "Άρια, Ασίνη", "weekdays", ["07:00", "10:30", "14:30", "16:30", "18:30", "20:30"], ""],
+ [1, 1, "Ναύπλιο", "Τολό", "Άρια, Ασίνη", "sunday_holidays", ["10:30", "14:30", "18:30"], ""],
+ [2, 0, "Ναύπλιο", "Αθήνα (Κηφισός)", "Άργος, Ισθμός", "daily", ["05:00", "06:30", "08:00", "09:00", "11:00", "13:00", "15:00", "17:00", "19:30"], ""],
+ [3, 0, "Άργος", "Μύλοι", "", "weekdays", ["07:15", "13:30", "17:00"], "Μόνο σχολικές ημέρες το πρωί"],
+ [4, 0, "Κρανίδι", "Ναύπλιο", "Λυγουριό", "mon_sat", ["06:15", "10:30", "14:35"], ""]]
+  .forEach(([pid, i, o, d, via, days, times, notes]) => tt.run(pid, i, "Δρομολόγια", "https://www.ktelargolida.gr/", "2026-12-01", o, d, via, days, JSON.stringify(times), notes, "", "", iso(0)));
 // Beaches (FICTIONAL sample values).
 const bs = sqlite.prepare("INSERT INTO beaches (code,name,municipality,lat,lon,blue_flag,rating,rating_year,samples,info,weather,water_at,profile_at,updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
 [["GRBW039236078101", "Κονδύλι", "nafplieon", 37.5287, 22.9373, 1, "Εξαιρετική", true],

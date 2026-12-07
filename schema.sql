@@ -211,3 +211,22 @@ CREATE TABLE IF NOT EXISTS beaches (
   profile_at    TEXT,
   updated       TEXT NOT NULL
 );
+
+-- KTEL bus timetables, one row per route and day type (from KTEL's route pages, read by the AI).
+CREATE TABLE IF NOT EXISTS timetables (
+  page_id      INTEGER NOT NULL,           -- KTEL WordPress page id
+  idx          INTEGER NOT NULL,
+  page_title   TEXT,
+  link         TEXT,
+  modified     TEXT,                       -- page's last edit (re-read when it changes)
+  origin       TEXT NOT NULL,
+  destination  TEXT NOT NULL,
+  via          TEXT,
+  days         TEXT NOT NULL,              -- weekdays | mon_sat | saturday | sunday_holidays | weekend | daily
+  times        TEXT NOT NULL,              -- JSON ["07:00", ...]
+  notes        TEXT,
+  valid_from   TEXT,
+  valid_to     TEXT,
+  fetched_at   TEXT NOT NULL,
+  PRIMARY KEY (page_id, idx)
+);

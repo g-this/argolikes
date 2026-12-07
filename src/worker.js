@@ -58,6 +58,7 @@ export default {
       if (path === "/kairos") return html(await weatherPage(env.DB));
       if (path === "/evdomada") return html(await weekPage(env.DB));
       if (path === "/sinema") return html(await showsPage(env.DB, url.searchParams.get("k")));
+      if (path === "/dromologia") return html(await timetablesPage(env.DB, url.searchParams));
       if (path === "/paralies") return html(await beachesPage(env.DB, url.searchParams.get("dimos"), url.searchParams.get("f")));
       if (path === "/dimos") return html(municipalitiesPage());
       if (path.startsWith("/dimos/")) {
@@ -101,6 +102,76 @@ export default {
     }
   },
 };
+
+// ---------- KTEL timetables ----------
+const DAY_TABS = [["weekdays", "Καθημερινές"], ["saturday", "Σάββατο"], ["sunday", "Κυριακή & αργίες"]];
+const DAY_MATCH = { weekdays: ["weekdays", "mon_sat", "daily"], saturday: ["saturday", "mon_sat", "weekend", "daily"],
+  sunday: ["sunday_holidays", "weekend", "daily"] };
+
+function todayDayType(iso) {
+  const wd = new Date(`${iso}T12:00:00Z`).getUTCDay();
+  return wd === 0 ? "sunday" : wd === 6 ? "saturday" : "weekdays";
+}
+
+async function timetablesPage(db, params) {
+  const now = nowAthensIso();
+  const today = now.slice(0, 10), hhmm = now.slice(11, 16);
+  const { results } = await db.prepare(`SELECT * FROM timetables
+      WHERE (valid_to IS NULL OR valid_to = '' OR valid_to >= ?) AND (valid_from IS NULL OR valid_from = '' OR valid_from <= ?)
+      ORDER BY origin, destination, idx`).bind(today, today).all();
+  const todayType = todayDayType(today);
+  const day = DAY_MATCH[params.get("mera")] ? params.get("mera") : todayType;
+  const apo = params.get("apo") || "", pros = params.get("pros") || "";
+  const origins = [...new Set(results.map((r) => r.origin))].sort((a, b) => a.localeCompare(b, "el"));
+  const dests = [...new Set(results.filter((r) => !apo || r.origin === apo).map((r) => r.destination))].sort((a, b) => a.localeCompare(b, "el"));
+  const rows = results.filter((r) => DAY_MATCH[day].includes(r.days) && (!apo || r.origin === apo) && (!pros || r.destination === pros));
+
+  // One card per origin → destination; several pages may describe the same pair, so merge their times.
+  const pairs = new Map();
+  for (const r of rows) {
+    const key = `${r.origin}→${r.destination}`;
+    const p = pairs.get(key) || { origin: r.origin, destination: r.destination, via: r.via, notes: new Set(), times: new Set(), link: r.link };
+    (safeJson(r.times) || []).forEach((t) => p.times.add(t));
+    if (r.notes) p.notes.add(r.notes);
+    pairs.set(key, p);
+  }
+  const isToday = day === todayType;
+  const card = (p) => {
+    const times = [...p.times].sort();
+    const next = isToday ? times.find((t) => t >= hhmm) : null;
+    return `<div class="row"><span class="row-main">
+      <span class="row-title">${esc(p.origin)} → ${esc(p.destination)}</span>
+      ${p.via ? `<span class="row-sub">μέσω ${esc(p.via)}</span>` : ""}
+      <span class="times">${times.map((t) => `<span class="time-chip${isToday && t < hhmm ? " past" : ""}${t === next ? " next" : ""}">${t}</span>`).join("")}</span>
+      ${p.notes.size ? `<span class="row-sub muted">${esc([...p.notes].join(" · "))}</span>` : ""}
+    </span></div>`;
+  };
+  const byOrigin = new Map();
+  for (const p of pairs.values()) byOrigin.set(p.origin, [...(byOrigin.get(p.origin) || []), p]);
+  // Main hubs first, then the rest alphabetically.
+  const HUBS = ["Ναύπλιο", "Άργος", "Κρανίδι", "Λυγουριό"];
+  const rank = (o) => (HUBS.indexOf(o) + 1) || 99;
+  const groups = [...byOrigin.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b, "el")).map(([o, list], i) =>
+    `<details class="tt-group"${apo || i < 2 ? " open" : ""}><summary class="section-head">Από ${esc(o)} <small>${list.length}</small></summary>
+      <div class="group">${list.map(card).join("")}</div></details>`).join("")
+    || `<p class="empty">${results.length ? "Δεν βρέθηκαν δρομολόγια για αυτή την επιλογή." : "Τα δρομολόγια ενημερώνονται σύντομα."}</p>`;
+  const qs = (o) => { const u = new URLSearchParams({ apo, pros, mera: day, ...o }); [...u].forEach(([k, v]) => !v && u.delete(k)); return `?${u}`; };
+  const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
+  const body = `
+    <form class="tt-form" method="get" action="/dromologia">
+      <label>Από<select name="apo" onchange="this.form.pros.value='';this.form.submit()">${opt("", apo, "Όλες")}${origins.map((o) => opt(o, apo, o)).join("")}</select></label>
+      <label>Προς<select name="pros" onchange="this.form.submit()">${opt("", pros, "Όλοι")}${dests.map((d) => opt(d, pros, d)).join("")}</select></label>
+      <input type="hidden" name="mera" value="${esc(day)}"><noscript><button>Εμφάνιση</button></noscript>
+    </form>
+    <nav class="chips" aria-label="Ημέρα">${DAY_TABS.map(([k, label]) =>
+      `<a class="chip" href="/dromologia${qs({ mera: k })}"${k === day ? ' aria-current="page"' : ""}>${label}${k === todayType ? " · σήμερα" : ""}</a>`).join("")}</nav>
+    ${groups}
+    <p class="note">Ώρες αναχώρησης από την αφετηρία, όπως τις δημοσιεύει η <a href="https://www.ktelargolida.gr/" rel="noopener">ΚΤΕΛ Αργολίδας</a>.
+      Τις αργίες και σε έκτακτες αλλαγές ισχύουν οι ανακοινώσεις της ΚΤΕΛ (τις δείχνουμε στις ειδήσεις και στις Διακοπές).
+      Γραφείο κίνησης: <a href="tel:2752027423">27520 27423</a> · <a href="https://ktelbus.gr/arg/ticketweb/#/" rel="noopener">εισιτήρια online</a>.</p>`;
+  return layout({ title: "Δρομολόγια ΚΤΕΛ", heading: "Δρομολόγια ΚΤΕΛ", sub: "Λεωφορεία Αργολίδας", body, path: "/dromologia", active: "news",
+    description: "Δρομολόγια ΚΤΕΛ Αργολίδας: ώρες αναχώρησης από Ναύπλιο, Άργος, Κρανίδι, Επίδαυρο και όλα τα χωριά." });
+}
 
 // ---------- beaches ----------
 // March–October: the beaches tile shows on the front page and sea weather is kept fresh.
@@ -235,6 +306,7 @@ async function homePage(db) {
     <nav class="tiles" aria-label="Περισσότερα">
       ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
       <a class="tile" href="/sinema"><span>🎬</span>Σινεμά &amp; Θέατρο</a>
+      <a class="tile" href="/dromologia"><span>🚌</span>Δρομολόγια ΚΤΕΛ</a>
       <a class="tile" href="/xartis"><span>🗺️</span>Χάρτης</a>
       <a class="tile" href="/evdomada"><span>🗞️</span>Η εβδομάδα</a>
       <a class="tile" href="/xrisima"><span>☎️</span>Χρήσιμα</a>
@@ -597,7 +669,9 @@ async function usefulPage(db) {
 
     <h2 class="section-head" id="sygkoinonies">Συγκοινωνίες</h2>
     <div class="group">${TRANSPORT.map((t) => t.url
-      ? `<a class="row row-link" href="${safeUrl(t.url)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">${esc(t.label)}</span><span class="row-sub">${esc(t.sub)}</span></span><span class="chev">↗</span></a>`
+      ? t.url.startsWith("/")  // our own page
+        ? `<a class="row row-link" href="${esc(t.url)}"><span class="row-main"><span class="row-title">${esc(t.label)}</span><span class="row-sub">${esc(t.sub)}</span></span><span class="chev">›</span></a>`
+        : `<a class="row row-link" href="${safeUrl(t.url)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">${esc(t.label)}</span><span class="row-sub">${esc(t.sub)}</span></span><span class="chev">↗</span></a>`
       : `<div class="row"><span class="row-main"><span class="row-title">${esc(t.label)}</span><span class="row-sub">${esc(t.sub)}</span></span></div>`).join("")}</div>
 
     <h2 class="section-head" id="mouseia">Μουσεία &amp; αρχαιολογικοί χώροι</h2>
@@ -1030,7 +1104,7 @@ async function categoryPage(db, cat, slug, page) {
 async function sitemap(db) {
   const { results } = await db.prepare(`SELECT id, published_at FROM articles WHERE status = 'published'
                                         ORDER BY published_at DESC LIMIT 5000`).all();
-  const fixed = ["/", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
+  const fixed = ["/", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
     ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/eidopoiiseis",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`)];
   const urls = [...fixed.map((p) => `<url><loc>${SITE.url}${p}</loc></url>`),

@@ -46,7 +46,7 @@ export const PHONES = [
 ];
 
 export const TRANSPORT = [
-  { label: "ΚΤΕΛ Αργολίδας — δρομολόγια", sub: "Ναύπλιο, Άργος, Αθήνα, Επίδαυρος, Κρανίδι", url: "https://www.ktelargolida.gr/" },
+  { label: "ΚΤΕΛ Αργολίδας — δρομολόγια", sub: "Όλες οι ώρες, ανά αφετηρία και ημέρα", url: "/dromologia" },
   { label: "Σιδηρόδρομος (Κόρινθος)", sub: "Hellenic Train — Προαστιακός προς Αθήνα", url: "https://www.hellenictrain.gr/" },
   { label: "Πλοία από Ερμιόνη / Πόρτο Χέλι", sub: "Ρωτήστε το λιμενικό για δρομολόγια και αλλαγές λόγω καιρού", url: null },
 ];
