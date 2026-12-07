@@ -59,6 +59,10 @@ export default {
       if (path === "/evdomada") return html(await weekPage(env.DB));
       if (path === "/sinema") return html(await showsPage(env.DB, url.searchParams.get("k")));
       if (path === "/dromologia") return html(await timetablesPage(env.DB, url.searchParams));
+      if (path.startsWith("/paralies/")) {
+        const page = await beachPage(env.DB, decodeURIComponent(path.slice(10)));
+        return page ? html(page) : html(notFoundPage(), 404);
+      }
       if (path === "/paralies") return html(await beachesPage(env.DB, url.searchParams.get("dimos"), url.searchParams.get("f")));
       if (path === "/dimos") return html(municipalitiesPage());
       if (path.startsWith("/dimos/")) {
@@ -202,8 +206,7 @@ function beachRow(b, season) {
   ].filter(Boolean).join(" · ") : "";
   const extras = [...(info.facilities || []).filter((f) => /WC|Ντους|Ναυαγοσ/i.test(f)), info.shade && /Ομπρ|Δέντρ/i.test(info.shade) ? "Σκιά" : "", info.amea ? "♿ ΑμεΑ" : ""]
     .filter(Boolean).join(" · ");
-  const maps = `https://www.google.com/maps/search/?api=1&query=${b.lat},${b.lon}`;
-  return `<div class="row" id="${esc(b.code)}">
+  return `<a class="row row-link" id="${esc(b.code)}" href="/paralies/${esc(b.code)}">
     <span class="row-main">
       ${kicker ? `<span class="row-kicker">${esc(kicker)}</span>` : ""}
       <span class="row-title">${esc(b.name)}${b.blue_flag ? ` <span class="pill c-blue">Γαλάζια Σημαία</span>` : ""}</span>
@@ -211,8 +214,67 @@ function beachRow(b, season) {
       ${wx ? `<span class="row-sub">${esc(wx)}</span>` : ""}
       ${extras ? `<span class="row-sub muted">${esc(extras)}</span>` : ""}
     </span>
-    <span class="actions"><a class="icon-btn" href="${esc(maps)}" rel="noopener" target="_blank" aria-label="Χάρτης ${esc(b.name)}">${ICON.map}</a></span>
-  </div>`;
+    <span class="chev">›</span>
+  </a>`;
+}
+
+const dmy = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "";
+
+// Shorter labels for the Ministry's sample record fields.
+const SAMPLE_LABELS = { "Κατάσταση Υδάτινης Επιφάνειας": "Θάλασσα", "Καιρικά φαινόμενα κατά τη δειγματοληψία": "Καιρός",
+  "Βροχόπτωση την προηγούμενη μέρα της δειγματοληψίας": "Βροχή την προηγούμενη μέρα", "Διεύθυνση ανέμου": "Άνεμος",
+  "Κατάλοιπα πίσσας": "Πίσσα", "Άλλα απορρίματα": "Άλλα απορρίμματα" };
+const sampleValue = (v) => (/^ό?ο?χι$/i.test(v.replace(/Ό/g, "Ο")) ? "Όχι" : /^ναι$/i.test(v) ? "Ναι" : v);
+
+function sampleRecord(smp) {
+  const d = smp.details || {};
+  const rows = [["E. coli / 100 ml", smp.ecoli], ["Εντερόκοκκοι / 100 ml", smp.entero],
+    ...(d.fields || []).filter(([label]) => !/Escherichia|Enterococci/i.test(label))
+      .map(([label, v]) => [SAMPLE_LABELS[label] || label, sampleValue(v)])];
+  return `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl>`;
+}
+
+async function beachPage(db, code) {
+  const b = (await db.prepare("SELECT * FROM beaches WHERE code = ?").bind(code).all()).results[0];
+  if (!b) return null;
+  const season = beachSeason();
+  const samples = safeJson(b.samples) || [];
+  const info = safeJson(b.info) || {};
+  const w = season ? safeJson(b.weather) : null;
+  const mun = MUNICIPALITIES.find((m) => m.slug === b.municipality);
+  const last = samples[0];
+  const status = (smp) => smp.ok ? "✅ Εντός ορίων" : "⚠️ Εκτός ορίων";
+  const point = samples.map((x) => x.details?.point).find(Boolean);
+  const maps = `https://www.google.com/maps/search/?api=1&query=${b.lat},${b.lon}`;
+  const now = w && w.sea != null ? `<h2 class="section-head">Τώρα</h2><div class="group"><dl class="kv">
+      <dt>Θάλασσα</dt><dd>${r0(w.sea)}°C</dd>
+      ${w.wave != null ? `<dt>Κύμα</dt><dd>${w.wave.toFixed(1).replace(".", ",")} μ.</dd>` : ""}
+      ${w.wind_bft != null ? `<dt>Άνεμος</dt><dd>${w.wind_bft} Bf ${WIND_DIR[Math.round((w.wind_dir || 0) / 45) % 8]}</dd>` : ""}
+      ${w.air != null ? `<dt>Καιρός</dt><dd>${weatherOf(w.code, w.is_day ?? 1)[1]} ${r0(w.air)}°C</dd>` : ""}
+    </dl></div>` : "";
+  const lastBlock = last ? `<h2 class="section-head">Τελευταίος έλεγχος νερού</h2>
+    <div class="group"><div class="row"><span class="row-main">
+      <span class="row-title${last.ok ? "" : " warn"}">${status(last)}</span>
+      <span class="row-sub">${dmy(last.date)}${last.details?.time ? ` · ${esc(last.details.time)}` : ""}</span>
+    </span></div>${sampleRecord(last)}</div>` : `<p class="empty">Δεν υπάρχουν ακόμη δειγματοληψίες.</p>`;
+  const history = samples.length > 1 ? `<h2 class="section-head">Προηγούμενοι έλεγχοι</h2><div class="group">
+    ${samples.slice(1).map((smp) => `<details class="sample"><summary><span>${dmy(smp.date)}</span>
+      <span class="${smp.ok ? "" : "warn"}">${status(smp)}</span><span class="muted">E. coli ${smp.ecoli} · Εντ. ${smp.entero}</span></summary>
+      ${sampleRecord(smp)}</details>`).join("")}</div>` : "";
+  const beachInfo = [["Είδος ακτής", info.type], ["Υποδομές", (info.facilities || []).join(", ")], ["Σκίαση", info.shade],
+    ["Πρόσβαση ΑμεΑ", info.amea ? "Ναι" : "Όχι"], ["Σημείο δειγματοληψίας", point]].filter(([, v]) => v);
+  const body = `
+    <p class="banner">${[b.blue_flag ? "🔵 Γαλάζια Σημαία" : "", b.rating ? `${RATING_STARS[b.rating] || ""} ${esc(b.rating)}${b.rating_year ? ` (αξιολόγηση ${b.rating_year})` : ""}` : ""].filter(Boolean).join(" · ") || "Επίσημη ακτή κολύμβησης"}</p>
+    ${now}
+    ${lastBlock}
+    ${history}
+    <h2 class="section-head">Η παραλία</h2>
+    <div class="group"><dl class="kv">${beachInfo.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+      <a class="row row-link" href="${esc(maps)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">Οδηγίες στον χάρτη</span></span><span class="chev">↗</span></a></div>
+    <p class="note">Στοιχεία δειγματοληψιών: <a href="https://bathingwaterprofiles.gr/el/monresrv/${esc(b.code)}" rel="noopener">Υπουργείο Περιβάλλοντος (bathingwaterprofiles.gr)</a>.
+      «Εντός ορίων»: E. coli έως 500 και εντερόκοκκοι έως 200 ανά 100 ml. <a href="/paralies">Όλες οι παραλίες</a></p>`;
+  return layout({ title: `${b.name} — Παραλία`, heading: b.name, sub: mun ? mun.name : "Παραλία", body, path: `/paralies/${b.code}`, active: "news",
+    description: `Παραλία ${b.name}: ποιότητα νερού, τελευταίες δειγματοληψίες, θάλασσα και υποδομές.` });
 }
 
 async function beachesPage(db, dimos, filter) {

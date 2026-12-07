@@ -87,7 +87,14 @@ const bs = sqlite.prepare("INSERT INTO beaches (code,name,municipality,lat,lon,b
  ["GRBW039233002101", "Κιβέρι", "argous-mykinon", 37.5255, 22.7309, 0, "Καλή", false],
  ["GRBW039235045101", "Πόρτο Χέλι", "ermionidas", 37.3269, 23.1509, 0, "Εξαιρετική", true]]
   .forEach(([code, name, m, lat, lon, flag, rating, ok]) => bs.run(code, name, m, lat, lon, flag, rating, 2025,
-    JSON.stringify([{ date: "2026-10-12", ecoli: ok ? 12 : 820, entero: ok ? 4 : 90, ok }]),
+    JSON.stringify([
+      { date: "2026-10-12", ecoli: ok ? 12 : 820, entero: ok ? 4 : 90, ok, detail: "/el/eperservice/1/x",
+        details: { point: "Μέσον ακτής", time: "11:37", fields: [["Κατάσταση Υδάτινης Επιφάνειας", "Ήρεμη"],
+          ["Καιρικά φαινόμενα κατά τη δειγματοληψία", "Ήλιος"], ["Βροχόπτωση την προηγούμενη μέρα της δειγματοληψίας", "Όχι"],
+          ["Διεύθυνση ανέμου", "Άπνοια"], ["Κατάλοιπα πίσσας", "ΌΧΙ"], ["Γυαλιά", "ΌΧΙ"], ["Πλαστικά", "Μικρή Ποσότητα"],
+          ["Καουτσούκ", "ΌΧΙ"], ["Άλλα απορρίματα", "Μικρή Ποσότητα"]] } },
+      { date: "2026-09-14", ecoli: 0, entero: 4, ok: true, detail: "/el/eperservice/2/x",
+        details: { time: "10:05", fields: [["Κατάσταση Υδάτινης Επιφάνειας", "Ήρεμη"], ["Πλαστικά", "ΌΧΙ"]] } }]),
     JSON.stringify({ type: "Άμμος", facilities: ["WC", "Ντους"], shade: "Ομπρέλες", amea: flag === 1 }),
     JSON.stringify({ air: 24, code: 1, is_day: 1, wind_bft: 3, wind_dir: 300, sea: 21.4, wave: 0.3 }), iso(0), iso(0), iso(0)));
 const wd = sqlite.prepare("INSERT INTO weather_detail VALUES (?,?,?)");

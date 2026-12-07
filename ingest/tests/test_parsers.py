@@ -699,8 +699,10 @@ class Beaches(unittest.TestCase):
     def test_samples(self):
         from beaches import parse_samples
         s = parse_samples(SAMPLES_HTML)
-        self.assertEqual(s[0], {"date": "2026-10-12", "ecoli": 92, "entero": 5, "ok": True})
-        self.assertEqual(s[1], {"date": "2026-09-14", "ecoli": 0, "entero": 640, "ok": False})
+        self.assertEqual(s[0], {"date": "2026-10-12", "ecoli": 92, "entero": 5, "ok": True,
+                                "detail": "/el/eperservice/218567/X"})
+        self.assertEqual(s[1], {"date": "2026-09-14", "ecoli": 0, "entero": 640, "ok": False,
+                                "detail": "/el/eperservice/218566/X"})
 
     def test_rating_and_profile(self):
         from beaches import parse_profile, parse_rating
@@ -790,3 +792,38 @@ class Relay(unittest.TestCase):
             self.assertEqual(feeds.route("https://argos.gov.gr/feed/")[0], "https://argos.gov.gr/feed/")
         with mock.patch.dict(os.environ, {}, clear=True):  # no relay configured: direct
             self.assertEqual(feeds.route("https://www.ktelargolida.gr/")[0], "https://www.ktelargolida.gr/")
+
+
+DETAIL_HTML = """<div class="views-row">
+<div class="views-field views-field-field-bpcode"><span class="views-label">Κωδικός Σημείου Δειγματοληψίας: </span><div class="field-content">ELBW039236079101</div></div>
+<div class="views-field views-field-field-coast-name"><span class="views-label">Όνομα Ακτής: </span><div class="field-content">Αρβανιτιά</div></div>
+<div class="views-field views-field-field-point-desc"><span class="views-label">Περιγραφή Σημείου Δειγματοληψίας: </span><div class="field-content"><p>Μέσον ακτής</p></div></div>
+<div class="views-field views-field-field-sample-date"><span class="views-label">Ημερομηνία Δειγματοληψίας: </span><div class="field-content"><time datetime="2026-10-12">2026-10-12</time></div></div>
+<div class="views-field views-field-field-sample-time"><span class="views-label">Ώρα Δειγματοληψίας:: </span><div class="field-content">11:37:00</div></div>
+<div class="views-field views-field-field-water"><span class="views-label">Κατάσταση Υδάτινης Επιφάνειας: </span><div class="field-content">Ήρεμη</div></div>
+<div class="views-field views-field-field-ent"><span class="views-label">Intestinal Enterococci (cfu/100ml): </span><div class="field-content">5</div></div>
+<div class="views-field views-field-field-plastic"><span class="views-label">Πλαστικά: </span><div class="field-content">Μικρή Ποσότητα</div></div>
+<div class="views-field views-field-field-nomos"><span class="views-label">Νομός: </span><div class="field-content"></div></div>
+</div>"""
+
+
+class BeachDetails(unittest.TestCase):
+    def test_sample_links(self):
+        from beaches import parse_samples
+        self.assertEqual(parse_samples(SAMPLES_HTML)[0]["detail"], "/el/eperservice/218567/X")
+
+    def test_sample_detail(self):
+        from beaches import parse_sample_detail
+        d = parse_sample_detail(DETAIL_HTML)
+        self.assertEqual(d["point"], "Μέσον ακτής")
+        self.assertEqual(d["time"], "11:37")
+        self.assertEqual(d["fields"], [["Κατάσταση Υδάτινης Επιφάνειας", "Ήρεμη"],
+                                       ["Intestinal Enterococci (cfu/100ml)", "5"], ["Πλαστικά", "Μικρή Ποσότητα"]])
+
+    def test_keep_known_details(self):
+        from beaches import merge_details
+        old = [{"date": "2026-09-14", "details": {"time": "10:00"}}]
+        new = [{"date": "2026-10-12"}, {"date": "2026-09-14"}]
+        merged = merge_details(new, old)
+        self.assertNotIn("details", merged[0])
+        self.assertEqual(merged[1]["details"], {"time": "10:00"})

@@ -45,9 +45,41 @@ def parse_samples(html: str) -> list[dict]:
         ec, en = _int(tds[1].get_text()), _int(tds[2].get_text())
         if not m or ec is None or en is None:
             continue
-        out.append({"date": f"{m.group(3)}-{m.group(2)}-{m.group(1)}", "ecoli": ec, "entero": en,
-                    "ok": ec <= ECOLI_MAX and en <= ENTERO_MAX})
+        row = {"date": f"{m.group(3)}-{m.group(2)}-{m.group(1)}", "ecoli": ec, "entero": en,
+               "ok": ec <= ECOLI_MAX and en <= ENTERO_MAX}
+        a = tds[0].find("a", href=True)
+        row["detail"] = a["href"] if a else None  # page with the full sample record
+        out.append(row)
     return sorted(out, key=lambda s: s["date"], reverse=True)
+
+
+# Fields of the sample record that repeat what the beach page already shows.
+DETAIL_SKIP = ("Κωδικός", "Περιφέρεια", "Νομός", "Δήμος", "Όνομα Ακτής", "Περιγραφή Σημείου", "Ημερομηνία", "Ώρα")
+MAX_DETAILS_PER_RUN = 40  # sample records are fetched once each; spreads the first full read
+
+
+def parse_sample_detail(html: str) -> dict:
+    """Sample record page -> {point, time, fields: [[label, value], ...]} (weather, sea state, litter...)."""
+    out = {"point": None, "time": None, "fields": []}
+    for f in BeautifulSoup(html, "html.parser").select(".views-field"):
+        label_el, value_el = f.select_one(".views-label"), f.select_one(".field-content")
+        if not label_el or not value_el:
+            continue
+        label = label_el.get_text(strip=True).rstrip(":").strip()
+        value = value_el.get_text(" ", strip=True)
+        if label.startswith("Περιγραφή Σημείου"):
+            out["point"] = value or None
+        elif label.startswith("Ώρα"):
+            out["time"] = value[:5] or None
+        elif value and not label.startswith(DETAIL_SKIP):
+            out["fields"].append([label, value])
+    return out
+
+
+def merge_details(new: list[dict], old: list[dict]) -> list[dict]:
+    """Carry over sample records already fetched (matched by date), so each is read only once."""
+    known = {s["date"]: s["details"] for s in old if s.get("details")}
+    return [dict(s, details=known[s["date"]]) if s["date"] in known else s for s in new]
 
 
 def parse_rating(html: str) -> tuple[str | None, int | None]:
@@ -128,7 +160,8 @@ def run(db) -> int:
     today = now_dt.date().isoformat()
     in_season = now_dt.month in BEACH_SEASON
     flags = set(BLUE_FLAGS.get(now_dt.year) or BLUE_FLAGS.get(max(BLUE_FLAGS), []))
-    rows = {r["code"]: r for r in db.query("SELECT code, water_at, profile_at FROM beaches")}
+    rows = {r["code"]: r for r in db.query("SELECT code, water_at, profile_at, samples FROM beaches")}
+    details_left = MAX_DETAILS_PER_RUN
     water_due = timedelta(hours=WATER_HOURS_SEASON if in_season else 24 * 7)
 
     weather = {}
@@ -150,8 +183,17 @@ def run(db) -> int:
             db.query("UPDATE beaches SET weather=?, updated=? WHERE code=?",
                      [json.dumps(weather[code], ensure_ascii=False), now, code])
         try:
-            if not old.get("water_at") or now_dt - datetime.fromisoformat(old["water_at"].replace("Z", "+00:00")) > water_due:
-                samples = parse_samples(_get(f"{BATHING_SITE}/el/monresrv/{code}").text)[:8]
+            # Records not read yet (samples stored before records were kept have no "detail" key at all).
+            missing = any("details" not in x and x.get("detail", True) for x in json.loads(old.get("samples") or "[]"))
+            if (missing and details_left > 0) or not old.get("water_at") \
+                    or now_dt - datetime.fromisoformat(old["water_at"].replace("Z", "+00:00")) > water_due:
+                samples = merge_details(parse_samples(_get(f"{BATHING_SITE}/el/monresrv/{code}").text)[:8],
+                                        json.loads(old.get("samples") or "[]"))
+                for smp in samples:
+                    if "details" not in smp and smp.get("detail") and details_left > 0:
+                        smp["details"] = parse_sample_detail(_get(BATHING_SITE + smp["detail"]).text)
+                        details_left -= 1
+                        time.sleep(0.3)
                 rating, year = parse_rating(_get(f"{BATHING_SITE}/el/monitor/eval/{nid}").text)
                 db.query("UPDATE beaches SET samples=?, rating=?, rating_year=?, water_at=? WHERE code=?",
                          [json.dumps(samples), rating, year, now, code])
