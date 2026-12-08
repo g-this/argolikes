@@ -74,7 +74,7 @@ const w = sqlite.prepare("INSERT INTO weather VALUES (?,?,?,?,?,?,?)");
   .forEach((r) => w.run(...r, iso(0)));
 // Mountains (sample values).
 const mt = sqlite.prepare("INSERT INTO mountains (key, data, updated) VALUES (?,?,?)");
-[["mainalo", 35, 7.5, -1.4], ["ziria", 12, 2.0, 0.6], ["vytina", 0, 0.4, 3.2]].forEach(([k, cm, fall, t]) => mt.run(k, JSON.stringify({
+[["mainalo", 35, 7.5, -1.4], ["kalavryta", 80, 12.0, -3.5], ["ziria", 12, 2.0, 0.6], ["vytina", 0, 0.4, 3.2], ["dimitsana", 0, 0, 4.1]].forEach(([k, cm, fall, t]) => mt.run(k, JSON.stringify({
   temp: t, code: 73, is_day: 1, wind_bft: 3, snow_cm: cm, snowfall_3d_cm: fall,
   days: [0, 1, 2, 3].map((i) => ({ date: iso(-i * 24).slice(0, 10), min: t - 4, max: t + 3, snow: i === 1 ? fall : 0 })) }), iso(0)));
 // KTEL timetables (sample rows).

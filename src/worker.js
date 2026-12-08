@@ -153,27 +153,45 @@ async function mountainsPage(db) {
     ${cards}
     <p class="note">Χιόνι &amp; πρόγνωση: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (μοντέλο, όχι μέτρηση στο κέντρο), ανανέωση κάθε ώρα.
       Οδικές συνθήκες και αλυσίδες: ανακοινώσεις της Αστυνομίας, που δείχνουμε στις ειδήσεις. <a href="/ekdromes">Περισσότερες εκδρομές ›</a></p>`;
-  return layout({ title: "Βουνό & χιόνι", heading: "Βουνό & χιόνι", sub: "Χιονοδρομικά κοντά στην Αργολίδα", body, path: "/vouna", active: "events",
-    description: "Χιόνι, καιρός και τι να κάνετε στα χιονοδρομικά κέντρα Μαινάλου και Ζήρειας, κοντά στην Αργολίδα." });
+  return layout({ title: "Βουνό & χιόνι", heading: "Βουνό & χιόνι", sub: "Χιονοδρομικά Πελοποννήσου", body, path: "/vouna", active: "events",
+    description: "Χιόνι, καιρός και τι να κάνετε στα χιονοδρομικά Μαινάλου, Καλαβρύτων και Ζήρειας και στα ορεινά χωριά της Πελοποννήσου." });
 }
 
 function excursionsPage() {
-  const tags = [...new Set(EXCURSIONS.flatMap((e) => e.tags))];
+  const today = todayAthens();
+  const month = Number(today.slice(5, 7));
+  const now = month >= 11 || month <= 3 ? "winter" : month >= 6 && month <= 9 ? "summer" : null;
+  const order = now === "winter" ? ["winter", "all", "summer"] : now === "summer" ? ["summer", "all", "winter"] : ["all", "winter", "summer"];
+  const heads = { winter: "❄️ Για τον χειμώνα", summer: "☀️ Για το καλοκαίρι", all: "Όλο τον χρόνο" };
+  const row = (e) => {
+    const link = e.href || e.url;
+    return `<div class="row"><span class="row-main">
+      <span class="row-kicker">${esc(e.place)}</span>
+      <span class="row-title">${esc(e.name)}</span>
+      <span class="row-sub">${esc(e.text)}</span>
+      <span class="row-sub muted">${e.tags.map(esc).join(" · ")}</span>
+      ${link ? `<a class="row-action" href="${e.href ? esc(e.href) : safeUrl(e.url)}"${e.href ? "" : ' rel="noopener" target="_blank"'}>${e.href ? "Δείτε ›" : "Περισσότερα ↗"}</a>` : ""}
+    </span>${e.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(e.phone)}" aria-label="Κλήση ${esc(e.name)}">${ICON.phone}</a></span>` : ""}</div>`;
+  };
+  const sections = order.map((season) => {
+    const list = EXCURSIONS.filter((e) => e.season === season);
+    return list.length ? `<h2 class="section-head">${heads[season]}</h2><div class="group">${list.map(row).join("")}</div>` : "";
+  }).join("");
+  const free = freeEntry(today), next = nextFreeEntry(addDays(today, 1));
+  const fmt = (iso) => iso.split("-").reverse().slice(0, 2).join("/");
   const body = `
-    <p class="banner">Ιδέες για μονοήμερες εκδρομές κοντά στην Αργολίδα, και με παιδιά. Πριν πάτε, επιβεβαιώστε ωράριο και πρόσβαση.</p>
-    <div class="group">${EXCURSIONS.map((e) => {
-      const link = e.href || e.url;
-      return `<div class="row"><span class="row-main">
-        <span class="row-kicker">${esc(e.place)} · ${e.tags.map(esc).join(" · ")}</span>
-        <span class="row-title">${esc(e.name)}</span>
-        <span class="row-sub">${esc(e.text)}</span>
-        ${link ? `<a class="row-action" href="${e.href ? esc(e.href) : safeUrl(e.url)}"${e.href ? "" : ' rel="noopener" target="_blank"'}>${e.href ? "Δείτε ›" : "Περισσότερα ↗"}</a>` : ""}
-      </span>${e.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(e.phone)}" aria-label="Κλήση ${esc(e.name)}">${ICON.phone}</a></span>` : ""}</div>`;
-    }).join("")}</div>
-    <a class="more-link" href="/xrisima">Αξιοθέατα &amp; μουσεία της Αργολίδας ›</a>
+    <p class="banner">Ιδέες για εκδρομές στην Πελοπόννησο, και με παιδιά. Πριν πάτε, επιβεβαιώστε ωράριο και πρόσβαση.</p>
+    ${sections}
+    <h2 class="section-head" id="mouseia">🏛️ Μουσεία &amp; αρχαιολογικοί χώροι Αργολίδας</h2>
+    <p class="banner ${free ? "ok" : ""}">${free ? "<b>Σήμερα η είσοδος είναι ελεύθερη</b> στους κρατικούς αρχαιολογικούς χώρους και μουσεία."
+      : `Επόμενη ημέρα ελεύθερης εισόδου: <b>${next ? `${DAYS[new Date(next + "T12:00:00Z").getUTCDay()]} ${fmt(next)}` : "—"}</b>.`}</p>
+    <div class="group">${SITES.map((x) => `<div class="row"><span class="row-main"><span class="row-title">${esc(x.name)}</span>
+      <span class="row-sub">${esc(x.place)}</span></span></div>`).join("")}</div>
+    <p class="note">Ελεύθερη είσοδος: 1η και 3η Κυριακή Νοεμβρίου–Μαρτίου, 6/3, 25/3, 18/4, 18/5, 28/10 και το τελευταίο
+      Σαββατοκύριακο του Σεπτεμβρίου. Ωράρια και εισιτήρια: <a href="${SITES_URL}" rel="noopener">odysseus.culture.gr</a>.</p>
     <p class="note">Ξέρετε μια ωραία εκδρομή στην Πελοπόννησο; <a href="/steile">Στείλτε μας</a>.</p>`;
-  return layout({ title: "Εκδρομές", heading: "Εκδρομές", sub: "Κοντά στην Αργολίδα", body, path: "/ekdromes", active: "events",
-    description: "Ιδέες για εκδρομές κοντά στην Αργολίδα: φάρμες, σπήλαια, λίμνες, χιονοδρομικά, και με παιδιά." });
+  return layout({ title: "Εκδρομές", heading: "Εκδρομές", sub: "Πελοπόννησος · μουσεία Αργολίδας", body, path: "/ekdromes", active: "events",
+    description: "Εκδρομές στην Πελοπόννησο: χιονοδρομικά, σπήλαια, οδοντωτός, φάρμες, railbiking, και τα μουσεία της Αργολίδας." });
 }
 
 // ---------- KTEL timetables ----------
@@ -410,8 +428,8 @@ async function homePage(db) {
   const [articles, events, alerts, quietRows, nameday, outageCount, common] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks})
                 ORDER BY published_at DESC LIMIT 40`).bind(...hidden).all(),
-    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ?
-                ORDER BY event_date LIMIT 8`).bind(today).all(),
+    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
+                ORDER BY event_date, published_at LIMIT 80`).bind(today, addDays(today, 13)).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category = ? AND published_at >= ?
                 ORDER BY published_at DESC LIMIT 3`).bind(ALERT, since).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category IN (${quiet})
@@ -433,7 +451,7 @@ async function homePage(db) {
     ${pharmacyStrip(common.pharmacies)}
     ${outageStrip(outageCount.results[0]?.n || 0)}
     ${airStrip(common.weather)}
-    ${eventsRow(events.results)}
+    ${eventsCalendar(events.results, today)}
     <nav class="tiles" aria-label="Περισσότερα">
       ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
       ${mountainSeason() ? `<a class="tile" href="/vouna"><span>⛷️</span>Βουνό &amp; χιόνι</a>` : ""}
@@ -446,7 +464,7 @@ async function homePage(db) {
       <a class="tile" href="/odigos"><span>🏪</span>Οδηγός επιχειρήσεων</a>
     </nav>
     <h2 class="section-head">Τελευταία νέα</h2>
-    ${catChips(null, true)}
+    ${catSelect()}
     ${lead ? leadCard(lead) : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}
     ${rest.length ? `<div class="feed">${rest.map(card).join("")}</div>` : ""}
     <a class="more-link" href="/kat/ola">Όλες οι ειδήσεις, με τις παλαιότερες ›</a>
@@ -778,7 +796,7 @@ async function usefulPage(db) {
     : `<a class="row row-link" href="${safeUrl(it.url)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">${esc(it.label)}</span><span class="row-sub">Επικοινωνία στην ιστοσελίδα</span></span><span class="chev">↗</span></a>`;
   const body = `
     <nav class="chips" aria-label="Ενότητες"><a class="chip" href="#tilefona">Τηλέφωνα</a><a class="chip" href="#kausima">Καύσιμα</a>
-      <a class="chip" href="#ogkodi">Ογκώδη</a><a class="chip" href="#sygkoinonies">Συγκοινωνίες</a><a class="chip" href="#mouseia">Μουσεία</a></nav>
+      <a class="chip" href="#ogkodi">Ογκώδη</a><a class="chip" href="#sygkoinonies">Συγκοινωνίες</a></nav>
 
     <h2 class="section-head" id="kausima">Καύσιμα — μέση τιμή Αργολίδας</h2>
     ${f ? `<div class="group">
@@ -809,14 +827,9 @@ async function usefulPage(db) {
         : `<a class="row row-link" href="${safeUrl(t.url)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">${esc(t.label)}</span><span class="row-sub">${esc(t.sub)}</span></span><span class="chev">↗</span></a>`
       : `<div class="row"><span class="row-main"><span class="row-title">${esc(t.label)}</span><span class="row-sub">${esc(t.sub)}</span></span></div>`).join("")}</div>
 
-    <h2 class="section-head" id="mouseia">Μουσεία &amp; αρχαιολογικοί χώροι</h2>
-    <p class="banner ${free ? "ok" : ""}">${free ? "<b>Σήμερα η είσοδος είναι ελεύθερη</b> στους κρατικούς αρχαιολογικούς χώρους και μουσεία."
-      : `Επόμενη ημέρα ελεύθερης εισόδου: <b>${next ? `${DAYS[new Date(next + "T12:00:00Z").getUTCDay()]} ${fmt(next)}` : "—"}</b>.`}</p>
-    <div class="group">${SITES.map((x) => `<div class="row"><span class="row-main"><span class="row-title">${esc(x.name)}</span>
-      <span class="row-sub">${esc(x.place)}</span></span></div>`).join("")}</div>
-    <p class="note">Ελεύθερη είσοδος: 1η και 3η Κυριακή Νοεμβρίου–Μαρτίου, 6/3, 25/3, 18/4, 18/5, 28/10 και το τελευταίο
-      Σαββατοκύριακο του Σεπτεμβρίου. Ωράρια και εισιτήρια: <a href="${SITES_URL}" rel="noopener">odysseus.culture.gr</a>.</p>`;
-  return layout({ title: "Χρήσιμα", heading: "Χρήσιμα", sub: "Τηλέφωνα, καύσιμα, συγκοινωνίες, μουσεία", body, path: "/xrisima", active: "news" });
+    <a class="strip" href="/ekdromes#mouseia"><span class="strip-icon">🏛️</span>
+      <span class="strip-text">Μουσεία &amp; αρχαιολογικοί χώροι<small>Μαζί με τις εκδρομές, και πότε η είσοδος είναι ελεύθερη</small></span><span class="chev">›</span></a>`;
+  return layout({ title: "Χρήσιμα", heading: "Χρήσιμα", sub: "Τηλέφωνα, καύσιμα, συγκοινωνίες", body, path: "/xrisima", active: "news" });
 }
 
 // ---------- Χάρτης ----------
@@ -1237,6 +1250,19 @@ async function showsPage(db, kind) {
       Επιβεβαιώστε ώρες και εισιτήρια στην αίθουσα. Λείπει κάποιος χώρος; <a href="mailto:${esc(SITE.contactEmail)}">Γράψτε μας</a>.</p>`;
   return layout({ title: "Σινεμά & Θέατρο", heading: "Σινεμά & Θέατρο", sub: "Αργολίδα", body, path: "/sinema", active: "events",
     description: "Ταινίες και παραστάσεις στην Αργολίδα: Cine Valia Άργος, Cine Nafplio, Φουγάρο, Φεστιβάλ Επιδαύρου." });
+}
+
+// Front page: categories as one dropdown (opens the chosen category's page).
+function catSelect() {
+  const cats = Object.keys(CAT_SLUG).filter((c) => !["Διακοπές", "Έκτακτο"].includes(c));
+  return `<form class="cat-select" action="/kat/ola" method="get" onsubmit="return false">
+    <label><span class="sr">Κατηγορία</span>
+      <select onchange="if(this.value)location.href=this.value" aria-label="Κατηγορία ειδήσεων">
+        <option value="">Όλες οι κατηγορίες</option>
+        ${cats.map((c) => `<option value="/kat/${CAT_SLUG[c]}">${esc(c)}</option>`).join("")}
+      </select></label>
+    <a class="chip" href="/kat/ola">Αρχείο ›</a>
+  </form>`;
 }
 
 function catChips(active, top = false) {
@@ -1693,17 +1719,36 @@ function quietSection(rows) {
   </details>`;
 }
 
-function eventsRow(events) {
+// Front page: the next two weeks as a small calendar. Days with events are marked; tapping a day shows
+// its events underneath (the first day that has events is open). Works as plain links without script.
+function eventsCalendar(events, today) {
   if (!events.length) return "";
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
+  const byDay = Object.fromEntries(days.map((d) => [d, events.filter((e) => e.event_date === d)]));
+  const first = days.find((d) => byDay[d].length);
+  const short = ["Κ", "Δ", "Τ", "Τ", "Π", "Π", "Σ"];
+  const label = (d) => (d === today ? "Σήμερα" : d === addDays(today, 1) ? "Αύριο"
+    : `${DAYS[new Date(d + "T12:00:00Z").getUTCDay()]} ${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`);
   return `<h2 class="section-head"><a href="/ekdiloseis">Εκδηλώσεις ›</a></h2>
-  <div class="events">${events.map((e) => {
-    const [, m, d] = e.event_date.split("-").map(Number);
-    return `<a class="event" href="${storyHref(e)}"${linkAttrs(e)}>
-      <span class="cal"><span class="cal-m">${MONTHS_SHORT[m - 1]}</span><span class="cal-d">${d}</span></span>
-      <span class="event-t"><span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span>${esc(e.title)}</span>
-      ${e.place ? `<span class="meta">${esc(e.place)}</span>` : ""}
-    </a>`;
-  }).join("")}</div>`;
+  <div class="ev-cal" role="tablist" aria-label="Εκδηλώσεις των επόμενων δύο εβδομάδων">
+    ${days.map((d) => {
+      const n = byDay[d].length;
+      const wd = new Date(d + "T12:00:00Z").getUTCDay();
+      return `<button type="button" role="tab" class="ev-day${n ? " has" : ""}${wd === 0 || wd === 6 ? " we" : ""}"
+        data-day="${d}" aria-selected="${d === first}"${n ? "" : " disabled"} aria-label="${esc(label(d))}: ${n} εκδηλώσεις">
+        <small>${short[wd]}</small><b>${Number(d.slice(8))}</b>${n ? `<i>${n > 1 ? n : ""}</i>` : "<i></i>"}</button>`;
+    }).join("")}
+  </div>
+  ${days.filter((d) => byDay[d].length).map((d) => `<div class="ev-list group" data-day="${d}"${d === first ? "" : " hidden"}>
+    <p class="ev-list-h">${esc(label(d))}</p>
+    ${byDay[d].map((e) => `<a class="row row-link" href="${storyHref(e)}"${linkAttrs(e)}>
+      <span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span>
+      <span class="row-main"><span class="row-title">${esc(e.title)}</span>
+        <span class="row-sub">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")}</span></span><span class="chev">›</span></a>`).join("")}
+  </div>`).join("")}
+  <script>(function(){var c=document.querySelector(".ev-cal");c.addEventListener("click",function(ev){var b=ev.target.closest(".ev-day.has");if(!b)return;
+    c.querySelectorAll(".ev-day").forEach(function(x){x.setAttribute("aria-selected",x===b)});
+    document.querySelectorAll(".ev-list").forEach(function(l){l.hidden=l.dataset.day!==b.dataset.day})})})()</script>`;
 }
 
 function pharmacyRow(p) {

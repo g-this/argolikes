@@ -468,6 +468,9 @@ MOUNTAINS = [
      "lat": 37.65129, "lon": 22.26646, "elevation": 1600},
     {"key": "ziria", "name": "Χιονοδρομικό Κέντρο Ζήρειας", "area": "Κορινθία",
      "lat": 37.94633, "lon": 22.431, "elevation": 1500},
+    {"key": "kalavryta", "name": "Χιονοδρομικό Κέντρο Καλαβρύτων", "area": "Αχαΐα",
+     "lat": 38.00608, "lon": 22.19678, "elevation": 1700},
     {"key": "vytina", "name": "Βυτίνα", "area": "Αρκαδία", "lat": 37.6667, "lon": 22.1967, "elevation": 1000},
+    {"key": "dimitsana", "name": "Δημητσάνα", "area": "Αρκαδία", "lat": 37.5961, "lon": 22.0405, "elevation": 950},
 ]
 MOUNTAIN_SEASON = (11, 12, 1, 2, 3, 4)  # November–April

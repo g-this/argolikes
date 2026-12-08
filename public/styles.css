@@ -546,3 +546,34 @@ ul.todo { margin: 0; padding: 10px 16px 12px 34px; font-size: 15px; line-height:
 ul.todo li { margin: 2px 0; }
 .group > .wx-days { padding: 0 16px; }
 .wx-days .snow { white-space: nowrap; font-size: 14px; color: var(--tint); }
+
+/* Nothing may stretch the page: grid columns can shrink below their content, long words break. */
+.feed { grid-template-columns: minmax(0, 1fr); }
+.card, .lead, .row-main, .group, .strip-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* Front page: category dropdown */
+.cat-select { display: flex; gap: 10px; align-items: center; margin: 4px 0 12px; }
+.cat-select label { flex: 1; min-width: 0; }
+.cat-select select { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sep);
+  background: var(--card); color: var(--label); font: inherit; font-weight: 600; }
+.cat-select .chip { flex: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Front page: two-week events calendar */
+.ev-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 10px; border-radius: var(--radius);
+  background: var(--card); box-shadow: var(--shadow); }
+.ev-day { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0 4px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--c-gray); font: inherit; line-height: 1.1; }
+.ev-day small { font-size: 11px; font-weight: 600; }
+.ev-day b { font-size: 17px; font-weight: 600; }
+.ev-day i { height: 14px; min-width: 6px; font-style: normal; font-size: 10px; font-weight: 700; }
+.ev-day.has { color: var(--label); cursor: pointer; }
+.ev-day.has i { display: inline-flex; align-items: center; justify-content: center; min-width: 14px; height: 14px; padding: 0 3px;
+  border-radius: 7px; background: var(--c-pink, #ff2d55); color: #fff; }
+.ev-day.has i:empty { min-width: 6px; width: 6px; height: 6px; padding: 0; margin: 4px 0; }
+.ev-day.we small { color: var(--c-pink, #ff2d55); }
+.ev-day[aria-selected="true"] { background: var(--tint); color: #fff; }
+.ev-day[aria-selected="true"] i { background: #fff; color: var(--tint); }
+.ev-list { margin-top: 10px; }
+.ev-list-h { margin: 0; padding: 10px 16px 0; font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--label-2); }
+.ev-list .ev-icon { font-size: 22px; margin-right: 10px; }

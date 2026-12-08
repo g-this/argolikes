@@ -168,6 +168,10 @@ CREATE TABLE IF NOT EXISTS businesses (
 );
 -- 2026-12: death notices are no longer published.
 UPDATE articles SET status = 'skipped', skip_reason = 'removed_obituary' WHERE category = 'Πένθη' AND status = 'published';
+-- Broken AI output (words glued without spaces) hidden; the reader now rejects it before publishing.
+UPDATE articles SET status = 'skipped', skip_reason = 'malformed_text'
+  WHERE status = 'published' AND length(summary) > 60
+    AND (length(summary) - length(replace(summary, ' ', ''))) * 20 < length(summary);  -- average "word" over 20 letters
 
 -- Business guide: paid listings, so businesses send an enquiry instead of a free listing.
 CREATE TABLE IF NOT EXISTS business_leads (

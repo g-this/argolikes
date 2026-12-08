@@ -843,3 +843,13 @@ class Mountains(unittest.TestCase):
         self.assertEqual(s["temp"], -1.4)
         self.assertEqual(s["days"][0], {"date": "2026-12-08", "min": -4, "max": 1, "snow": 2.1})
         self.assertEqual(len(s["days"]), 4)
+
+
+class Malformed(unittest.TestCase):
+    def test_text_without_spaces_is_rejected(self):
+        from originality import check
+        bad = "Πυροσβέστεςενεργήσανεάμεσακαιαπεγκλώβισαντετράποδοπουείχεεγκλωβιστεί"
+        self.assertIn("spaces", check("Απεγκλωβισμός ζώου στο Άργος", bad, "Τίτλος πηγής", "κείμενο"))
+        self.assertIn("spaces", check(bad, "Κανονική περίληψη με κενά.", "Τίτλος πηγής", "κείμενο"))
+        self.assertIsNone(check("Νέο πρόγραμμα για τα αρχοντικά", "Ο δήμος ανακοίνωσε σχέδιο αποκατάστασης.",
+                                "Άλλος τίτλος", "άσχετο κείμενο"))

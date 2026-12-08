@@ -27,8 +27,15 @@ def shared_run(ours: str, source: str, n: int) -> str | None:
     return None
 
 
+MAX_WORD = 30  # longest Greek words are ~20 letters; links never belong in our text
+
+
 def check(title: str, summary: str, source_title: str, source_text: str) -> str | None:
     """None if original enough, else a short reason."""
+    # Broken AI output: words glued together without spaces. Shown as is, one 100-letter "word"
+    # stretches the news list past the screen.
+    if any(len(w) > MAX_WORD for w in f"{title} {summary}".split()):
+        return "words joined without spaces; write normal Greek with a space between words"
     if _words(title) == _words(source_title):
         return "title identical to source"
     run = shared_run(title, source_title, TITLE_NGRAM)
