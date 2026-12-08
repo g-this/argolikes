@@ -591,3 +591,13 @@ ul.todo li { margin: 2px 0; }
 .alerts.compact .alert-body { min-width: 0; }
 .alerts.compact, .alerts.compact .alert { min-width: 0; max-width: 100%; overflow: hidden; }
 .alerts.compact .alert-body { flex: 1; display: flex; flex-direction: column; }
+
+/* Front page calendar box: date, namedays, events, cinema & theatre (fix-29) */
+.ev-box { border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+.ev-box .ev-cal { background: none; box-shadow: none; border-radius: 0; padding: 4px 10px 10px; }
+.ev-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 14px 16px 6px; }
+.ev-head b { font-size: 18px; }
+.ev-head small { font-size: 14px; color: var(--label-2); }
+.ev-day.today b { text-decoration: underline; text-underline-offset: 3px; }
+.ev-day.has i.none { background: var(--c-gray); opacity: .5; }
+.ev-box .ev-list { margin-top: 0; border-top: 1px solid var(--sep, rgba(60,60,67,.18)); }

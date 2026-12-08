@@ -2,7 +2,6 @@
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
 import { EXCURSIONS, MOUNTAIN_INFO } from "./outdoors.js";
 import { EMERGENCY, HEALTH } from "./health.js";
-import { quoteOf } from "./quotes.js";
 import { PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry } from "./useful.js";
 
 const TZ = "Europe/Athens";
@@ -425,7 +424,7 @@ async function homePage(db) {
   const hiddenMarks = hidden.map(() => "?").join(",");
   const nowLocal = nowAthensIso();
   const since = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const [articles, events, alerts, nameday, outageCount, common] = await Promise.all([
+  const [articles, events, alerts, nameday, outageCount, common, shows] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks})
                 ORDER BY published_at DESC LIMIT 8`).bind(...hidden).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
@@ -438,23 +437,23 @@ async function homePage(db) {
         (SELECT COUNT(*) FROM articles WHERE status = 'published' AND category = ? AND published_at >= ?) AS n`)
       .bind(nowLocal, today, OUTAGE, since).all(),
     loadCommon(db),
+    db.prepare("SELECT * FROM shows WHERE date >= ? AND date <= ? ORDER BY date, time").bind(today, addDays(today, 13)).all(),
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
   const latest = articles.results.filter((a) => !alertIds.has(a.id)).slice(0, 5);
 
   // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
   const body = `
-    ${dateCard(today, nameday.results[0]?.value)}
     ${weatherBar(common.weather)}
     ${alertBanner(alerts.results, true)}
     ${pharmacyStrip(common.pharmacies)}
+    ${outageStrip(outageCount.results[0]?.n || 0)}
+    ${airStrip(common.weather)}
+    ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
     <h2 class="section-head"><a href="/nea">Τελευταία νέα ›</a></h2>
     ${latest.length ? `<div class="group headlines">${latest.map(headlineRow).join("")}
       <a class="row row-link more-row" href="/nea"><span class="row-main"><span class="row-title">Όλες οι ειδήσεις</span></span><span class="chev">›</span></a></div>`
       : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}
-    ${outageStrip(outageCount.results[0]?.n || 0)}
-    ${airStrip(common.weather)}
-    ${eventsCalendar(events.results, today)}
     <nav class="tiles tiles-4" aria-label="Περισσότερα">
       <a class="tile" href="/nea"><span>📰</span>Ειδήσεις</a>
       ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
@@ -1646,24 +1645,6 @@ async function weatherPage(db, wanted) {
   return layout({ title: "Καιρός", heading: "Καιρός", sub: "Αργολίδα", body, path: "/kairos", active: "home" });
 }
 
-// Tear-off calendar: front = date + namedays, tap = saying of the day.
-// Front page: the date as a small tear-off calendar card. Tap = saying of the day.
-function dateCard(today, names) {
-  const [y, m, d] = today.split("-").map(Number);
-  const dow = DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  const q = quoteOf(today);
-  return `<button type="button" class="date-card" aria-pressed="false" aria-label="Σήμερα, ${dow} ${d} ${MONTHS[m - 1]}. Πατήστε για το απόφθεγμα της ημέρας"
-      onclick="this.classList.toggle('flipped');this.setAttribute('aria-pressed',this.classList.contains('flipped'))">
-    <span class="dc-face front">
-      <span class="dc-cal"><span class="dc-m">${MONTHS_SHORT[m - 1]}</span><span class="dc-d">${d}</span></span>
-      <span class="dc-text"><span class="dc-dow">${dow}</span>
-        <span class="dc-names">${names ? `Γιορτάζουν: ${esc(names)}` : "Καμία γνωστή γιορτή"}</span></span>
-      <span class="dc-hint">❝</span>
-    </span>
-    <span class="dc-face back"><span class="q-t">«${esc(q.t)}»</span><span class="q-m">${esc(q.m)} — ${esc(q.a)}</span></span>
-  </button>`;
-}
-
 // Client-side: the weather point the visitor wants. A place picked on /kairos wins; otherwise the point
 // nearest to their saved position (only after they allowed location once); otherwise Άργος.
 const WX_CLIENT = `var WXP=${JSON.stringify(WEATHER_POINTS)};
@@ -1689,14 +1670,12 @@ function weatherBar(weather) {
     <span class="wb-others">${others.map((w) => `<span><small>${esc(w.place)}</small>${all[w.place].i} ${all[w.place].t}°</span>`).join("")}</span>
     <span class="chev">›</span>
   </a>
-  <button type="button" class="wb-locate" id="wb-locate" hidden>📍 Καιρός στην περιοχή μου</button>
   <script>(function(){${WX_CLIENT}
-    var W=${JSON.stringify(all).replace(/</g, "\\u003c")},bar=document.getElementById("wbar"),btn=document.getElementById("wb-locate");
+    var W=${JSON.stringify(all).replace(/</g, "\\u003c")},bar=document.getElementById("wbar");
     function show(p){var w=W[p];if(!w)return;bar.querySelector(".wb-icon").textContent=w.i;bar.querySelector(".wb-temp").textContent=w.t+"°";
       bar.querySelector(".wb-txt b").textContent=p;bar.querySelector(".wb-txt small").textContent=w.l;bar.href="/kairos?p="+encodeURIComponent(p)}
     var p=wxWanted();if(p){show(p)}else if(navigator.permissions){navigator.permissions.query({name:"geolocation"}).then(function(s){
-      if(s.state==="granted")wxLocate(show);else if(s.state==="prompt")btn.hidden=false}).catch(function(){btn.hidden=false})}else{btn.hidden=false}
-    btn.onclick=function(){btn.hidden=true;wxLocate(show)}})()</script>`;
+      if(s.state==="granted")wxLocate(show)}).catch(function(){})}})()</script>`;
 }
 
 
@@ -1760,32 +1739,62 @@ function quietSection(rows) {
 
 // Front page: the next two weeks as a small calendar. Days with events are marked; tapping a day shows
 // its events underneath (the first day that has events is open). Works as plain links without script.
-function eventsCalendar(events, today) {
-  if (!events.length) return "";
+function eventsCalendar(events, today, shows = [], names = "") {
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
-  const byDay = Object.fromEntries(days.map((d) => [d, events.filter((e) => e.event_date === d)]));
-  const first = days.find((d) => byDay[d].length);
+  const byVenue = Object.fromEntries(VENUES.map((v) => [v.key, v]));
+  const showsOn = (d) => {  // one entry per title + venue, with all its times that day
+    const groups = [];
+    for (const r of shows.filter((x) => x.date === d)) {
+      const g = groups.find((x) => x.title === r.title && x.venue === r.venue);
+      g ? g.times.push(r.time) : groups.push({ ...r, times: [r.time] });
+    }
+    return groups;
+  };
+  const byDay = Object.fromEntries(days.map((d) => [d, { ev: events.filter((e) => e.event_date === d), sh: showsOn(d) }]));
+  const count = (d) => byDay[d].ev.length + byDay[d].sh.length;
+  const first = days.find(count) || today;
   const short = ["Κ", "Δ", "Τ", "Τ", "Π", "Π", "Σ"];
   const label = (d) => (d === today ? "Σήμερα" : d === addDays(today, 1) ? "Αύριο"
     : `${DAYS[new Date(d + "T12:00:00Z").getUTCDay()]} ${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`);
-  return `<h2 class="section-head"><a href="/ekdiloseis">Εκδηλώσεις ›</a></h2>
-  <div class="ev-cal" role="tablist" aria-label="Εκδηλώσεις των επόμενων δύο εβδομάδων">
+  const [y, m, dd] = today.split("-").map(Number);
+  const head = `<div class="ev-head"><b>${DAYS[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]} ${dd} ${MONTHS[m - 1]}</b>
+    <small>${names ? `Γιορτάζουν: ${esc(names)}` : "Καμία γνωστή γιορτή"}</small></div>`;
+  const showRow = (g) => {
+    const v = byVenue[g.venue] || { name: g.venue, town: "" };
+    const [icon, kind] = SHOW_KINDS[g.kind] || SHOW_KINDS.other;
+    return `<a class="row row-link" href="${showHref(g.venue, g.title)}">
+      <span class="ev-icon" aria-hidden="true">${icon}</span>
+      <span class="row-main"><span class="row-title">${esc(g.title)}</span>
+        <span class="row-sub">${esc(kind)} · ${esc(v.name)} · ${esc(g.times.join(", "))}</span></span><span class="chev">›</span></a>`;
+  };
+  return `<h2 class="section-head"><a href="/ekdiloseis">Ημερολόγιο ›</a></h2>
+  <div class="ev-box">
+  ${head}
+  <div class="ev-cal" role="tablist" aria-label="Εκδηλώσεις, σινεμά και θέατρο των επόμενων δύο εβδομάδων">
     ${days.map((d) => {
-      const n = byDay[d].length;
+      const n = count(d);
       const wd = new Date(d + "T12:00:00Z").getUTCDay();
-      return `<button type="button" role="tab" class="ev-day${n ? " has" : ""}${wd === 0 || wd === 6 ? " we" : ""}"
-        data-day="${d}" aria-selected="${d === first}"${n ? "" : " disabled"} aria-label="${esc(label(d))}: ${n} εκδηλώσεις">
-        <small>${short[wd]}</small><b>${Number(d.slice(8))}</b>${n ? `<i>${n > 1 ? n : ""}</i>` : "<i></i>"}</button>`;
+      return `<button type="button" role="tab" class="ev-day${n ? " has" : ""}${wd === 0 || wd === 6 ? " we" : ""}${d === today ? " today" : ""}"
+        data-day="${d}" aria-selected="${d === first}"${n ? "" : " disabled"} aria-label="${esc(label(d))}: ${n}">
+        <small>${short[wd]}</small><b>${Number(d.slice(8))}</b>${byDay[d].ev.length ? `<i></i>` : "<i class=\"none\"></i>"}</button>`;
     }).join("")}
   </div>
-  ${days.filter((d) => byDay[d].length).map((d) => `<div class="ev-list group" data-day="${d}"${d === first ? "" : " hidden"}>
+  ${days.map((d) => {
+    const { ev, sh } = byDay[d];
+    if (!ev.length && !sh.length && d !== first) return "";
+    return `<div class="ev-list" data-day="${d}"${d === first ? "" : " hidden"}>
     <p class="ev-list-h">${esc(label(d))}</p>
-    ${byDay[d].slice(0, 2).map((e) => `<a class="row row-link" href="${storyHref(e)}"${linkAttrs(e)}>
+    ${!ev.length && !sh.length ? `<p class="row muted">Τίποτα προγραμματισμένο τις επόμενες δύο εβδομάδες.</p>` : ""}
+    ${ev.slice(0, 2).map((e) => `<a class="row row-link" href="${storyHref(e)}"${linkAttrs(e)}>
       <span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span>
       <span class="row-main"><span class="row-title">${esc(e.title)}</span>
         <span class="row-sub">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")}</span></span><span class="chev">›</span></a>`).join("")}
-    ${byDay[d].length > 2 ? `<a class="row row-link more-row" href="/ekdiloseis"><span class="row-main"><span class="row-title">+${byDay[d].length - 2} ακόμη εκδηλώσεις</span></span><span class="chev">›</span></a>` : ""}
-  </div>`).join("")}
+    ${ev.length > 2 ? `<a class="row row-link more-row" href="/ekdiloseis"><span class="row-main"><span class="row-title">+${ev.length - 2} ακόμη εκδηλώσεις</span></span><span class="chev">›</span></a>` : ""}
+    ${sh.slice(0, 3).map(showRow).join("")}
+    ${sh.length > 3 ? `<a class="row row-link more-row" href="/sinema"><span class="row-main"><span class="row-title">+${sh.length - 3} ακόμη σε σινεμά &amp; θέατρο</span></span><span class="chev">›</span></a>` : ""}
+  </div>`;
+  }).join("")}
+  </div>
   <script>(function(){var c=document.querySelector(".ev-cal");c.addEventListener("click",function(ev){var b=ev.target.closest(".ev-day.has");if(!b)return;
     c.querySelectorAll(".ev-day").forEach(function(x){x.setAttribute("aria-selected",x===b)});
     document.querySelectorAll(".ev-list").forEach(function(l){l.hidden=l.dataset.day!==b.dataset.day})})})()</script>`;
