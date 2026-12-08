@@ -1832,7 +1832,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
 </div>
 <script>(function(){var d=document.documentElement;if(!d.classList.contains("splash"))return;
   try{sessionStorage.setItem("splash","1")}catch(e){}
-  var t=matchMedia("(prefers-reduced-motion: reduce)").matches?400:1100;
+  var t=matchMedia("(prefers-reduced-motion: reduce)").matches?600:2200;  // ms on screen (tap closes it sooner)
   setTimeout(function(){d.classList.add("splash-out");setTimeout(function(){d.classList.remove("splash","splash-out");var s=document.getElementById("splash");if(s)s.remove()},400)},t);})();</script>
 <header class="topbar">
   <div class="topbar-in">
