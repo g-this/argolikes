@@ -49,6 +49,11 @@ export const VENUES = [
     phone: "2754053326" },
 ];
 
-// Weather points in display order (seats first; the front-page bar uses the first four).
-export const WEATHER_ORDER = ["Άργος", "Ναύπλιο", "Λυγουριό", "Κρανίδι", "Κιβέρι", "Αχλαδόκαμπος",
-  "Τολό", "Αρχαία Επίδαυρος", "Πόρτο Χέλι", "Ερμιόνη"];
+// Weather points in display order (seats first; the front-page bar uses the first four), with the same
+// coordinates as ingest/config.py WEATHER_PLACES, to pick the point nearest to the visitor.
+export const WEATHER_POINTS = [
+  ["Άργος", 37.6333, 22.7300], ["Ναύπλιο", 37.5675, 22.8017], ["Λυγουριό", 37.6150, 23.0350], ["Κρανίδι", 37.3800, 23.1600],
+  ["Κιβέρι", 37.5190, 22.7370], ["Αχλαδόκαμπος", 37.5280, 22.5810], ["Τολό", 37.5200, 22.8600],
+  ["Αρχαία Επίδαυρος", 37.6370, 23.1580], ["Πόρτο Χέλι", 37.3220, 23.1450], ["Ερμιόνη", 37.3850, 23.2470],
+];
+export const WEATHER_ORDER = WEATHER_POINTS.map(([p]) => p);

@@ -6,7 +6,7 @@ HTTP_TIMEOUT = 25
 # How often each kind of data is refreshed (minutes). The workflow runs every 15'.
 REFRESH_MINUTES = {"news": 15, "quakes": 15, "pharmacies": 60, "weather": 15, "namedays": 60,
                    "power": 60, "water_tests": 360, "push": 0,
-                   "fuel": 360, "geo": 60, "venues": 360, "beaches": 60, "timetables": 360}
+                   "fuel": 360, "geo": 60, "venues": 360, "beaches": 60, "timetables": 360, "mountains": 60}
 
 # Max new articles summarised per run (keeps Gemini usage inside the free tier).
 MAX_NEW_ARTICLES_PER_RUN = 10
@@ -459,3 +459,15 @@ BLUE_FLAGS = {
     2026: ["GRBW039236078101", "GRBW039236073101"],  # Κονδύλι, Πλάκα (Δήμος Ναυπλιέων)
 }
 BEACH_SEASON = range(3, 11)  # March–October: page linked from the front page, sea weather kept fresh
+
+
+# Mountains with snow near Argolida, shown November–April. Coordinates/altitudes: the ski centres'
+# published GPS points and base altitudes. Open-Meteo forecasts snow for that altitude.
+MOUNTAINS = [
+    {"key": "mainalo", "name": "Χιονοδρομικό Κέντρο Μαινάλου (Οστρακίνα)", "area": "Αρκαδία",
+     "lat": 37.65129, "lon": 22.26646, "elevation": 1600},
+    {"key": "ziria", "name": "Χιονοδρομικό Κέντρο Ζήρειας", "area": "Κορινθία",
+     "lat": 37.94633, "lon": 22.431, "elevation": 1500},
+    {"key": "vytina", "name": "Βυτίνα", "area": "Αρκαδία", "lat": 37.6667, "lon": 22.1967, "elevation": 1000},
+]
+MOUNTAIN_SEASON = (11, 12, 1, 2, 3, 4)  # November–April

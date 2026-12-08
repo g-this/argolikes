@@ -1,5 +1,6 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
-import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER } from "./config.js";
+import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
+import { EXCURSIONS, MOUNTAIN_INFO } from "./outdoors.js";
 import { EMERGENCY, HEALTH } from "./health.js";
 import { quoteOf } from "./quotes.js";
 import { PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry } from "./useful.js";
@@ -55,9 +56,15 @@ export default {
         const page = await articlePage(env.DB, decodeURIComponent(path.slice(3)));
         return page ? html(page) : html(notFoundPage(), 404);
       }
-      if (path === "/kairos") return html(await weatherPage(env.DB));
+      if (path === "/kairos") return html(await weatherPage(env.DB, url.searchParams.get("p")));
       if (path === "/evdomada") return html(await weekPage(env.DB));
+      if (path === "/sinema/t") {
+        const page = await showPage(env.DB, url.searchParams.get("v"), url.searchParams.get("t"));
+        return page ? html(page) : Response.redirect(`${url.origin}/sinema`, 302);  // ended or unknown: back to the programme
+      }
       if (path === "/sinema") return html(await showsPage(env.DB, url.searchParams.get("k")));
+      if (path === "/vouna") return html(await mountainsPage(env.DB));
+      if (path === "/ekdromes") return html(excursionsPage());
       if (path === "/dromologia") return html(await timetablesPage(env.DB, url.searchParams));
       if (path.startsWith("/paralies/")) {
         const page = await beachPage(env.DB, decodeURIComponent(path.slice(10)));
@@ -108,6 +115,66 @@ export default {
 };
 
 const RELAY_HOSTS = ["www.ktelargolida.gr", "ktelargolida.gr"];
+
+// ---------- mountains (winter) & excursions ----------
+function mountainSeason(d = new Date()) {
+  const m = Number(todayAthens(d).slice(5, 7));
+  return m >= 11 || m <= 4;
+}
+
+async function mountainsPage(db) {
+  const { results } = await db.prepare("SELECT * FROM mountains").all();
+  const live = Object.fromEntries(results.map((r) => [r.key, { ...safeJson(r.data), updated: r.updated }]));
+  const today = todayAthens();
+  const cards = MOUNTAIN_INFO.map((m) => {
+    const w = live[m.key];
+    const snow = w ? (w.snow_cm > 0 ? `❄️ ${w.snow_cm} εκ. χιόνι` : "Χωρίς χιόνι στο έδαφος") : "";
+    const coming = w && w.snowfall_3d_cm >= 1 ? `🌨️ ${String(w.snowfall_3d_cm).replace(".", ",")} εκ. χιονόπτωση έως μεθαύριο` : "";
+    const now = w && w.temp != null ? `${weatherOf(w.code, w.is_day ?? 1)[1]} ${r0(w.temp)}°${w.wind_bft != null ? ` · 🌬️ ${w.wind_bft} Bf` : ""}` : "";
+    const days = (w?.days || []).map((x, i) => {
+      const [y, mo, dd] = x.date.split("-").map(Number);
+      const name = x.date === today ? "Σήμερα" : i === 1 ? "Αύριο" : DAYS[new Date(Date.UTC(y, mo - 1, dd)).getUTCDay()];
+      return `<div class="wx-d"><span class="wx-dn">${name}</span><span class="snow">${x.snow >= 0.5 ? `🌨️ ${String(Math.round(x.snow * 10) / 10).replace(".", ",")}εκ` : ""}</span>
+        <span></span><span class="muted">${r0(x.min)}°</span><b>${r0(x.max)}°</b></div>`;
+    }).join("");
+    const maps = `https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lon}`;
+    return `<h2 class="section-head">${esc(m.name)}</h2>
+      <div class="group">
+        <div class="row"><span class="row-main"><span class="row-kicker">${esc(m.place)} · ${esc(m.distance)}</span>
+          ${snow ? `<span class="row-title">${esc(snow)}</span>` : `<span class="row-title">Τα στοιχεία χιονιού ενημερώνονται σύντομα</span>`}
+          ${coming ? `<span class="row-sub">${esc(coming)}</span>` : ""}${now ? `<span class="row-sub">${esc(now)}</span>` : ""}</span></div>
+        ${days ? `<div class="wx-days">${days}</div>` : ""}
+        <ul class="todo">${m.todo.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+        <a class="row row-link" href="${esc(maps)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">Οδηγίες στον χάρτη</span></span><span class="chev">↗</span></a>
+      </div>`;
+  }).join("");
+  const body = `
+    <p class="banner">Χιόνι και καιρός στα κοντινά χιονοδρομικά, στο υψόμετρο της βάσης τους. Πριν ξεκινήσετε, ελέγξτε αν λειτουργεί το κέντρο και αν χρειάζονται αλυσίδες.</p>
+    ${cards}
+    <p class="note">Χιόνι &amp; πρόγνωση: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (μοντέλο, όχι μέτρηση στο κέντρο), ανανέωση κάθε ώρα.
+      Οδικές συνθήκες και αλυσίδες: ανακοινώσεις της Αστυνομίας, που δείχνουμε στις ειδήσεις. <a href="/ekdromes">Περισσότερες εκδρομές ›</a></p>`;
+  return layout({ title: "Βουνό & χιόνι", heading: "Βουνό & χιόνι", sub: "Χιονοδρομικά κοντά στην Αργολίδα", body, path: "/vouna", active: "events",
+    description: "Χιόνι, καιρός και τι να κάνετε στα χιονοδρομικά κέντρα Μαινάλου και Ζήρειας, κοντά στην Αργολίδα." });
+}
+
+function excursionsPage() {
+  const tags = [...new Set(EXCURSIONS.flatMap((e) => e.tags))];
+  const body = `
+    <p class="banner">Ιδέες για μονοήμερες εκδρομές κοντά στην Αργολίδα, και με παιδιά. Πριν πάτε, επιβεβαιώστε ωράριο και πρόσβαση.</p>
+    <div class="group">${EXCURSIONS.map((e) => {
+      const link = e.href || e.url;
+      return `<div class="row"><span class="row-main">
+        <span class="row-kicker">${esc(e.place)} · ${e.tags.map(esc).join(" · ")}</span>
+        <span class="row-title">${esc(e.name)}</span>
+        <span class="row-sub">${esc(e.text)}</span>
+        ${link ? `<a class="row-action" href="${e.href ? esc(e.href) : safeUrl(e.url)}"${e.href ? "" : ' rel="noopener" target="_blank"'}>${e.href ? "Δείτε ›" : "Περισσότερα ↗"}</a>` : ""}
+      </span>${e.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(e.phone)}" aria-label="Κλήση ${esc(e.name)}">${ICON.phone}</a></span>` : ""}</div>`;
+    }).join("")}</div>
+    <a class="more-link" href="/xrisima">Αξιοθέατα &amp; μουσεία της Αργολίδας ›</a>
+    <p class="note">Ξέρετε μια ωραία εκδρομή στην Πελοπόννησο; <a href="/steile">Στείλτε μας</a>.</p>`;
+  return layout({ title: "Εκδρομές", heading: "Εκδρομές", sub: "Κοντά στην Αργολίδα", body, path: "/ekdromes", active: "events",
+    description: "Ιδέες για εκδρομές κοντά στην Αργολίδα: φάρμες, σπήλαια, λίμνες, χιονοδρομικά, και με παιδιά." });
+}
 
 // ---------- KTEL timetables ----------
 const DAY_TABS = [["weekdays", "Καθημερινές"], ["saturday", "Σάββατο"], ["sunday", "Κυριακή & αργίες"]];
@@ -369,6 +436,8 @@ async function homePage(db) {
     ${eventsRow(events.results)}
     <nav class="tiles" aria-label="Περισσότερα">
       ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
+      ${mountainSeason() ? `<a class="tile" href="/vouna"><span>⛷️</span>Βουνό &amp; χιόνι</a>` : ""}
+      <a class="tile" href="/ekdromes"><span>🧭</span>Εκδρομές</a>
       <a class="tile" href="/sinema"><span>🎬</span>Σινεμά &amp; Θέατρο</a>
       <a class="tile" href="/dromologia"><span>🚌</span>Δρομολόγια ΚΤΕΛ</a>
       <a class="tile" href="/xartis"><span>🗺️</span>Χάρτης</a>
@@ -558,6 +627,8 @@ async function eventsPage(db, mun) {
   const body = `
     <a class="strip strip-pink" href="/sinema"><span class="strip-icon">🎬</span>
       <span class="strip-text">Σινεμά &amp; θέατρο<small>Ταινίες και παραστάσεις σε Άργος, Ναύπλιο, Επίδαυρο</small></span><span class="chev">›</span></a>
+    <a class="strip" href="/ekdromes"><span class="strip-icon">🧭</span>
+      <span class="strip-text">Εκδρομές<small>Ιδέες κοντά στην Αργολίδα, και με παιδιά</small></span><span class="chev">›</span></a>
     <nav class="chips" aria-label="Δήμοι">${items.map(([key, href, label]) =>
       `<a href="${href}" class="chip"${key === (mun?.slug ?? "all") ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("")}</nav>
     ${sections || `<p class="empty">Δεν υπάρχουν προγραμματισμένες εκδηλώσεις${mun ? " σε αυτόν τον δήμο" : ""}.</p>`}
@@ -1081,11 +1152,53 @@ async function admin(request, env, url, path) {
 // ---------- Σινεμά & Θέατρο ----------
 const SHOW_KINDS = { film: ["🎬", "Ταινία"], theatre: ["🎭", "Θέατρο"], music: ["🎵", "Μουσική"], kids: ["🧸", "Παιδικό"],
   exhibition: ["🖼️", "Έκθεση"], workshop: ["✏️", "Εργαστήρι"], other: ["📅", "Εκδήλωση"] };
-const SHOW_FILTERS = [["", "Όλα"], ["film", "🎬 Σινεμά"], ["theatre", "🎭 Θέατρο"], ["kids", "🧸 Παιδικά"], ["music", "🎵 Μουσική"]];
+const SHOW_FILTERS = [["", "Όλα"], ["film", "🎬 Σινεμά"], ["theatre", "🎭 Θέατρο"], ["kids", "🧸 Παιδικά"], ["music", "🎵 Μουσική"],
+  ["ekd", "📅 Εκδηλώσεις"]];
+const showHref = (venue, title) => `/sinema/t?v=${encodeURIComponent(venue)}&t=${encodeURIComponent(title)}`;
+
+// One film / show at one venue: every date and time in the next two weeks, and the venue's details.
+async function showPage(db, venueKey, title) {
+  const v = VENUES.find((x) => x.key === venueKey);
+  if (!v || !title) return null;
+  const today = todayAthens();
+  const { results } = await db.prepare("SELECT * FROM shows WHERE venue = ? AND title = ? AND date >= ? ORDER BY date, time")
+    .bind(venueKey, title, today).all();
+  if (!results.length) return null;
+  const [icon, label] = SHOW_KINDS[results[0].kind] || SHOW_KINDS.other;
+  const info = results.find((r) => r.info)?.info;
+  const dates = [...new Set(results.map((r) => r.date))];
+  const dayName = (d) => (d === today ? "Σήμερα" : d === addDays(today, 1) ? "Αύριο"
+    : `${DAYS[new Date(d + "T12:00:00Z").getUTCDay()]} ${d.split("-").reverse().slice(0, 2).join("/")}`);
+  const body = `
+    <p class="banner">${icon} ${esc(label)}${info ? ` · ${esc(info)}` : ""}</p>
+    <h2 class="section-head">Προβολές &amp; ώρες</h2>
+    <div class="group">${dates.map((d) => `<div class="row"><span class="row-main"><span class="row-title">${dayName(d)}</span>
+      <span class="show-times">${results.filter((r) => r.date === d).map((r) => `<span>${esc(r.time)}</span>`).join("")}</span></span></div>`).join("")}</div>
+    <h2 class="section-head">${esc(v.name)}</h2>
+    <div class="group">
+      <div class="row"><span class="row-main"><span class="row-kicker">${esc(v.type)} · ${esc(v.town)}</span>
+        ${v.address ? `<span class="row-title">${esc(v.address)}</span>` : `<span class="row-title">${esc(v.town)}</span>`}</span>
+        ${v.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(v.phone)}" aria-label="Κλήση ${esc(v.name)}">${ICON.phone}</a></span>` : ""}</div>
+      ${v.url ? `<a class="row row-link" href="${safeUrl(v.url)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">Πρόγραμμα &amp; εισιτήρια στη σελίδα της αίθουσας</span></span><span class="chev">↗</span></a>` : ""}
+    </div>
+    <p class="note">Ώρες όπως τις δημοσιεύει η αίθουσα· μπορεί να αλλάξουν. <a href="/sinema">Όλο το πρόγραμμα ›</a></p>`;
+  return layout({ title: `${title} — ${v.name}`, heading: title, sub: `${v.name} · ${v.town}`, body, path: showHref(venueKey, title), active: "events",
+    description: `${title}: ώρες προβολών στο ${v.name}, ${v.town}.` });
+}
 
 async function showsPage(db, kind) {
   const today = todayAthens();
   const k = SHOW_FILTERS.some(([v]) => v === kind) ? kind : "";
+  const chips = `<nav class="chips" aria-label="Είδος">${SHOW_FILTERS.map(([v, l]) =>
+      `<a class="chip" href="/sinema${v ? `?k=${v}` : ""}"${v === k ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
+  if (k === "ekd") {  // the region's upcoming events, inside the same page
+    const { results: ev } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ?
+                                              ORDER BY event_date, published_at LIMIT 60`).bind(today).all();
+    const body = `${chips}
+      ${ev.length ? `<div class="group">${ev.map(eventRow).join("")}</div>` : `<p class="empty">Δεν υπάρχουν προγραμματισμένες εκδηλώσεις.</p>`}
+      <a class="more-link" href="/ekdiloseis">Όλες οι εκδηλώσεις ανά δήμο ›</a>`;
+    return layout({ title: "Σινεμά & Θέατρο — Εκδηλώσεις", heading: "Σινεμά & Θέατρο", sub: "Αργολίδα", body, path: "/sinema?k=ekd", active: "events" });
+  }
   const { results } = await db.prepare(`SELECT * FROM shows WHERE date >= ? AND date <= ? ${k ? "AND kind = ?" : ""}
                                         ORDER BY date, time`).bind(...[today, addDays(today, 13), k].filter(Boolean)).all();
   const byVenue = Object.fromEntries(VENUES.map((v) => [v.key, v]));
@@ -1101,18 +1214,17 @@ async function showsPage(db, kind) {
     return `<h2 class="section-head">${dayName(d)}</h2><div class="group">${groups.map((g) => {
       const v = byVenue[g.venue] || { name: g.venue, town: "", url: "#" };
       const [icon, label] = SHOW_KINDS[g.kind] || SHOW_KINDS.other;
-      return `<a class="row row-link" href="${safeUrl(v.url)}" rel="noopener" target="_blank">
+      return `<a class="row row-link" href="${showHref(g.venue, g.title)}">
         <span class="show-icon" aria-hidden="true">${icon}</span>
         <span class="row-main"><span class="row-kicker">${esc(label)} · ${esc(v.name)} · ${esc(v.town)}</span>
           <span class="row-title">${esc(g.title)}</span>
           ${g.info ? `<span class="row-sub">${esc(g.info)}</span>` : ""}
           <span class="show-times">${g.times.map((t) => `<span>${esc(t)}</span>`).join("")}</span></span>
-        <span class="chev">↗</span></a>`;
+        <span class="chev">›</span></a>`;
     }).join("")}</div>`;
   }).join("");
   const body = `
-    <nav class="chips" aria-label="Είδος">${SHOW_FILTERS.map(([v, l]) =>
-      `<a class="chip" href="/sinema${v ? `?k=${v}` : ""}"${v === k ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
+    ${chips}
     ${sections || `<p class="empty">Δεν βρέθηκε πρόγραμμα για τις επόμενες ημέρες.</p>`}
     <h2 class="section-head">Αίθουσες &amp; χώροι</h2>
     <div class="group">${VENUES.map((v) => `<div class="row"><span class="row-main">
@@ -1168,7 +1280,7 @@ async function categoryPage(db, cat, slug, page) {
 async function sitemap(db) {
   const { results } = await db.prepare(`SELECT id, published_at FROM articles WHERE status = 'published'
                                         ORDER BY published_at DESC LIMIT 5000`).all();
-  const fixed = ["/", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
+  const fixed = ["/", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
     ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/eidopoiiseis",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`)];
   const urls = [...fixed.map((p) => `<url><loc>${SITE.url}${p}</loc></url>`),
@@ -1418,8 +1530,9 @@ const WIND_DIR = ["Β", "ΒΑ", "Α", "ΝΑ", "Ν", "ΝΔ", "Δ", "ΒΔ"];
 const r0 = (n) => Math.round(n);
 
 
-async function weatherPage(db) {
+async function weatherPage(db, wanted) {
   const { weather } = await loadCommon(db);
+  const chosen = weather.some((w) => w.place === wanted) ? wanted : weather[0]?.place;
   const towns = weather.map((w) => {
     const d = w.d || {};
     const [label, icon] = weatherOf(w.code, d.is_day ?? 1, d.precip || 0);
@@ -1433,7 +1546,7 @@ async function weatherPage(db) {
       d.air?.aqi != null && ["Ποιότητα αέρα", `${airLabel(d.air)}${d.air.dust >= 50 ? " · σκόνη" : ""}`],
     ].filter(Boolean);
     const seat = MUNICIPALITIES.some((m) => m.town === w.place);  // anchor once per municipality
-    return `<section class="wx"${seat ? ` id="${esc(w.municipality)}"` : ""}>
+    return `<section class="wx" data-place="${esc(w.place)}"${seat ? ` id="${esc(w.municipality)}"` : ""}${w.place === chosen ? "" : " hidden"}>
       <div class="wx-now">
         <div><p class="w-label">${esc(w.place)}</p><p class="wx-temp">${r0(w.temp_c)}°</p>
           <p class="wx-label">${esc(label)} · ${r0(w.temp_min)}°/${r0(w.temp_max)}°</p></div>
@@ -1450,7 +1563,19 @@ async function weatherPage(db) {
       }).join("")}</div>` : ""}
     </section>`;
   }).join("");
-  const body = `${towns || `<p class="empty">Δεν υπάρχουν ακόμη στοιχεία καιρού.</p>`}
+  const picker = weather.length ? `<label class="wx-pick">Περιοχή
+      <select id="wx-place">${weather.map((w) => `<option${w.place === chosen ? " selected" : ""}>${esc(w.place)}</option>`).join("")}</select></label>
+    <button type="button" class="wb-locate" id="wx-locate">📍 Η περιοχή μου</button>` : "";
+  const body = `${picker}${towns || `<p class="empty">Δεν υπάρχουν ακόμη στοιχεία καιρού.</p>`}
+    <script>(function(){${WX_CLIENT}
+      var sel=document.getElementById("wx-place");if(!sel)return;
+      function show(p,save){var ok=false;document.querySelectorAll("section.wx").forEach(function(s){var on=s.dataset.place===p;s.hidden=!on;ok=ok||on});
+        if(!ok)return;sel.value=p;history.replaceState(null,"","/kairos?p="+encodeURIComponent(p));if(save){try{localStorage.setItem("wxPlace",p)}catch(e){}}}
+      sel.onchange=function(){show(sel.value,true)};
+      document.getElementById("wx-locate").onclick=function(){wxLocate(function(p){show(p,false)})};
+      // A town in the address (from the front page) wins; else the visitor's own choice or area.
+      var hash={argous_mykinon:"Άργος","argous-mykinon":"Άργος",nafplieon:"Ναύπλιο",epidavrou:"Λυγουριό",ermionidas:"Κρανίδι"}[location.hash.slice(1)];
+      if(hash)show(hash,false);else if(!new URLSearchParams(location.search).get("p")){var w=wxWanted();if(w)show(w,false)}})()</script>
     <p class="note">Πρόγνωση: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (CC BY 4.0), ανανέωση κάθε 15 λεπτά.
       Για επίσημες προειδοποιήσεις δείτε την <a href="https://www.emy.gr/" rel="noopener">ΕΜΥ</a>.</p>`;
   return layout({ title: "Καιρός", heading: "Καιρός", sub: "Αργολίδα", body, path: "/kairos", active: "news" });
@@ -1466,7 +1591,7 @@ function dateCard(today, names) {
       onclick="this.classList.toggle('flipped');this.setAttribute('aria-pressed',this.classList.contains('flipped'))">
     <span class="dc-face front">
       <span class="dc-cal"><span class="dc-m">${MONTHS_SHORT[m - 1]}</span><span class="dc-d">${d}</span></span>
-      <span class="dc-text"><span class="dc-dow">${dow} · Αργολίδα</span>
+      <span class="dc-text"><span class="dc-dow">${dow}</span>
         <span class="dc-names">${names ? `Γιορτάζουν: ${esc(names)}` : "Καμία γνωστή γιορτή"}</span></span>
       <span class="dc-hint">❝</span>
     </span>
@@ -1474,19 +1599,39 @@ function dateCard(today, names) {
   </button>`;
 }
 
+// Client-side: the weather point the visitor wants. A place picked on /kairos wins; otherwise the point
+// nearest to their saved position (only after they allowed location once); otherwise Άργος.
+const WX_CLIENT = `var WXP=${JSON.stringify(WEATHER_POINTS)};
+function wxNearest(lat,lon){var b=null,bd=1e9;WXP.forEach(function(p){var d=Math.pow(p[1]-lat,2)+Math.pow((p[2]-lon)*0.79,2);if(d<bd){bd=d;b=p[0]}});return b}
+function wxWanted(){try{var m=localStorage.getItem("wxPlace");if(m)return m;var g=localStorage.getItem("wxGeo");if(g){g=g.split(",");return wxNearest(+g[0],+g[1])}}catch(e){}return null}
+function wxLocate(cb){if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(function(p){try{localStorage.setItem("wxGeo",p.coords.latitude.toFixed(3)+","+p.coords.longitude.toFixed(3));localStorage.removeItem("wxPlace")}catch(e){}cb(wxNearest(p.coords.latitude,p.coords.longitude))},function(){},{maximumAge:36e5,timeout:1e4})}`;
+
 // Front page: one compact weather line for the four towns. Tap = weather page.
 function weatherBar(weather) {
   const seats = MUNICIPALITIES.map((m) => m.town);
   const [first, ...others] = weather.filter((w) => seats.includes(w.place));
   if (!first) return "";
-  const d = first.d || {};
-  const [label, icon] = weatherOf(first.code, d.is_day ?? 1, d.precip || 0);
-  return `<a class="wbar" href="/kairos" aria-label="Καιρός: περισσότερα">
-    <span class="wb-main"><span class="wb-icon">${icon}</span><span class="wb-temp">${r0(first.temp_c)}°</span>
-      <span class="wb-txt"><b>${esc(first.place)}</b><small>${esc(label)}${d.pop_today != null ? ` · ☔${d.pop_today}%` : ""}</small></span></span>
-    <span class="wb-others">${others.map((w) => `<span><small>${esc(w.place)}</small>${weatherOf(w.code, w.d?.is_day ?? 1, w.d?.precip || 0)[1]} ${r0(w.temp_c)}°</span>`).join("")}</span>
+  // Every point, for the script that swaps in the visitor's own area.
+  const all = Object.fromEntries(weather.map((w) => {
+    const d = w.d || {};
+    const [label, icon] = weatherOf(w.code, d.is_day ?? 1, d.precip || 0);
+    return [w.place, { t: r0(w.temp_c), i: icon, l: `${label}${d.pop_today != null ? ` · ☔${d.pop_today}%` : ""}` }];
+  }));
+  const main = all[first.place];
+  return `<a class="wbar" id="wbar" href="/kairos" aria-label="Καιρός: περισσότερα">
+    <span class="wb-main"><span class="wb-icon">${main.i}</span><span class="wb-temp">${main.t}°</span>
+      <span class="wb-txt"><b>${esc(first.place)}</b><small>${esc(main.l)}</small></span></span>
+    <span class="wb-others">${others.map((w) => `<span><small>${esc(w.place)}</small>${all[w.place].i} ${all[w.place].t}°</span>`).join("")}</span>
     <span class="chev">›</span>
-  </a>`;
+  </a>
+  <button type="button" class="wb-locate" id="wb-locate" hidden>📍 Καιρός στην περιοχή μου</button>
+  <script>(function(){${WX_CLIENT}
+    var W=${JSON.stringify(all).replace(/</g, "\\u003c")},bar=document.getElementById("wbar"),btn=document.getElementById("wb-locate");
+    function show(p){var w=W[p];if(!w)return;bar.querySelector(".wb-icon").textContent=w.i;bar.querySelector(".wb-temp").textContent=w.t+"°";
+      bar.querySelector(".wb-txt b").textContent=p;bar.querySelector(".wb-txt small").textContent=w.l;bar.href="/kairos?p="+encodeURIComponent(p)}
+    var p=wxWanted();if(p){show(p)}else if(navigator.permissions){navigator.permissions.query({name:"geolocation"}).then(function(s){
+      if(s.state==="granted")wxLocate(show);else if(s.state==="prompt")btn.hidden=false}).catch(function(){btn.hidden=false})}else{btn.hidden=false}
+    btn.onclick=function(){btn.hidden=true;wxLocate(show)}})()</script>`;
 }
 
 
@@ -1612,7 +1757,7 @@ function layout({ title, heading = "", sub = "", body, active = null, descriptio
 <html lang="el">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f2f2f7">
 <script>try{if(!sessionStorage.getItem("splash"))document.documentElement.classList.add("splash")}catch(e){}</script>
 <script>try{if(localStorage.getItem("theme")==="dark"){document.documentElement.dataset.theme="dark";document.querySelector('meta[name=theme-color]').content="#000000"}}catch(e){}</script>

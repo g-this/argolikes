@@ -827,3 +827,19 @@ class BeachDetails(unittest.TestCase):
         merged = merge_details(new, old)
         self.assertNotIn("details", merged[0])
         self.assertEqual(merged[1]["details"], {"time": "10:00"})
+
+
+class Mountains(unittest.TestCase):
+    def test_summary(self):
+        from mountains import summarise
+        api = {"current": {"temperature_2m": -1.4, "weather_code": 73, "is_day": 1, "wind_speed_10m": 22},
+               "hourly": {"time": ["2026-12-08T10:00", "2026-12-08T11:00"], "snow_depth": [0.35, 0.36]},
+               "daily": {"time": ["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"],
+                         "snowfall_sum": [2.1, 0.0, 5.4, 9.9], "temperature_2m_min": [-4, -3, -6, -2],
+                         "temperature_2m_max": [1, 2, 0, 3]}}
+        s = summarise(api, "2026-12-08T11:20")
+        self.assertEqual(s["snow_cm"], 36)
+        self.assertEqual(s["snowfall_3d_cm"], 7.5)   # today + next two days
+        self.assertEqual(s["temp"], -1.4)
+        self.assertEqual(s["days"][0], {"date": "2026-12-08", "min": -4, "max": 1, "snow": 2.1})
+        self.assertEqual(len(s["days"]), 4)

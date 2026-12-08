@@ -72,6 +72,11 @@ const w = sqlite.prepare("INSERT INTO weather VALUES (?,?,?,?,?,?,?)");
  ["Λυγουριό", "epidavrou", 12.8, 3, 15, 7], ["Κρανίδι", "ermionidas", 15.6, 61, 16, 11],
  ["Αχλαδόκαμπος", "argous-mykinon", 7.4, 3, 10, 2], ["Πόρτο Χέλι", "ermionidas", 16.1, 2, 17, 12]]
   .forEach((r) => w.run(...r, iso(0)));
+// Mountains (sample values).
+const mt = sqlite.prepare("INSERT INTO mountains (key, data, updated) VALUES (?,?,?)");
+[["mainalo", 35, 7.5, -1.4], ["ziria", 12, 2.0, 0.6], ["vytina", 0, 0.4, 3.2]].forEach(([k, cm, fall, t]) => mt.run(k, JSON.stringify({
+  temp: t, code: 73, is_day: 1, wind_bft: 3, snow_cm: cm, snowfall_3d_cm: fall,
+  days: [0, 1, 2, 3].map((i) => ({ date: iso(-i * 24).slice(0, 10), min: t - 4, max: t + 3, snow: i === 1 ? fall : 0 })) }), iso(0)));
 // KTEL timetables (sample rows).
 const tt = sqlite.prepare("INSERT INTO timetables (page_id,idx,page_title,link,modified,origin,destination,via,days,times,notes,valid_from,valid_to,fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
 [[1, 0, "Ναύπλιο", "Τολό", "Άρια, Ασίνη", "weekdays", ["07:00", "10:30", "14:30", "16:30", "18:30", "20:30"], ""],

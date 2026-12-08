@@ -230,3 +230,10 @@ CREATE TABLE IF NOT EXISTS timetables (
   fetched_at   TEXT NOT NULL,
   PRIMARY KEY (page_id, idx)
 );
+
+-- Snow and weather at the ski centres near Argolida (November–April). data = JSON from ingest/mountains.py.
+CREATE TABLE IF NOT EXISTS mountains (
+  key      TEXT PRIMARY KEY,
+  data     TEXT NOT NULL,
+  updated  TEXT NOT NULL
+);
