@@ -450,10 +450,6 @@ async function homePage(db) {
     ${outageStrip(outageCount.results[0]?.n || 0)}
     ${airStrip(common.weather)}
     ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
-    <h2 class="section-head"><a href="/nea">Τελευταία νέα ›</a></h2>
-    ${latest.length ? `<div class="group headlines">${latest.map(headlineRow).join("")}
-      <a class="row row-link more-row" href="/nea"><span class="row-main"><span class="row-title">Όλες οι ειδήσεις</span></span><span class="chev">›</span></a></div>`
-      : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}
     <nav class="tiles tiles-4" aria-label="Περισσότερα">
       <a class="tile" href="/nea"><span>📰</span>Ειδήσεις</a>
       ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
@@ -464,7 +460,11 @@ async function homePage(db) {
       <a class="tile" href="/xartis"><span>🗺️</span>Χάρτης</a>
       <a class="tile" href="/xrisima"><span>☎️</span>Χρήσιμα</a>
       <a class="tile" href="/odigos"><span>🏪</span>Οδηγός</a>
-    </nav>`;
+    </nav>
+    <h2 class="section-head"><a href="/nea">Τελευταία νέα ›</a></h2>
+    ${latest.length ? `<div class="group headlines">${latest.map(headlineRow).join("")}
+      <a class="row row-link more-row" href="/nea"><span class="row-main"><span class="row-title">Όλες οι ειδήσεις</span></span><span class="chev">›</span></a></div>`
+      : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}`;
   return layout({ body, active: "home" });
 }
 
