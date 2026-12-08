@@ -88,6 +88,7 @@ export default {
       }
       if (path === "/ekdiloseis") return html(await eventsPage(env.DB, MUN_BY_SLUG[url.searchParams.get("dimos")] || null));
       if (path === "/ektakta") return html(await alertsPage(env.DB));
+      if (path === "/nea") return html(await newsPage(env.DB));
       if (path.startsWith("/ics/")) return await eventIcs(env.DB, decodeURIComponent(path.slice(5)));
       if (path === "/kat") return html(categoriesPage());
       if (path === "/kat/ola" || path.startsWith("/kat/")) {
@@ -260,7 +261,7 @@ async function timetablesPage(db, params) {
     <p class="note">Ώρες αναχώρησης από την αφετηρία, όπως τις δημοσιεύει η <a href="https://www.ktelargolida.gr/" rel="noopener">ΚΤΕΛ Αργολίδας</a>.
       Τις αργίες και σε έκτακτες αλλαγές ισχύουν οι ανακοινώσεις της ΚΤΕΛ (τις δείχνουμε στις ειδήσεις και στις Διακοπές).
       Γραφείο κίνησης: <a href="tel:2752027423">27520 27423</a> · <a href="https://ktelbus.gr/arg/ticketweb/#/" rel="noopener">εισιτήρια online</a>.</p>`;
-  return layout({ title: "Δρομολόγια ΚΤΕΛ", heading: "Δρομολόγια ΚΤΕΛ", sub: "Λεωφορεία Αργολίδας", body, path: "/dromologia", active: "news",
+  return layout({ title: "Δρομολόγια ΚΤΕΛ", heading: "Δρομολόγια ΚΤΕΛ", sub: "Λεωφορεία Αργολίδας", body, path: "/dromologia", active: "home",
     description: "Δρομολόγια ΚΤΕΛ Αργολίδας: ώρες αναχώρησης από Ναύπλιο, Άργος, Κρανίδι, Επίδαυρο και όλα τα χωριά." });
 }
 
@@ -358,7 +359,7 @@ async function beachPage(db, code) {
       <a class="row row-link" href="${esc(maps)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">Οδηγίες στον χάρτη</span></span><span class="chev">↗</span></a></div>
     <p class="note">Στοιχεία δειγματοληψιών: <a href="https://bathingwaterprofiles.gr/el/monresrv/${esc(b.code)}" rel="noopener">Υπουργείο Περιβάλλοντος (bathingwaterprofiles.gr)</a>.
       «Εντός ορίων»: E. coli έως 500 και εντερόκοκκοι έως 200 ανά 100 ml. <a href="/paralies">Όλες οι παραλίες</a></p>`;
-  return layout({ title: `${b.name} — Παραλία`, heading: b.name, sub: mun ? mun.name : "Παραλία", body, path: `/paralies/${b.code}`, active: "news",
+  return layout({ title: `${b.name} — Παραλία`, heading: b.name, sub: mun ? mun.name : "Παραλία", body, path: `/paralies/${b.code}`, active: "home",
     description: `Παραλία ${b.name}: ποιότητα νερού, τελευταίες δειγματοληψίες, θάλασσα και υποδομές.` });
 }
 
@@ -386,7 +387,7 @@ async function beachesPage(db, dimos, filter) {
       (περίπου μία τον μήνα, Μάιο–Οκτώβριο). «Εντός ορίων» σημαίνει E. coli έως 500 και εντερόκοκκοι έως 200 ανά 100 ml.
       Τα αστέρια είναι η ετήσια αξιολόγηση της ακτής. Γαλάζιες Σημαίες: <a href="https://www.blueflag.gr/" rel="noopener">ΕΕΠΦ</a>.
       Θάλασσα &amp; καιρός: Open-Meteo. Ακολουθείτε πάντα τη σήμανση στην παραλία.</p>`;
-  return layout({ title: "Παραλίες", heading: "Παραλίες", sub: "Νερό, Γαλάζιες Σημαίες, θάλασσα", body, path: "/paralies", active: "news",
+  return layout({ title: "Παραλίες", heading: "Παραλίες", sub: "Νερό, Γαλάζιες Σημαίες, θάλασσα", body, path: "/paralies", active: "home",
     description: "Οι παραλίες της Αργολίδας: ποιότητα νερού, Γαλάζιες Σημαίες, θερμοκρασία θάλασσας και κύμα." });
 }
 
@@ -420,20 +421,17 @@ function safeJson(s) {
 // ---------- pages ----------
 async function homePage(db) {
   const today = todayAthens();
-  const quiet = QUIET.map(() => "?").join(",");
   const hidden = [...QUIET, OUTAGE];
   const hiddenMarks = hidden.map(() => "?").join(",");
   const nowLocal = nowAthensIso();
   const since = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const [articles, events, alerts, quietRows, nameday, outageCount, common] = await Promise.all([
+  const [articles, events, alerts, nameday, outageCount, common] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks})
-                ORDER BY published_at DESC LIMIT 40`).bind(...hidden).all(),
+                ORDER BY published_at DESC LIMIT 8`).bind(...hidden).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
                 ORDER BY event_date, published_at LIMIT 80`).bind(today, addDays(today, 13)).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category = ? AND published_at >= ?
                 ORDER BY published_at DESC LIMIT 3`).bind(ALERT, since).all(),
-    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category IN (${quiet})
-                ORDER BY published_at DESC LIMIT 12`).bind(...QUIET).all(),
     db.prepare("SELECT value FROM meta WHERE key = ?").bind(`nameday:${today}`).all(),
     db.prepare(`SELECT
         (SELECT COUNT(*) FROM power_outages WHERE end_iso >= ? AND substr(start_iso, 1, 10) <= ?) +
@@ -442,34 +440,67 @@ async function homePage(db) {
     loadCommon(db),
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
-  const [lead, ...rest] = articles.results.filter((a) => !alertIds.has(a.id));
+  const latest = articles.results.filter((a) => !alertIds.has(a.id)).slice(0, 5);
 
+  // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
   const body = `
     ${dateCard(today, nameday.results[0]?.value)}
     ${weatherBar(common.weather)}
     ${alertBanner(alerts.results, true)}
     ${pharmacyStrip(common.pharmacies)}
+    <h2 class="section-head"><a href="/nea">Τελευταία νέα ›</a></h2>
+    ${latest.length ? `<div class="group headlines">${latest.map(headlineRow).join("")}
+      <a class="row row-link more-row" href="/nea"><span class="row-main"><span class="row-title">Όλες οι ειδήσεις</span></span><span class="chev">›</span></a></div>`
+      : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}
     ${outageStrip(outageCount.results[0]?.n || 0)}
     ${airStrip(common.weather)}
     ${eventsCalendar(events.results, today)}
-    <nav class="tiles" aria-label="Περισσότερα">
+    <nav class="tiles tiles-4" aria-label="Περισσότερα">
+      <a class="tile" href="/nea"><span>📰</span>Ειδήσεις</a>
       ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
-      ${mountainSeason() ? `<a class="tile" href="/vouna"><span>⛷️</span>Βουνό &amp; χιόνι</a>` : ""}
+      ${mountainSeason() ? `<a class="tile" href="/vouna"><span>⛷️</span>Βουνό</a>` : ""}
       <a class="tile" href="/ekdromes"><span>🧭</span>Εκδρομές</a>
-      <a class="tile" href="/sinema"><span>🎬</span>Σινεμά &amp; Θέατρο</a>
-      <a class="tile" href="/dromologia"><span>🚌</span>Δρομολόγια ΚΤΕΛ</a>
+      <a class="tile" href="/sinema"><span>🎬</span>Σινεμά</a>
+      <a class="tile" href="/dromologia"><span>🚌</span>ΚΤΕΛ</a>
       <a class="tile" href="/xartis"><span>🗺️</span>Χάρτης</a>
-      <a class="tile" href="/evdomada"><span>🗞️</span>Η εβδομάδα</a>
       <a class="tile" href="/xrisima"><span>☎️</span>Χρήσιμα</a>
-      <a class="tile" href="/odigos"><span>🏪</span>Οδηγός επιχειρήσεων</a>
-    </nav>
-    <h2 class="section-head">Τελευταία νέα</h2>
+      <a class="tile" href="/odigos"><span>🏪</span>Οδηγός</a>
+    </nav>`;
+  return layout({ body, active: "home" });
+}
+
+// One headline: category, title, place and time. Used on the front page.
+function headlineRow(a) {
+  const c = `c-${CAT_COLOR[a.category] || "gray"}`;
+  return `<a class="row row-link" href="${storyHref(a)}"${linkAttrs(a)}>
+    <span class="row-main"><span class="row-kicker hl-cat ${c}">${esc(a.category || "Νέα")}</span>
+      <span class="row-title">${esc(a.title)}</span>
+      <span class="row-sub">${esc([a.place, timeAgo(a.published_at)].filter(Boolean).join(" · "))}</span></span>
+    <span class="chev">›</span></a>`;
+}
+
+// The Ειδήσεις tab: the full latest-news list (what the front page used to show).
+async function newsPage(db) {
+  const quiet = QUIET.map(() => "?").join(",");
+  const hidden = [...QUIET, OUTAGE];
+  const hiddenMarks = hidden.map(() => "?").join(",");
+  const [articles, quietRows] = await Promise.all([
+    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks})
+                ORDER BY published_at DESC LIMIT 40`).bind(...hidden).all(),
+    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category IN (${quiet})
+                ORDER BY published_at DESC LIMIT 12`).bind(...QUIET).all(),
+  ]);
+  const [lead, ...rest] = articles.results;
+  const body = `
     ${catSelect()}
+    <a class="strip" href="/evdomada"><span class="strip-icon">🗞️</span>
+      <span class="strip-text">Η εβδομάδα στην Αργολίδα<small>Τα σημαντικότερα 7 ημερών</small></span><span class="chev">›</span></a>
     ${lead ? leadCard(lead) : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}
     ${rest.length ? `<div class="feed">${rest.map(card).join("")}</div>` : ""}
     <a class="more-link" href="/kat/ola">Όλες οι ειδήσεις, με τις παλαιότερες ›</a>
     ${quietSection(quietRows.results)}`;
-  return layout({ body, active: "news" });
+  return layout({ title: "Ειδήσεις", heading: "Ειδήσεις", sub: "Αργολίδα", body, path: "/nea", active: "news",
+    description: "Οι τελευταίες ειδήσεις από όλη την Αργολίδα, ανά κατηγορία." });
 }
 
 async function dutiesPage(db, mun) {
@@ -544,7 +575,7 @@ async function outagesPage(db) {
         <span class="row-sub">${esc(shortDateTime(t.published_at))}</span></span><span class="chev">↗</span></a>`).join("")}</div>`).join("") :
       `<div class="group"><p class="row muted">Δεν έχουν βρεθεί ακόμη αναλύσεις.</p></div>`}
     <p class="note">Οι αναλύσεις είναι έγγραφα των ΔΕΥΑ. Για ερμηνεία των αποτελεσμάτων απευθυνθείτε στην ΔΕΥΑ της περιοχής σας.</p>`;
-  return layout({ title: "Διακοπές", heading: "Νερό & Ρεύμα", sub: longDate(today), body, active: "outages" });
+  return layout({ title: "Νερό & ρεύμα", heading: "Έκτακτα", sub: longDate(today), body: alertsSwitch("diakopes") + body, active: "alerts" });
 }
 
 function termsPage() {
@@ -713,6 +744,13 @@ async function eventIcs(db, id) {
 }
 
 // ---------- Έκτακτα ----------
+// Έκτακτα tab: two views, alerts and water & power cuts.
+function alertsSwitch(current) {
+  return `<nav class="chips seg" aria-label="Έκτακτα">
+    <a class="chip" href="/ektakta"${current === "ektakta" ? ' aria-current="page"' : ""}>⚠️ Έκτακτα &amp; σεισμοί</a>
+    <a class="chip" href="/diakopes"${current === "diakopes" ? ' aria-current="page"' : ""}>⚡ Νερό &amp; ρεύμα</a></nav>`;
+}
+
 async function alertsPage(db) {
   const since24 = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
   const since30 = new Date(Date.now() - 30 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
@@ -725,6 +763,7 @@ async function alertsPage(db) {
     db.prepare("SELECT * FROM quakes WHERE time >= ? ORDER BY time DESC LIMIT 20").bind(since7).all(),
   ]);
   const body = `
+    ${alertsSwitch("ektakta")}
     ${active.results.length ? alertBanner(active.results) : `<p class="banner ok">Κανένα έκτακτο στην Αργολίδα το τελευταίο 24ωρο.</p>`}
     <a class="strip" href="/eidopoiiseis"><span class="strip-icon">🔔</span>
       <span class="strip-text">Ειδοποιήσεις στο κινητό για έκτακτα</span><span class="chev">›</span></a>
@@ -779,7 +818,7 @@ async function weekPage(db) {
     ${top.results.length ? `<h2 class="section-head">Οι ειδήσεις της εβδομάδας</h2><div class="feed">${top.results.map(card).join("")}</div>` : ""}
     ${events.results.length ? `<h2 class="section-head">Εκδηλώσεις τις επόμενες 7 ημέρες</h2>
       <div class="group">${events.results.map(eventRow).join("")}</div>` : ""}`;
-  return layout({ title: "Η εβδομάδα στην Αργολίδα", heading: "Η εβδομάδα", sub: "Στην Αργολίδα", body, path: "/evdomada", active: "news" });
+  return layout({ title: "Η εβδομάδα στην Αργολίδα", heading: "Η εβδομάδα", sub: "Στην Αργολίδα", body, path: "/evdomada", active: "home" });
 }
 
 // ---------- Χρήσιμα ----------
@@ -829,7 +868,7 @@ async function usefulPage(db) {
 
     <a class="strip" href="/ekdromes#mouseia"><span class="strip-icon">🏛️</span>
       <span class="strip-text">Μουσεία &amp; αρχαιολογικοί χώροι<small>Μαζί με τις εκδρομές, και πότε η είσοδος είναι ελεύθερη</small></span><span class="chev">›</span></a>`;
-  return layout({ title: "Χρήσιμα", heading: "Χρήσιμα", sub: "Τηλέφωνα, καύσιμα, συγκοινωνίες", body, path: "/xrisima", active: "news" });
+  return layout({ title: "Χρήσιμα", heading: "Χρήσιμα", sub: "Τηλέφωνα, καύσιμα, συγκοινωνίες", body, path: "/xrisima", active: "home" });
 }
 
 // ---------- Χάρτης ----------
@@ -883,7 +922,7 @@ async function mapPage(db) {
         on?layers[b.dataset.k].addTo(map):map.removeLayer(layers[b.dataset.k]);}});
     })();
     </script>`;
-  return layout({ title: "Χάρτης", heading: "Χάρτης", sub: "Φαρμακεία, εκδηλώσεις, διακοπές", body, path: "/xartis", active: "news" });
+  return layout({ title: "Χάρτης", heading: "Χάρτης", sub: "Φαρμακεία, εκδηλώσεις, διακοπές", body, path: "/xartis", active: "home" });
 }
 
 // ---------- Οδηγός επιχειρήσεων ----------
@@ -915,7 +954,7 @@ async function guidePage(db, params) {
       ${b.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(b.phone)}" aria-label="Κλήση">${ICON.phone}</a></span>` : ""}
     </div>`).join("") : `<p class="row muted">Δεν υπάρχουν ακόμη επιχειρήσεις εδώ.</p>`}</div>
     <p class="note">Οι καταχωρίσεις είναι επί πληρωμή και ελέγχονται πριν δημοσιευτούν. Τα στοιχεία τα δίνουν οι ίδιες οι επιχειρήσεις.</p>`;
-  return layout({ title: "Οδηγός επιχειρήσεων", heading: "Οδηγός επιχειρήσεων", sub: "Τοπικές επιχειρήσεις", body, path: "/odigos", active: "news" });
+  return layout({ title: "Οδηγός επιχειρήσεων", heading: "Οδηγός επιχειρήσεων", sub: "Τοπικές επιχειρήσεις", body, path: "/odigos", active: "home" });
 }
 
 function leadForm(state = {}) {
@@ -957,7 +996,7 @@ async function submitLead(request, env) {
 function municipalitiesPage() {
   const body = `<div class="group">${MUNICIPALITIES.map((m) => `<a class="row row-link" href="/dimos/${m.slug}">
     <span class="row-main"><span class="row-title">${esc(m.name)}</span><span class="row-sub">${esc(m.town)}</span></span><span class="chev">›</span></a>`).join("")}</div>`;
-  return layout({ title: "Δήμοι", heading: "Ο δήμος μου", sub: "Αργολίδα", body, path: "/dimos", active: "news" });
+  return layout({ title: "Δήμοι", heading: "Ο δήμος μου", sub: "Αργολίδα", body, path: "/dimos", active: "home" });
 }
 
 async function municipalityPage(db, mun) {
@@ -985,7 +1024,7 @@ async function municipalityPage(db, mun) {
       <div class="group">${events.results.map(eventRow).join("")}</div>` : ""}
     <h2 class="section-head">Ειδήσεις</h2>
     ${news.results.length ? `<div class="feed">${news.results.map(card).join("")}</div>` : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις για τον δήμο.</p>`}`;
-  return layout({ title: mun.name, heading: mun.name, sub: "Ο δήμος μου", body, path: `/dimos/${mun.slug}`, active: "news",
+  return layout({ title: mun.name, heading: mun.name, sub: "Ο δήμος μου", body, path: `/dimos/${mun.slug}`, active: "home",
     description: `Ειδήσεις, φαρμακεία, διακοπές, εκδηλώσεις και καιρός για τον ${mun.name}.` });
 }
 
@@ -1306,7 +1345,7 @@ async function categoryPage(db, cat, slug, page) {
 async function sitemap(db) {
   const { results } = await db.prepare(`SELECT id, published_at FROM articles WHERE status = 'published'
                                         ORDER BY published_at DESC LIMIT 5000`).all();
-  const fixed = ["/", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
+  const fixed = ["/", "/nea", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
     ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/eidopoiiseis",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`)];
   const urls = [...fixed.map((p) => `<url><loc>${SITE.url}${p}</loc></url>`),
@@ -1604,7 +1643,7 @@ async function weatherPage(db, wanted) {
       if(hash)show(hash,false);else if(!new URLSearchParams(location.search).get("p")){var w=wxWanted();if(w)show(w,false)}})()</script>
     <p class="note">Πρόγνωση: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (CC BY 4.0), ανανέωση κάθε 15 λεπτά.
       Για επίσημες προειδοποιήσεις δείτε την <a href="https://www.emy.gr/" rel="noopener">ΕΜΥ</a>.</p>`;
-  return layout({ title: "Καιρός", heading: "Καιρός", sub: "Αργολίδα", body, path: "/kairos", active: "news" });
+  return layout({ title: "Καιρός", heading: "Καιρός", sub: "Αργολίδα", body, path: "/kairos", active: "home" });
 }
 
 // Tear-off calendar: front = date + namedays, tap = saying of the day.
@@ -1741,10 +1780,11 @@ function eventsCalendar(events, today) {
   </div>
   ${days.filter((d) => byDay[d].length).map((d) => `<div class="ev-list group" data-day="${d}"${d === first ? "" : " hidden"}>
     <p class="ev-list-h">${esc(label(d))}</p>
-    ${byDay[d].map((e) => `<a class="row row-link" href="${storyHref(e)}"${linkAttrs(e)}>
+    ${byDay[d].slice(0, 2).map((e) => `<a class="row row-link" href="${storyHref(e)}"${linkAttrs(e)}>
       <span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span>
       <span class="row-main"><span class="row-title">${esc(e.title)}</span>
         <span class="row-sub">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")}</span></span><span class="chev">›</span></a>`).join("")}
+    ${byDay[d].length > 2 ? `<a class="row row-link more-row" href="/ekdiloseis"><span class="row-main"><span class="row-title">+${byDay[d].length - 2} ακόμη εκδηλώσεις</span></span><span class="chev">›</span></a>` : ""}
   </div>`).join("")}
   <script>(function(){var c=document.querySelector(".ev-cal");c.addEventListener("click",function(ev){var b=ev.target.closest(".ev-day.has");if(!b)return;
     c.querySelectorAll(".ev-day").forEach(function(x){x.setAttribute("aria-selected",x===b)});
@@ -1778,6 +1818,7 @@ function healthRow(h) {
 }
 
 const ICON = {
+  home: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
   news: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5zm13 4h3v8a2 2 0 0 1-2 2h-1M7 9h7M7 13h7M7 16h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   cross: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
   calendar: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
@@ -1793,9 +1834,9 @@ const DEFAULT_DESC = "Ειδήσεις από όλη την Αργολίδα: Ά
 function layout({ title, heading = "", sub = "", body, active = null, description = DEFAULT_DESC, path = null, ogType = "website" }) {
   const pageTitle = title ? `${title} — ${SITE.name}` : `${SITE.name} — Ειδήσεις Αργολίδας`;
   const canonical = path ? `${SITE.url}${path}` : null;
-  const tabs = [["/", "Ειδήσεις", "news", ICON.news], ["/ekdiloseis", "Εκδηλώσεις", "events", ICON.calendar],
-    ["/ektakta", "Έκτακτα", "alerts", ICON.alert], ["/efimeries", "Εφημερίες", "duties", ICON.cross],
-    ["/diakopes", "Διακοπές", "outages", ICON.bolt]];
+  const tabs = [["/", "Αρχική", "home", ICON.home], ["/nea", "Ειδήσεις", "news", ICON.news],
+    ["/ekdiloseis", "Εκδηλώσεις", "events", ICON.calendar], ["/efimeries", "Εφημερίες", "duties", ICON.cross],
+    ["/ektakta", "Έκτακτα", "alerts", ICON.alert]];
   const tabLinks = (cls) => tabs.map(([href, label, key, icon]) =>
     `<a href="${href}" class="${cls}"${key === active ? ' aria-current="page"' : ""}>${icon}<span>${label}</span></a>`).join("");
   return `<!DOCTYPE html>

@@ -577,3 +577,17 @@ ul.todo li { margin: 2px 0; }
 .ev-list { margin-top: 10px; }
 .ev-list-h { margin: 0; padding: 10px 16px 0; font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--label-2); }
 .ev-list .ev-icon { font-size: 22px; margin-right: 10px; }
+
+/* Front page overview (fix-28) */
+.headlines .row-title { font-size: 16px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hl-cat { color: var(--pc, var(--tint)); }
+.more-row .row-title { color: var(--tint); font-weight: 600; font-size: 15px; }
+.tiles.tiles-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tiles-4 .tile { flex-direction: column; justify-content: center; gap: 4px; padding: 10px 4px; text-align: center;
+  font-size: 12px; font-weight: 600; line-height: 1.15; min-height: 72px; }
+.tiles-4 .tile span { font-size: 24px; }
+.chips.seg { margin-bottom: 12px; }
+.alerts.compact .alert-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alerts.compact .alert-body { min-width: 0; }
+.alerts.compact, .alerts.compact .alert { min-width: 0; max-width: 100%; overflow: hidden; }
+.alerts.compact .alert-body { flex: 1; display: flex; flex-direction: column; }
