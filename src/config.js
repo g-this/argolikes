@@ -3,6 +3,12 @@ export const SITE = {
   name: "argolikes.gr",                     // site name
   url: "https://argolikes.gr",               // your domain, used for canonical/OG links
   contactEmail: "contact@argolikes.gr",    // shown on Πληροφορίες for corrections/removals; make sure this mailbox exists
+  // Provider details required by Greek law (π.δ. 131/2003 άρθρο 4), shown on /oroi. Fill in yours.
+  owner: "",       // full name or company name
+  address: "",     // postal address
+  vat: "",         // ΑΦΜ, if the site is a business activity (paid business guide)
+  taxOffice: "",   // ΔΟΥ
+  phone: "",       // optional
 };
 
 export const MUNICIPALITIES = [

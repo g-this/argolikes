@@ -6,6 +6,9 @@ on:
     paths: ["src/**", "public/**", "wrangler.jsonc", "schema.sql"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
