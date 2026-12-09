@@ -4,6 +4,9 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public" },
+  // Every 15 minutes Cloudflare wakes the Worker, which starts the ingest job on GitHub
+  // (GitHub's own schedule skips most runs). Needs the secret GH_DISPATCH_TOKEN: see ΟΔΗΓΙΕΣ.md.
+  "triggers": { "crons": ["*/15 * * * *"] },
   // Custom domains: Cloudflare creates the DNS records and certificate on deploy.
   // The argolikes.gr zone must already be Active in this Cloudflare account.
   "routes": [
