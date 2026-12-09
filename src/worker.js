@@ -44,75 +44,114 @@ const QUIET = ["Αστυνομικά & Ατυχήματα"]; // own low-key sect
 const OUTAGE = "Διακοπές"; // own page (/diakopes), not in the main feed
 
 export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    const path = url.pathname.replace(/\/+$/, "") || "/";
-    BEACON = env.CF_BEACON_TOKEN || "";
-    try {
-      if (path.startsWith("/api/")) return await api(request, env, path);
-      if (path === "/") return html(await homePage(env.DB));
-      if (path.startsWith("/a/")) {
-        const page = await articlePage(env.DB, decodeURIComponent(path.slice(3)));
-        return page ? html(page) : html(notFoundPage(), 404);
-      }
-      if (path === "/kairos") return html(await weatherPage(env.DB, url.searchParams.get("p")));
-      if (path === "/evdomada") return html(await weekPage(env.DB));
-      if (path === "/sinema/t") {
-        const page = await showPage(env.DB, url.searchParams.get("v"), url.searchParams.get("t"));
-        return page ? html(page) : Response.redirect(`${url.origin}/sinema`, 302);  // ended or unknown: back to the programme
-      }
-      if (path === "/sinema") return html(await showsPage(env.DB, url.searchParams.get("k")));
-      if (path === "/vouna") return html(await mountainsPage(env.DB));
-      if (path === "/ekdromes") return html(excursionsPage());
-      if (path === "/dromologia") return html(await timetablesPage(env.DB, url.searchParams));
-      if (path.startsWith("/paralies/")) {
-        const page = await beachPage(env.DB, decodeURIComponent(path.slice(10)));
-        return page ? html(page) : html(notFoundPage(), 404);
-      }
-      if (path === "/paralies") return html(await beachesPage(env.DB, url.searchParams.get("dimos"), url.searchParams.get("f")));
-      if (path === "/dimos") return html(municipalitiesPage());
-      if (path.startsWith("/dimos/")) {
-        const mun = MUN_BY_SLUG[path.slice(7)];
-        return mun ? html(await municipalityPage(env.DB, mun)) : html(notFoundPage(), 404);
-      }
-      if (path === "/en") return html(await englishPage(env.DB));
-      if (path === "/admin" || path.startsWith("/admin/")) return await admin(request, env, url, path);
-      if (path === "/xrisima") return html(await usefulPage(env.DB));
-      if (path === "/xartis") return html(await mapPage(env.DB));
-      if (path === "/odigos") return html(await guidePage(env.DB, url.searchParams));
-      if (path === "/odigos/prosthiki") return Response.redirect(`${url.origin}/odigos/epikoinonia`, 301);
-      if (path === "/odigos/epikoinonia") {
-        if (request.method === "POST") return html(await submitLead(request, env));
-        return html(leadForm());
-      }
-      if (path === "/ekdiloseis") return html(await eventsPage(env.DB, MUN_BY_SLUG[url.searchParams.get("dimos")] || null));
-      if (path === "/ektakta") return html(await alertsPage(env.DB));
-      if (path === "/nea") return html(await newsPage(env.DB));
-      if (path.startsWith("/ics/")) return await eventIcs(env.DB, decodeURIComponent(path.slice(5)));
-      if (path === "/kat") return html(categoriesPage());
-      if (path === "/kat/ola" || path.startsWith("/kat/")) {
-        const slug = path.slice(5);
-        if (OLD_SLUG[slug]) return Response.redirect(`${url.origin}/kat/${OLD_SLUG[slug]}${url.search}`, 301);
-        const cat = slug === "ola" ? null : CAT_BY_SLUG[slug];
-        if (slug !== "ola" && !cat) return html(notFoundPage(), 404);
-        return html(await categoryPage(env.DB, cat, slug, Math.max(1, parseInt(url.searchParams.get("p")) || 1)));
-      }
-      if (path === "/sitemap.xml") return await sitemap(env.DB);
-      if (path === "/eidopoiiseis") return html(notifyPage(env.VAPID_PUBLIC_KEY || ""));
-      if (path === "/steile") {
-        if (request.method === "POST") return html(await submitTip(request, env));
-        return html(tipPage());
-      }
-      if (path === "/efimeries") return html(await dutiesPage(env.DB, MUN_BY_SLUG[url.searchParams.get("dimos")] || null));
-      if (path === "/diakopes") return html(await outagesPage(env.DB));
-      if (path === "/oroi") return html(termsPage());
-      return html(notFoundPage(), 404);
-    } catch (e) {
-      console.error(e);
-      return html(layout({ title: "Σφάλμα", body: `<p class="empty">Προσωρινό σφάλμα. Δοκιμάστε ξανά σε λίγο.</p>` }), 500);
+  async fetch(request, env, ctx) {
+    const res = await handle(request, env);
+    // Count the page view (no cookies, no personal data): only real pages, only people.
+    if (request.method === "GET" && res.status === 200 && (res.headers.get("content-type") || "").startsWith("text/html")) {
+      const p = countView(env.DB, request).catch(() => {});
+      ctx?.waitUntil ? ctx.waitUntil(p) : await p;
     }
+    return res;
   },
 };
+
+const BOT_RE = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|curl|wget|python|headless|lighthouse|monitor/i;
+
+async function countView(db, request) {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  const ua = request.headers.get("user-agent") || "";
+  if (!db || BOT_RE.test(ua) || path.startsWith("/admin")) return;
+  const day = todayAthens();
+  let ref = "";
+  try { ref = new URL(request.headers.get("referer") || "").hostname.replace(/^www\./, ""); } catch { /* none */ }
+  const internal = ref === url.hostname.replace(/^www\./, "");
+  const rows = [["page", path.slice(0, 120)]];
+  if (!internal) {  // a visit that starts here
+    rows.push(["entry", "all"], ["device", /Mobi|Android|iPhone|iPad/i.test(ua) ? "mobile" : "desktop"],
+      ["ref", ref ? ref.slice(0, 80) : "(απευθείας)"]);
+  }
+  const sql = "INSERT INTO page_stats (day, kind, key, views) VALUES (?, ?, ?, 1) ON CONFLICT (day, kind, key) DO UPDATE SET views = views + 1";
+  await Promise.all(rows.map(([kind, key]) => db.prepare(sql).bind(day, kind, key).run()));
+}
+
+async function handle(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  BEACON = env.CF_BEACON_TOKEN || "";
+  try {
+    if (path.startsWith("/api/")) return await api(request, env, path);
+    if (path === "/") return html(await homePage(env.DB));
+    if (path.startsWith("/a/")) {
+      const page = await articlePage(env.DB, decodeURIComponent(path.slice(3)));
+      return page ? html(page) : html(notFoundPage(), 404);
+    }
+    if (path === "/kairos") return html(await weatherPage(env.DB, url.searchParams.get("p")));
+    if (path.startsWith("/kairos/")) {
+      const place = WEATHER_ORDER.find((p) => slugGr(p) === path.slice(8));
+      return place ? html(await weatherPage(env.DB, place, true)) : html(notFoundPage(), 404);
+    }
+    if (path.startsWith("/efimeries/")) {
+      const town = DUTY_TOWNS.find(([name]) => slugGr(name) === path.slice(11));
+      return town ? html(await townDutiesPage(env.DB, town)) : html(notFoundPage(), 404);
+    }
+    if (path === "/rss.xml") return await rssFeed(env.DB);
+    if (path === "/evdomada") return html(await weekPage(env.DB));
+    if (path === "/sinema/t") {
+      const page = await showPage(env.DB, url.searchParams.get("v"), url.searchParams.get("t"));
+      return page ? html(page) : Response.redirect(`${url.origin}/sinema`, 302);  // ended or unknown: back to the programme
+    }
+    if (path === "/sinema") return html(await showsPage(env.DB, url.searchParams.get("k")));
+    if (path === "/vouna") return html(await mountainsPage(env.DB));
+    if (path === "/ekdromes") return html(excursionsPage());
+    if (path === "/dromologia") return html(await timetablesPage(env.DB, url.searchParams));
+    if (path.startsWith("/paralies/")) {
+      const page = await beachPage(env.DB, decodeURIComponent(path.slice(10)));
+      return page ? html(page) : html(notFoundPage(), 404);
+    }
+    if (path === "/paralies") return html(await beachesPage(env.DB, url.searchParams.get("dimos"), url.searchParams.get("f")));
+    if (path === "/dimos") return html(municipalitiesPage());
+    if (path.startsWith("/dimos/")) {
+      const mun = MUN_BY_SLUG[path.slice(7)];
+      return mun ? html(await municipalityPage(env.DB, mun)) : html(notFoundPage(), 404);
+    }
+    if (path === "/en") return html(await englishPage(env.DB));
+    if (path === "/admin" || path.startsWith("/admin/")) return await admin(request, env, url, path);
+    if (path === "/xrisima") return html(await usefulPage(env.DB));
+    if (path === "/xartis") return html(await mapPage(env.DB));
+    if (path === "/odigos") return html(await guidePage(env.DB, url.searchParams));
+    if (path === "/odigos/prosthiki") return Response.redirect(`${url.origin}/odigos/epikoinonia`, 301);
+    if (path === "/odigos/epikoinonia") {
+      if (request.method === "POST") return html(await submitLead(request, env));
+      return html(leadForm());
+    }
+    if (path === "/ekdiloseis") return html(await eventsPage(env.DB, MUN_BY_SLUG[url.searchParams.get("dimos")] || null));
+    if (path === "/ektakta") return html(await alertsPage(env.DB));
+    if (path === "/nea") return html(await newsPage(env.DB));
+    if (path.startsWith("/ics/")) return await eventIcs(env.DB, decodeURIComponent(path.slice(5)));
+    if (path === "/kat") return html(categoriesPage());
+    if (path === "/kat/ola" || path.startsWith("/kat/")) {
+      const slug = path.slice(5);
+      if (OLD_SLUG[slug]) return Response.redirect(`${url.origin}/kat/${OLD_SLUG[slug]}${url.search}`, 301);
+      const cat = slug === "ola" ? null : CAT_BY_SLUG[slug];
+      if (slug !== "ola" && !cat) return html(notFoundPage(), 404);
+      return html(await categoryPage(env.DB, cat, slug, Math.max(1, parseInt(url.searchParams.get("p")) || 1)));
+    }
+    if (path === "/sitemap.xml") return await sitemap(env.DB);
+    if (path === "/eidopoiiseis") return html(notifyPage(env.VAPID_PUBLIC_KEY || ""));
+    if (path === "/steile") {
+      if (request.method === "POST") return html(await submitTip(request, env));
+      return html(tipPage());
+    }
+    if (path === "/efimeries") return html(await dutiesPage(env.DB, MUN_BY_SLUG[url.searchParams.get("dimos")] || null));
+    if (path === "/diakopes") return html(await outagesPage(env.DB));
+    if (path === "/oroi") return html(termsPage());
+    return html(notFoundPage(), 404);
+  } catch (e) {
+    console.error(e);
+    return html(layout({ title: "Σφάλμα", body: `<p class="empty">Προσωρινό σφάλμα. Δοκιμάστε ξανά σε λίγο.</p>` }), 500);
+  }
+}
 
 const RELAY_HOSTS = ["www.ktelargolida.gr", "ktelargolida.gr"];
 
@@ -466,7 +505,10 @@ async function homePage(db) {
       <a class="row row-link more-row" href="/nea"><span class="row-main"><span class="row-title">Όλες οι ειδήσεις</span></span><span class="chev">›</span></a></div>
       <p class="note">Τίτλοι και περιλήψεις γράφονται με τη βοήθεια τεχνητής νοημοσύνης. <a href="/oroi">Πώς δουλεύουμε</a></p>`
       : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}`;
-  return layout({ body, active: "home" });
+  return layout({ body, active: "home", path: "/", head: jsonLd([
+    { "@context": "https://schema.org", "@type": "WebSite", name: SITE.name, url: `${SITE.url}/`, inLanguage: "el" },
+    { "@context": "https://schema.org", "@type": "NewsMediaOrganization", name: SITE.name, url: `${SITE.url}/`,
+      logo: `${SITE.url}/icon-512.png`, email: SITE.contactEmail, areaServed: "Αργολίδα" }]) });
 }
 
 // One headline: category, title, place and time. Used on the front page.
@@ -539,8 +581,41 @@ async function dutiesPage(db, mun) {
     };
     </script>` : ""}
     ${groups}
+    ${dutyTownLinks()}
     <p class="note">Νοσοκομεία, κέντρα υγείας και τηλέφωνα ανάγκης: <a href="/ektakta#nosokomeia">Έκτακτα ›</a></p>`;
-  return layout({ title: "Εφημερίες", heading: "Εφημερίες", sub: longDate(today), body, active: "duties" });
+  return layout({ title: "Εφημερεύοντα φαρμακεία Αργολίδας", heading: "Εφημερίες", sub: longDate(today), body, active: "duties",
+    path: "/efimeries", description: "Εφημερεύοντα φαρμακεία σήμερα σε όλη την Αργολίδα, με διεύθυνση, ωράριο και τηλέφωνο." });
+}
+
+// Towns with their own pharmacy page (/efimeries/<slug>): name, municipality.
+const DUTY_TOWNS = [["Άργος", "argous-mykinon"], ["Ναύπλιο", "nafplieon"], ["Κρανίδι", "ermionidas"], ["Πόρτο Χέλι", "ermionidas"],
+  ["Ερμιόνη", "ermionidas"], ["Λυγουριό", "epidavrou"], ["Αρχαία Επίδαυρος", "epidavrou"], ["Νέα Επίδαυρος", "epidavrou"],
+  ["Τολό", "nafplieon"], ["Νέα Κίος", "argous-mykinon"], ["Κουτσοπόδι", "argous-mykinon"], ["Κιβέρι", "argous-mykinon"],
+  ["Δρέπανο", "nafplieon"], ["Ίρια", "nafplieon"], ["Μύλοι", "argous-mykinon"], ["Αχλαδόκαμπος", "argous-mykinon"]];
+
+function dutyTownLinks(current = "") {
+  return `<h2 class="section-head">Εφημερίες ανά περιοχή</h2>
+    <nav class="chips wrap" aria-label="Εφημερίες ανά περιοχή">${DUTY_TOWNS.map(([n]) => `<a class="chip" href="/efimeries/${slugGr(n)}"${n === current ? ' aria-current="page"' : ""}>${esc(n)}</a>`).join("")}</nav>`;
+}
+
+async function townDutiesPage(db, [town, munSlug]) {
+  const today = todayAthens();
+  const { pharmacies } = await loadCommon(db);
+  const here = pharmacies.filter((p) => p.area === town);
+  const near = pharmacies.filter((p) => p.municipality === munSlug && p.area !== town);
+  const mun = MUN_BY_SLUG[munSlug];
+  const body = `
+    <p class="banner">Στοιχεία από τον <a href="https://fsargolidas.gr/efimeries-farmakeion/" rel="noopener">Φαρμακευτικό Σύλλογο Αργολίδας</a>.
+      Επιβεβαιώστε τηλεφωνικά πριν μετακινηθείτε.</p>
+    <h2 class="section-head">${esc(town)} — σήμερα</h2>
+    <div class="group">${here.map(pharmacyRow).join("") || `<p class="row muted">Σήμερα δεν εφημερεύει φαρμακείο στην περιοχή ${esc(town)}.</p>`}</div>
+    ${near.length ? `<h2 class="section-head">Κοντά: ${esc(mun?.name || "")}</h2><div class="group">${near.map(pharmacyRow).join("")}</div>` : ""}
+    <a class="more-link" href="/efimeries">Όλη η Αργολίδα ›</a>
+    ${dutyTownLinks(town)}
+    <p class="note">Νοσοκομεία, κέντρα υγείας και τηλέφωνα ανάγκης: <a href="/ektakta#nosokomeia">Έκτακτα ›</a></p>`;
+  return layout({ title: `Εφημερεύοντα φαρμακεία ${town} σήμερα`, heading: `Εφημερίες ${town}`, sub: longDate(today), body,
+    active: "duties", path: `/efimeries/${slugGr(town)}`,
+    description: `Ποιο φαρμακείο εφημερεύει σήμερα στο ${town} Αργολίδας: διεύθυνση, ωράριο και τηλέφωνο, ενημερωμένα κάθε μέρα.` });
 }
 
 async function outagesPage(db) {
@@ -613,16 +688,17 @@ function termsPage() {
       <h3>Απόρρητο</h3>
       <p><b>Υπεύθυνος επεξεργασίας</b> είναι ο πάροχος παραπάνω. Για ό,τι αφορά τα δεδομένα σας γράψτε στο
       <a href="mailto:${esc(SITE.contactEmail)}">${esc(SITE.contactEmail)}</a>.</p>
-      <p>Δεν χρησιμοποιούμε cookies ούτε διαφημιστικούς ιχνηλάτες. Μετράμε τις επισκέψεις ανώνυμα με το
-      Cloudflare Web Analytics, που δεν χρησιμοποιεί cookies και δεν αναγνωρίζει επισκέπτες. Στη συσκευή σας
-      (και μόνο εκεί) κρατάμε τις επιλογές σας: φωτεινό/σκούρο θέμα, περιοχή καιρού και, αν πατήσετε «📍 Η περιοχή μου»,
+      <p>Δεν χρησιμοποιούμε cookies ούτε διαφημιστικούς ιχνηλάτες. Μετράμε μόνο συνολικά νούμερα ανά ημέρα
+      (πόσες φορές άνοιξε κάθε σελίδα, από ποιο site ήρθαν οι επισκέπτες, κινητό ή υπολογιστής), χωρίς cookies,
+      χωρίς διεύθυνση IP και χωρίς τρόπο να αναγνωριστεί κάποιος. Στη συσκευή σας
+      (και μόνο εκεί) κρατάμε τις επιλογές σας: φωτεινό/σκούρο θέμα, περιοχή καιρού, θέματα ειδοποιήσεων και, αν πατήσετε «📍 Η περιοχή μου»,
       την κατά προσέγγιση θέση σας. Η θέση δεν στέλνεται σε εμάς.</p>
       <p><b>Ειδοποιήσεις:</b> αν τις ενεργοποιήσετε, κρατάμε μόνο τη διεύθυνση ειδοποίησης του browser σας, ώστε να σας
-      στέλνουμε έκτακτα. Τη διαγράφουμε όταν τις απενεργοποιήσετε. Βάση: η συγκατάθεσή σας.</p>
+      στέλνουμε τα θέματα που επιλέξατε. Τη διαγράφουμε όταν τις απενεργοποιήσετε. Βάση: η συγκατάθεσή σας.</p>
       <p><b>Φόρμες:</b> ό,τι στέλνετε από το «Στείλτε μας είδηση» ή τη φόρμα του Οδηγού επιχειρήσεων το βλέπει μόνο η ομάδα
       του site, για να σας απαντήσει. Τα στοιχεία επικοινωνίας δεν δημοσιεύονται. Για να μη γίνεται κατάχρηση κρατάμε
       ένα μη αναστρέψιμο αποτύπωμα (hash) της διεύθυνσης IP, όχι την ίδια τη διεύθυνση. Βάση: το αίτημά σας και το
-      έννομο συμφέρον μας για την προστασία από spam. Τα κρατάμε μόνο όσο χρειάζεται για να σας απαντήσουμε.</p>
+      έννομο συμφέρον μας για την προστασία από spam. Διαγράφονται αυτόματα μετά από 12 μήνες.</p>
       <p><b>Πού φυλάσσονται:</b> στην Cloudflare (φιλοξενία και βάση δεδομένων), που μπορεί να επεξεργάζεται δεδομένα
       και εκτός ΕΕ με τις εγγυήσεις του GDPR (πλαίσιο ΕΕ-ΗΠΑ και τυποποιημένες ρήτρες). Η τεχνητή νοημοσύνη (Google Gemini)
       λαμβάνει μόνο δημόσια κείμενα ανακοινώσεων, ποτέ δεδομένα αναγνωστών.</p>
@@ -670,7 +746,24 @@ async function articlePage(db, id) {
       ${slug ? `<a class="more-link" href="/kat/${slug}">Όλες οι ειδήσεις: ${esc(a.category)} ›</a>` : ""}` : ""}
     <script>function shareStory(b){var u=location.href,t=b.dataset.title;if(navigator.share){navigator.share({title:t,url:u}).catch(function(){})}
       else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){b.textContent="Ο σύνδεσμος αντιγράφηκε"})}}</script>`;
-  return layout({ title: a.title, description: a.summary, path: storyUrl(a), ogType: "article", body, active: "news" });
+  const ld = indexable(a) ? jsonLd([
+    { "@context": "https://schema.org", "@type": "NewsArticle", headline: a.title.slice(0, 110), description: abstract(a.summary),
+      datePublished: a.published_at, dateModified: a.published_at, inLanguage: "el", mainEntityOfPage: `${SITE.url}${storyUrl(a)}`,
+      image: [`${SITE.url}/og-image.png`], isBasedOn: a.url,
+      author: { "@type": "Organization", name: SITE.name, url: SITE.url },
+      publisher: { "@type": "Organization", name: SITE.name, logo: { "@type": "ImageObject", url: `${SITE.url}/icon-512.png` } } },
+    ...(a.event_date ? [{ "@context": "https://schema.org", "@type": "Event", name: a.title, startDate: a.event_date,
+      description: abstract(a.summary), eventStatus: "https://schema.org/EventScheduled", eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+      location: { "@type": "Place", name: a.place || MUN_BY_SLUG[a.municipality]?.short || "Αργολίδα",
+        address: { "@type": "PostalAddress", addressLocality: a.place || MUN_BY_SLUG[a.municipality]?.short || "Αργολίδα", addressRegion: "Αργολίδα", addressCountry: "GR" } },
+      organizer: { "@type": "Organization", name: a.source_name, url: a.url } }] : []),
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Αρχική", item: `${SITE.url}/` },
+      ...(slug ? [{ "@type": "ListItem", position: 2, name: a.category, item: `${SITE.url}/kat/${slug}` }] : []),
+      { "@type": "ListItem", position: slug ? 3 : 2, name: a.title } ] },
+  ]) : "";
+  return layout({ title: a.title, description: a.summary, path: storyUrl(a), ogType: "article", body, active: "news",
+    head: ld, noindex: !indexable(a) });
 }
 
 // ---------- Εκδηλώσεις ----------
@@ -855,6 +948,9 @@ async function usefulPage(db) {
   const body = `
     <nav class="chips" aria-label="Ενότητες"><a class="chip" href="#tilefona">Τηλέφωνα</a><a class="chip" href="#kausima">Καύσιμα</a>
       <a class="chip" href="#ogkodi">Ογκώδη</a><a class="chip" href="#sygkoinonies">Συγκοινωνίες</a></nav>
+
+    <a class="strip" href="https://asfales.gr" rel="noopener"><span class="strip-icon">🛡️</span>
+      <span class="strip-text">Ανακλήσεις τροφίμων &amp; προϊόντων<small>Ειδοποιήσεις ΕΦΕΤ και ποιότητα νερού στο asfales.gr</small></span><span class="chev">›</span></a>
 
     <h2 class="section-head" id="kausima">Καύσιμα — μέση τιμή Αργολίδας</h2>
     ${f ? `<div class="group">
@@ -1148,7 +1244,8 @@ async function admin(request, env, url, path) {
     <a class="chip" href="/admin/articles"${path === "/admin/articles" ? ' aria-current="page"' : ""}>Ειδήσεις</a>
     <a class="chip" href="/admin/businesses"${path === "/admin/businesses" ? ' aria-current="page"' : ""}>Επιχειρήσεις</a>
     <a class="chip" href="/admin/leads"${path === "/admin/leads" ? ' aria-current="page"' : ""}>Αιτήματα επιχειρήσεων</a>
-    <a class="chip" href="/admin/tips"${path === "/admin/tips" ? ' aria-current="page"' : ""}>Μηνύματα</a></nav>`;
+    <a class="chip" href="/admin/tips"${path === "/admin/tips" ? ' aria-current="page"' : ""}>Μηνύματα</a>
+    <a class="chip" href="/admin/stats"${path === "/admin/stats" ? ' aria-current="page"' : ""}>Επισκεψιμότητα</a></nav>`;
   let body = "";
   if (path === "/admin/articles") {
     const { results } = await db.prepare(`SELECT id, title, category, status, skip_reason, source_name, published_at FROM articles
@@ -1192,6 +1289,8 @@ async function admin(request, env, url, path) {
       <span class="admin-actions">${b.approved ? "" : form("biz-approve", b.id, "Έγκριση", path)}
         ${b.approved ? form("biz-feature", b.id, b.featured ? "Αφαίρεση ★" : "Υποστηρικτής ★", path) : ""}
         ${form("biz-delete", b.id, "Διαγραφή", path)}</span></span></div>`).join("") || `<p class="row muted">Καμία καταχώριση.</p>`}</div>`;
+  } else if (path === "/admin/stats") {
+    body = await statsBody(db, Number(url.searchParams.get("d")) === 7 ? 7 : Number(url.searchParams.get("d")) === 90 ? 90 : 30);
   } else if (path === "/admin/tips") {
     const { results } = await db.prepare("SELECT * FROM tips WHERE done = 0 ORDER BY created_at DESC LIMIT 100").all();
     body = `<div class="group">${results.map((t) => `<div class="row admin-row"><span class="row-main">
@@ -1219,6 +1318,41 @@ async function admin(request, env, url, path) {
   const page = layout({ title: "Admin", heading: "Διαχείριση", sub: "argolikes.gr", body: nav + body, path });
   return new Response(page.replace("<head>", '<head>\n<meta name="robots" content="noindex">'),
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...SECURITY_HEADERS } });
+}
+
+// Traffic for the owner (and, as numbers, for sponsors). Counted by countView(); daily totals only.
+async function statsBody(db, days) {
+  const from = addDays(todayAthens(), -(days - 1));
+  const q = (sql, ...a) => db.prepare(sql).bind(...a).all().then((r) => r.results);
+  const [daily, pages, refs, devices, topics] = await Promise.all([
+    q(`SELECT day, SUM(CASE WHEN kind = 'entry' THEN views END) AS visits, SUM(CASE WHEN kind = 'page' THEN views END) AS views
+       FROM page_stats WHERE day >= ? AND kind IN ('entry', 'page') GROUP BY day ORDER BY day DESC`, from),
+    q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'page' GROUP BY key ORDER BY n DESC LIMIT 25", from),
+    q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'ref' GROUP BY key ORDER BY n DESC LIMIT 15", from),
+    q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'device' GROUP BY key ORDER BY n DESC", from),
+    q(`SELECT COALESCE(t.topics, 'ektakta') AS topics FROM push_subs s LEFT JOIN push_topics t ON t.endpoint = s.endpoint`),
+  ]);
+  const total = (rows, k) => rows.reduce((n, r) => n + (r[k] || 0), 0);
+  const visits = total(daily, "visits"), views = total(daily, "views");
+  const max = Math.max(1, ...daily.map((d) => d.views || 0));
+  const list = (rows, label = (k) => k) => rows.length ? rows.map((r) => `<div class="row"><span class="row-main"><span class="row-title">${esc(label(r.key))}</span></span>
+    <span class="badge-num plain">${r.n}</span></div>`).join("") : `<p class="row muted">Δεν υπάρχουν ακόμη στοιχεία.</p>`;
+  const perTopic = PUSH_TOPICS.map(([k, label]) => ({ key: label, n: topics.filter((t) => `,${t.topics},`.includes(`,${k},`)).length }));
+  const pick = [7, 30, 90].map((d) => `<a class="chip" href="/admin/stats?d=${d}"${d === days ? ' aria-current="page"' : ""}>${d} ημέρες</a>`).join("");
+  return `<nav class="chips">${pick}</nav>
+    <div class="group">${[["Επισκέψεις", visits], ["Προβολές σελίδων", views], ["Επισκέψεις ανά ημέρα (μέσος όρος)", Math.round(visits / Math.max(1, daily.length))],
+      ["Συνδρομητές ειδοποιήσεων", topics.length]]
+      .map(([k, v]) => `<div class="row"><span class="row-main"><span class="row-title">${k}</span></span><span class="badge-num plain">${v}</span></div>`).join("")}</div>
+    <h2 class="section-head">Ανά ημέρα</h2>
+    <div class="group">${daily.map((d) => `<div class="row stat-row"><span class="row-main"><span class="row-title">${esc(longDate(d.day))}</span>
+      <span class="stat-bar" style="width:${Math.round(((d.views || 0) / max) * 100)}%"></span></span>
+      <span class="badge-num plain">${d.visits || 0} / ${d.views || 0}</span></div>`).join("") || `<p class="row muted">Δεν υπάρχουν ακόμη στοιχεία.</p>`}</div>
+    <p class="note">Επισκέψεις / προβολές σελίδων. Επίσκεψη = άνοιγμα του site από έξω (Google, Facebook, απευθείας).</p>
+    <h2 class="section-head">Σελίδες</h2><div class="group">${list(pages)}</div>
+    <h2 class="section-head">Από πού έρχονται</h2><div class="group">${list(refs)}</div>
+    <h2 class="section-head">Συσκευές</h2><div class="group">${list(devices, (k) => (k === "mobile" ? "Κινητό" : "Υπολογιστής"))}</div>
+    <h2 class="section-head">Ειδοποιήσεις ανά θέμα</h2><div class="group">${list(perTopic)}</div>
+    <p class="note">Χωρίς cookies και χωρίς προσωπικά δεδομένα: μόνο συνολικά νούμερα ανά ημέρα. Τα bots δεν μετράνε.</p>`;
 }
 
 // ---------- Σινεμά & Θέατρο ----------
@@ -1362,12 +1496,31 @@ async function categoryPage(db, cat, slug, page) {
     path: page > 1 ? `${base}?p=${page}` : base, body, active: "news" });
 }
 
+// RSS: the latest stories, our own titles and summaries, each linking to where we send readers.
+async function rssFeed(db) {
+  const { results } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (?, ?)
+                                        ORDER BY published_at DESC LIMIT 30`).bind(OUTAGE, QUIET[0]).all();
+  const items = results.map((a) => {
+    const link = OWN_SOURCES.includes(a.source) ? `${SITE.url}${storyUrl(a)}` : a.url;
+    return `<item><title>${esc(a.title)}</title><link>${esc(link)}</link><guid isPermaLink="false">${esc(a.id)}</guid>
+<pubDate>${new Date(a.published_at).toUTCString()}</pubDate><category>${esc(a.category || "")}</category>
+<description>${esc(abstract(a.summary))} (Πηγή: ${esc(a.source_name)})</description></item>`;
+  }).join("\n");
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>${esc(SITE.name)}</title><link>${SITE.url}/</link>
+<description>Ειδήσεις και χρηστικά για την Αργολίδα</description><language>el</language>
+${items}
+</channel></rss>`, { headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=600" } });
+}
+
 async function sitemap(db) {
-  const { results } = await db.prepare(`SELECT id, published_at FROM articles WHERE status = 'published'
+  const { results: rows } = await db.prepare(`SELECT id, published_at, source, source_name FROM articles WHERE status = 'published'
                                         ORDER BY published_at DESC LIMIT 5000`).all();
+  const results = rows.filter(indexable);
   const fixed = ["/", "/nea", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
     ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/eidopoiiseis",
-    ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`)];
+    ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`),
+    ...DUTY_TOWNS.map(([n]) => `/efimeries/${slugGr(n)}`), ...WEATHER_ORDER.map((p) => `/kairos/${slugGr(p)}`)];
   const urls = [...fixed.map((p) => `<url><loc>${SITE.url}${p}</loc></url>`),
     ...results.map((a) => `<url><loc>${SITE.url}${esc(storyUrl(a))}</loc><lastmod>${esc(a.published_at.slice(0, 10))}</lastmod></url>`)];
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`,
@@ -1375,42 +1528,65 @@ async function sitemap(db) {
 }
 
 // ---------- push notifications (Έκτακτο only) ----------
+const PUSH_TOPICS = [
+  ["ektakta", "⚠️ Έκτακτα", "Σεισμοί, πυρκαγιές, 112, κλειστοί δρόμοι. Αμέσως."],
+  ["kairos", "🌦️ Καιρός", "Η πρόγνωση της ημέρας, κάθε πρωί στις 7:30."],
+  ["diakopes", "⚡ Διακοπές νερού & ρεύματος", "Το πρωί, μόνο τις μέρες που υπάρχουν."],
+  ["ekdiloseis", "📅 Εκδηλώσεις, σινεμά & θέατρο", "Τι γίνεται σήμερα, στις 10:00."],
+  ["nea", "📰 Ειδήσεις", "Τα σημαντικότερα της ημέρας, στις 19:00."],
+];
+
 function notifyPage(vapidKey) {
   const body = `
     <div class="group prose">
-      <h3>Ειδοποιήσεις για Έκτακτα</h3>
-      <p>Λάβετε ειδοποίηση στο κινητό ή στον υπολογιστή μόνο για έκτακτα στην Αργολίδα: σεισμούς, πυρκαγιές,
-      μηνύματα 112, κλειστούς δρόμους, πλημμύρες. Όχι για τις υπόλοιπες ειδήσεις.</p>
+      <h3>Επιλέξτε τι θέλετε να λαμβάνετε</h3>
+      <p>Ειδοποιήσεις στο κινητό ή στον υπολογιστή, μόνο για ό,τι επιλέξετε. Το πολύ μία φορά τη μέρα για κάθε θέμα,
+      εκτός από τα έκτακτα.</p>
+      <div class="push-topics" id="push-topics">
+        ${PUSH_TOPICS.map(([k, label, hint]) => `<label class="row push-topic"><input type="checkbox" name="topic" value="${k}"${k === "ektakta" ? " checked" : ""}>
+          <span class="row-main"><span class="row-title">${label}</span><span class="row-sub">${hint}</span></span></label>`).join("")}
+      </div>
       <p id="push-status" class="muted">Έλεγχος…</p>
       <button type="button" id="push-btn" class="primary-btn" hidden></button>
+      <button type="button" id="push-off" class="link-btn" hidden>Απενεργοποίηση όλων</button>
       <p class="note" id="ios-hint" hidden>Στο iPhone/iPad: πατήστε <b>Κοινή χρήση</b> → <b>Προσθήκη στην οθόνη Αφετηρίας</b>,
         ανοίξτε το argolikes.gr από το εικονίδιο και ενεργοποιήστε τις ειδοποιήσεις από εκεί.</p>
       <p class="note">Δεν ζητάμε όνομα, email ή τοποθεσία. Κρατάμε μόνο τη διεύθυνση ειδοποίησης που δίνει ο browser σας
-        και τη διαγράφουμε μόλις τις απενεργοποιήσετε.</p>
+        και τα θέματα που επιλέξατε, και τα διαγράφουμε μόλις τις απενεργοποιήσετε.</p>
     </div>
     <script>
     (function(){
-      var KEY=${JSON.stringify(vapidKey)}, st=document.getElementById("push-status"), btn=document.getElementById("push-btn");
+      var KEY=${JSON.stringify(vapidKey)}, st=document.getElementById("push-status"), btn=document.getElementById("push-btn"),
+          off=document.getElementById("push-off"), boxes=[].slice.call(document.querySelectorAll('input[name="topic"]'));
       function b64(s){s=s.replace(/-/g,"+").replace(/_/g,"/");var r=atob(s+"===".slice((s.length+3)%4)),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a}
+      function chosen(){return boxes.filter(function(b){return b.checked}).map(function(b){return b.value})}
+      function saved(){try{return JSON.parse(localStorage.getItem("pushTopics")||"null")}catch(e){return null}}
+      function save(t){try{localStorage.setItem("pushTopics",JSON.stringify(t))}catch(e){}}
       var ios=/iP(hone|ad|od)/.test(navigator.userAgent), standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
       if(!("serviceWorker" in navigator)||!("PushManager" in window)||!KEY){
         st.textContent=KEY?"Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.":"Οι ειδοποιήσεις δεν έχουν ενεργοποιηθεί ακόμη στο site.";
         if(ios&&!standalone)document.getElementById("ios-hint").hidden=false;return}
-      function post(u,sub){return fetch(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({endpoint:sub.endpoint})})}
-      navigator.serviceWorker.register("/sw.js").then(function(reg){return reg.pushManager.getSubscription().then(function(sub){render(reg,sub)})});
+      function post(u,sub,t){return fetch(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({endpoint:sub.endpoint,topics:t})})}
+      navigator.serviceWorker.register("/sw.js").then(function(reg){return reg.pushManager.getSubscription().then(function(sub){
+        var t=saved(); if(sub&&t)boxes.forEach(function(b){b.checked=t.indexOf(b.value)>=0}); render(reg,sub)})});
       function render(reg,sub){
-        btn.hidden=false;
+        btn.hidden=false; off.hidden=!sub;
         if(Notification.permission==="denied"){st.textContent="Οι ειδοποιήσεις είναι μπλοκαρισμένες στις ρυθμίσεις του browser.";btn.hidden=true;return}
         st.textContent=sub?"Οι ειδοποιήσεις είναι ενεργές σε αυτή τη συσκευή.":"Οι ειδοποιήσεις είναι ανενεργές.";
-        btn.textContent=sub?"Απενεργοποίηση":"Ενεργοποίηση ειδοποιήσεων";
-        btn.onclick=function(){btn.disabled=true;
-          var p=sub?sub.unsubscribe().then(function(){return post("/api/push/unsubscribe",sub)}).then(function(){return null})
-                   :reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(KEY)}).then(function(s){return post("/api/push/subscribe",s).then(function(r){if(!r.ok)throw 0;return s})});
-          p.then(function(s){btn.disabled=false;render(reg,s)}).catch(function(){btn.disabled=false;st.textContent="Δεν ήταν δυνατή η αλλαγή. Δοκιμάστε ξανά."})}
+        btn.textContent=sub?"Αποθήκευση επιλογών":"Ενεργοποίηση ειδοποιήσεων";
+        btn.onclick=function(){var t=chosen(); if(!t.length){st.textContent="Επιλέξτε τουλάχιστον ένα θέμα.";return} btn.disabled=true;
+          var p=(sub?Promise.resolve(sub):reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(KEY)}))
+            .then(function(s){return post("/api/push/subscribe",s,t).then(function(r){if(!r.ok)throw 0;save(t);return s})});
+          p.then(function(s){btn.disabled=false;render(reg,s);st.textContent="Αποθηκεύτηκε. Θα λαμβάνετε: "+t.length+(t.length===1?" θέμα.":" θέματα.")})
+           .catch(function(){btn.disabled=false;st.textContent="Δεν ήταν δυνατή η αλλαγή. Δοκιμάστε ξανά."})};
+        off.onclick=function(){off.disabled=true;
+          sub.unsubscribe().then(function(){return post("/api/push/unsubscribe",sub)}).then(function(){off.disabled=false;render(reg,null)})
+            .catch(function(){off.disabled=false;st.textContent="Δεν ήταν δυνατή η αλλαγή. Δοκιμάστε ξανά."})};
       }
     })();
     </script>`;
-  return layout({ title: "Ειδοποιήσεις", heading: "Ειδοποιήσεις", sub: "Μόνο για έκτακτα", body, path: "/eidopoiiseis" });
+  return layout({ title: "Ειδοποιήσεις", heading: "Ειδοποιήσεις", sub: "Εσείς διαλέγετε τι", body, path: "/eidopoiiseis",
+    description: "Ειδοποιήσεις argolikes.gr για έκτακτα, καιρό, διακοπές, εκδηλώσεις και ειδήσεις της Αργολίδας." });
 }
 
 async function api(request, env, path) {
@@ -1437,17 +1613,36 @@ async function api(request, env, path) {
                   : { title: "argolikes.gr", body: "Νέα ενημέρωση για την Αργολίδα", url: "/" });
   }
   if (request.method !== "POST") return json({ error: "method" }, 405);
-  if (path === "/api/push/subscribe" || path === "/api/push/unsubscribe") {
+  if (path === "/api/push/latest") {  // the service worker asks which notification to show
     let endpoint = "";
     try { endpoint = String((await request.json()).endpoint || ""); } catch { /* bad body */ }
+    const since = new Date(Date.now() - 6 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
+    const { results } = await env.DB.prepare(`SELECT m.* FROM push_msgs m WHERE m.created_at >= ?
+        AND ',' || COALESCE((SELECT topics FROM push_topics WHERE endpoint = ?), 'ektakta') || ',' LIKE '%,' || m.topic || ',%'
+        ORDER BY m.id DESC LIMIT 1`).bind(since, endpoint).all();
+    const m = results[0];
+    return json(m ? { title: m.title, body: m.body, url: m.url, tag: m.topic }
+                  : { title: "argolikes.gr", body: "Νέα ενημέρωση για την Αργολίδα", url: "/", tag: "argolikes" });
+  }
+  if (path === "/api/push/subscribe" || path === "/api/push/unsubscribe") {
+    let endpoint = "", topics = ["ektakta"];
+    try {
+      const b = await request.json();
+      endpoint = String(b.endpoint || "");
+      if (Array.isArray(b.topics)) topics = PUSH_TOPICS.map(([k]) => k).filter((k) => b.topics.includes(k));
+    } catch { /* bad body */ }
     let host = "";
     try { const u = new URL(endpoint); if (u.protocol === "https:") host = u.hostname; } catch { /* bad url */ }
     if (!host || endpoint.length > 1000 || !PUSH_HOSTS.some((re) => re.test(host))) return json({ error: "endpoint" }, 400);
     if (path.endsWith("/subscribe")) {
+      if (!topics.length) return json({ error: "topics" }, 400);
       await env.DB.prepare("INSERT OR IGNORE INTO push_subs (endpoint, created_at) VALUES (?, ?)")
         .bind(endpoint, new Date().toISOString()).run();
+      await env.DB.prepare("INSERT INTO push_topics (endpoint, topics) VALUES (?, ?) ON CONFLICT (endpoint) DO UPDATE SET topics = excluded.topics")
+        .bind(endpoint, topics.join(",")).run();
     } else {
       await env.DB.prepare("DELETE FROM push_subs WHERE endpoint = ?").bind(endpoint).run();
+      await env.DB.prepare("DELETE FROM push_topics WHERE endpoint = ?").bind(endpoint).run();
     }
     return json({ ok: true });
   }
@@ -1535,6 +1730,25 @@ function storyUrl(a) {
 
 // Our own items (earthquakes, frost) have a page here; news goes straight to the original article.
 const OWN_SOURCES = ["emsc", "open-meteo"];
+// What Google may index: our own items and summaries of public-authority announcements.
+// Summaries of other news sites stay out of search (their reporting, their ranking).
+const OFFICIAL_RE = /^(Δήμος|Π\.Ε\.|ΔΕΥΑ|Δ\/νση|Επιμελητήριο)/;
+function indexable(a) {
+  return OWN_SOURCES.includes(a.source) || OFFICIAL_RE.test(a.source_name || "");
+}
+function jsonLd(data) {
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
+}
+const GR_LATIN = { α: "a", ά: "a", β: "v", γ: "g", δ: "d", ε: "e", έ: "e", ζ: "z", η: "i", ή: "i", θ: "th", ι: "i", ί: "i", ϊ: "i", ΐ: "i",
+  κ: "k", λ: "l", μ: "m", ν: "n", ξ: "x", ο: "o", ό: "o", π: "p", ρ: "r", σ: "s", ς: "s", τ: "t", υ: "y", ύ: "y", ϋ: "y", ΰ: "y",
+  φ: "f", χ: "ch", ψ: "ps", ω: "o", ώ: "o" };
+function slugGr(name) {
+  const t = name.toLowerCase().replace(/ο[υύ]/g, "ou")
+    .replace(/([αεη])[υύ](?=[θκξπστφχψ]|$|\s)/g, (m, v) => ({ α: "af", ε: "ef", η: "if" })[v])
+    .replace(/([αεη])[υύ]/g, (m, v) => ({ α: "av", ε: "ev", η: "iv" })[v])
+    .replace(/[άέ]/g, (c) => ({ ά: "α", έ: "ε" })[c]);
+  return [...t].map((c) => GR_LATIN[c] ?? c).join("").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
 function storyHref(a) {
   return OWN_SOURCES.includes(a.source) ? storyUrl(a) : safeUrl(a.url);
 }
@@ -1615,7 +1829,7 @@ const WIND_DIR = ["Β", "ΒΑ", "Α", "ΝΑ", "Ν", "ΝΔ", "Δ", "ΒΔ"];
 const r0 = (n) => Math.round(n);
 
 
-async function weatherPage(db, wanted) {
+async function weatherPage(db, wanted, ownPage = false) {
   const { weather } = await loadCommon(db);
   const chosen = weather.some((w) => w.place === wanted) ? wanted : weather[0]?.place;
   const towns = weather.map((w) => {
@@ -1663,7 +1877,13 @@ async function weatherPage(db, wanted) {
       if(hash)show(hash,false);else if(!new URLSearchParams(location.search).get("p")){var w=wxWanted();if(w)show(w,false)}})()</script>
     <p class="note">Πρόγνωση: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (CC BY 4.0), ανανέωση κάθε 15 λεπτά.
       Για επίσημες προειδοποιήσεις δείτε την <a href="https://www.emy.gr/" rel="noopener">ΕΜΥ</a>.</p>`;
-  return layout({ title: "Καιρός", heading: "Καιρός", sub: "Αργολίδα", body, path: "/kairos", active: "home" });
+  const townLinks = `<h2 class="section-head">Καιρός ανά περιοχή</h2>
+    <nav class="chips wrap" aria-label="Καιρός ανά περιοχή">${WEATHER_ORDER.map((p) => `<a class="chip" href="/kairos/${slugGr(p)}"${ownPage && p === chosen ? ' aria-current="page"' : ""}>${esc(p)}</a>`).join("")}</nav>`;
+  return ownPage
+    ? layout({ title: `Καιρός ${chosen}`, heading: `Καιρός ${chosen}`, sub: "Σήμερα και 7 ημέρες", body: body + townLinks, path: `/kairos/${slugGr(chosen)}`,
+        active: "home", description: `Ο καιρός σήμερα στο ${chosen} Αργολίδας: θερμοκρασία, βροχή, άνεμος και πρόγνωση 7 ημερών.` })
+    : layout({ title: "Καιρός", heading: "Καιρός", sub: "Αργολίδα", body: body + townLinks, path: "/kairos", active: "home",
+        description: "Ο καιρός σήμερα σε όλη την Αργολίδα: Άργος, Ναύπλιο, Κρανίδι, Λυγουριό, Πόρτο Χέλι και άλλες περιοχές." });
 }
 
 // Client-side: the weather point the visitor wants. A place picked on /kairos wins; otherwise the point
@@ -1861,7 +2081,7 @@ const ICON = {
 
 const DEFAULT_DESC = "Ειδήσεις από όλη την Αργολίδα: Άργος, Ναύπλιο, Επίδαυρος, Ερμιονίδα. Εφημερεύοντα φαρμακεία, καιρός, εκδηλώσεις.";
 
-function layout({ title, heading = "", sub = "", body, active = null, description = DEFAULT_DESC, path = null, ogType = "website" }) {
+function layout({ title, heading = "", sub = "", body, active = null, description = DEFAULT_DESC, path = null, ogType = "website", head = "", noindex = false }) {
   const pageTitle = title ? `${title} — ${SITE.name}` : `${SITE.name} — Ειδήσεις Αργολίδας`;
   const canonical = path ? `${SITE.url}${path}` : null;
   const tabs = [["/", "Αρχική", "home", ICON.home], ["/nea", "Ειδήσεις", "news", ICON.news],
@@ -1888,6 +2108,9 @@ function layout({ title, heading = "", sub = "", body, active = null, descriptio
 <meta property="og:image" content="${SITE.url}/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ""}
+${noindex ? `<meta name="robots" content="noindex, follow">` : `<meta name="robots" content="max-image-preview:large">`}
+<link rel="alternate" type="application/rss+xml" title="${esc(SITE.name)}" href="${SITE.url}/rss.xml">
+${head}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -1911,7 +2134,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
       <span class="brand-text"><span class="wm">argolikes<span>.gr</span></span><span class="tag">Ειδήσεις &amp; χρηστικά Αργολίδας</span></span></a>
     <div class="top-right">
       <nav class="toplinks">${tabLinks("toplink")}</nav>
-      <a class="theme-btn" href="/eidopoiiseis" aria-label="Ειδοποιήσεις για έκτακτα"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></a>
+      <a class="theme-btn" href="/eidopoiiseis" aria-label="Ειδοποιήσεις"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></a>
       <button class="theme-btn" type="button" aria-label="Αλλαγή φωτεινού / σκούρου θέματος" onclick="toggleTheme()">
         <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
@@ -1930,6 +2153,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
       <a href="/evdomada">Η εβδομάδα</a> · <a href="/xrisima">Χρήσιμα</a> · <a href="/xartis">Χάρτης</a> · <a href="/odigos">Οδηγός</a> ·
       <a href="/dimos">Δήμοι</a> · <a href="/kairos">Καιρός</a> · <a href="/oroi">Πληροφορίες</a></p>
     <p>Φαρμακεία: Φαρμακευτικός Σύλλογος Αργολίδας · Καιρός: Open-Meteo · <a href="/oroi">Όροι &amp; απόρρητο</a></p>
+    <p>Από τους ίδιους: <a href="https://asfales.gr" rel="noopener">asfales.gr</a> — ανακλήσεις τροφίμων και προϊόντων</p>
   </footer>
 </main>
 <nav class="tabbar" aria-label="Κύρια πλοήγηση">${tabLinks("tab")}</nav>
