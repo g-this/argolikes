@@ -1,0 +1,6 @@
+# Security headers for static files (icons, styles, service worker). Pages built by the Worker set the same in code.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'

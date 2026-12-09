@@ -463,7 +463,8 @@ async function homePage(db) {
     </nav>
     <h2 class="section-head"><a href="/nea">Τελευταία νέα ›</a></h2>
     ${latest.length ? `<div class="group headlines">${latest.map(headlineRow).join("")}
-      <a class="row row-link more-row" href="/nea"><span class="row-main"><span class="row-title">Όλες οι ειδήσεις</span></span><span class="chev">›</span></a></div>`
+      <a class="row row-link more-row" href="/nea"><span class="row-main"><span class="row-title">Όλες οι ειδήσεις</span></span><span class="chev">›</span></a></div>
+      <p class="note">Τίτλοι και περιλήψεις γράφονται με τη βοήθεια τεχνητής νοημοσύνης. <a href="/oroi">Πώς δουλεύουμε</a></p>`
       : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}`;
   return layout({ body, active: "home" });
 }
@@ -605,14 +606,33 @@ function termsPage() {
       <h3>Διορθώσεις &amp; αφαίρεση</h3>
       <p>Αν είστε εκδότης ή αναφέρεστε σε κάποια είδηση και θέλετε διόρθωση ή αφαίρεση, γράψτε στο
       <a href="mailto:${esc(SITE.contactEmail)}">${esc(SITE.contactEmail)}</a>.</p>
+      <h3>Στοιχεία παρόχου</h3>
+      <p>${[SITE.owner, SITE.address, SITE.vat && `ΑΦΜ ${SITE.vat}`, SITE.taxOffice && `ΔΟΥ ${SITE.taxOffice}`]
+        .filter(Boolean).map(esc).join(" · ") || esc(SITE.name)}<br>
+      Email: <a href="mailto:${esc(SITE.contactEmail)}">${esc(SITE.contactEmail)}</a>${SITE.phone ? ` · Τηλ. ${esc(SITE.phone)}` : ""}</p>
       <h3>Απόρρητο</h3>
+      <p><b>Υπεύθυνος επεξεργασίας</b> είναι ο πάροχος παραπάνω. Για ό,τι αφορά τα δεδομένα σας γράψτε στο
+      <a href="mailto:${esc(SITE.contactEmail)}">${esc(SITE.contactEmail)}</a>.</p>
       <p>Δεν χρησιμοποιούμε cookies ούτε διαφημιστικούς ιχνηλάτες. Μετράμε τις επισκέψεις ανώνυμα με το
-      Cloudflare Web Analytics, που δεν χρησιμοποιεί cookies και δεν αναγνωρίζει επισκέπτες. Η επιλογή φωτεινού/σκούρου
-      θέματος αποθηκεύεται μόνο στη συσκευή σας. Η φιλοξενία γίνεται στην Cloudflare.</p>
+      Cloudflare Web Analytics, που δεν χρησιμοποιεί cookies και δεν αναγνωρίζει επισκέπτες. Στη συσκευή σας
+      (και μόνο εκεί) κρατάμε τις επιλογές σας: φωτεινό/σκούρο θέμα, περιοχή καιρού και, αν πατήσετε «📍 Η περιοχή μου»,
+      την κατά προσέγγιση θέση σας. Η θέση δεν στέλνεται σε εμάς.</p>
       <p><b>Ειδοποιήσεις:</b> αν τις ενεργοποιήσετε, κρατάμε μόνο τη διεύθυνση ειδοποίησης του browser σας, ώστε να σας
-      στέλνουμε έκτακτα. Τη διαγράφουμε όταν τις απενεργοποιήσετε.</p>
-      <p><b>Μηνύματα αναγνωστών:</b> ό,τι στέλνετε από τη φόρμα «Στείλτε μας είδηση» το βλέπει μόνο η ομάδα του site.
-      Τα στοιχεία επικοινωνίας δεν δημοσιεύονται. Για διαγραφή γράψτε στο email παραπάνω.</p>
+      στέλνουμε έκτακτα. Τη διαγράφουμε όταν τις απενεργοποιήσετε. Βάση: η συγκατάθεσή σας.</p>
+      <p><b>Φόρμες:</b> ό,τι στέλνετε από το «Στείλτε μας είδηση» ή τη φόρμα του Οδηγού επιχειρήσεων το βλέπει μόνο η ομάδα
+      του site, για να σας απαντήσει. Τα στοιχεία επικοινωνίας δεν δημοσιεύονται. Για να μη γίνεται κατάχρηση κρατάμε
+      ένα μη αναστρέψιμο αποτύπωμα (hash) της διεύθυνσης IP, όχι την ίδια τη διεύθυνση. Βάση: το αίτημά σας και το
+      έννομο συμφέρον μας για την προστασία από spam. Τα κρατάμε μόνο όσο χρειάζεται για να σας απαντήσουμε.</p>
+      <p><b>Πού φυλάσσονται:</b> στην Cloudflare (φιλοξενία και βάση δεδομένων), που μπορεί να επεξεργάζεται δεδομένα
+      και εκτός ΕΕ με τις εγγυήσεις του GDPR (πλαίσιο ΕΕ-ΗΠΑ και τυποποιημένες ρήτρες). Η τεχνητή νοημοσύνη (Google Gemini)
+      λαμβάνει μόνο δημόσια κείμενα ανακοινώσεων, ποτέ δεδομένα αναγνωστών.</p>
+      <p><b>Τα δικαιώματά σας:</b> πρόσβαση, διόρθωση, διαγραφή, περιορισμός, εναντίωση και ανάκληση συγκατάθεσης,
+      με ένα email στη διεύθυνση παραπάνω. Μπορείτε επίσης να υποβάλετε καταγγελία στην
+      <a href="https://www.dpa.gr/" rel="noopener">Αρχή Προστασίας Δεδομένων Προσωπικού Χαρακτήρα</a>.</p>
+      <h3>Πνευματικά δικαιώματα</h3>
+      <p>Οι ειδήσεις ανήκουν στις πηγές τους· εδώ υπάρχουν μόνο δικοί μας τίτλοι, σύντομες περιλήψεις και σύνδεσμος.
+      Τα κείμενα, το όνομα και το λογότυπο του argolikes.gr δεν επιτρέπεται να αναδημοσιεύονται χωρίς άδεια.
+      Ο κώδικας του site είναι ανοιχτός με άδεια MIT.</p>
     </div>`;
   return layout({ title: "Πληροφορίες", heading: "Πληροφορίες", sub: "Πηγές, όροι & απόρρητο", body, path: "/oroi", active: "info" });
 }
@@ -1118,7 +1138,8 @@ async function admin(request, env, url, path) {
     if (action === "art-hide") await run("UPDATE articles SET status = 'skipped', skip_reason = 'hidden_admin' WHERE id = ?", id);
     if (action === "art-show") await run("UPDATE articles SET status = 'published', skip_reason = NULL WHERE id = ?", id);
     if (action === "art-cat" && CAT_SLUG[f.get("value")]) await run("UPDATE articles SET category = ? WHERE id = ?", String(f.get("value")), id);
-    return Response.redirect(`${url.origin}${String(f.get("back") || "/admin")}`, 303);
+    const back = String(f.get("back") || "");
+    return Response.redirect(`${url.origin}${/^\/admin(\/[a-z]*)?(\?[\w=&%-]*)?$/.test(back) ? back : "/admin"}`, 303);
   }
   const form = (action, id, label, back, extra = "") => `<form method="post" action="/admin" class="inline">
     <input type="hidden" name="action" value="${action}"><input type="hidden" name="id" value="${esc(String(id))}">
@@ -1197,7 +1218,7 @@ async function admin(request, env, url, path) {
   }
   const page = layout({ title: "Admin", heading: "Διαχείριση", sub: "argolikes.gr", body: nav + body, path });
   return new Response(page.replace("<head>", '<head>\n<meta name="robots" content="noindex">'),
-    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...SECURITY_HEADERS } });
 }
 
 // ---------- Σινεμά & Θέατρο ----------
@@ -1394,7 +1415,7 @@ function notifyPage(vapidKey) {
 
 async function api(request, env, path) {
   const json = (data, status = 200) => new Response(JSON.stringify(data),
-    { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+    { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...SECURITY_HEADERS } });
   // Relay for the ingest job: a few sites refuse GitHub's servers, so the job asks us to fetch them.
   // Only for the listed hosts and only with the shared secret (RELAY_TOKEN, set in Cloudflare and GitHub).
   if (path === "/api/relay") {
@@ -1936,10 +1957,19 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
 }
 
 // ---------- helpers ----------
+// Browser security headers for every page the Worker builds (static files get the same from public/_headers).
+const SECURITY_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "permissions-policy": "geolocation=(self), camera=(), microphone=(), payment=()",
+  "content-security-policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+};
+
 function html(body, status = 200) {
   return new Response(body, {
     status,
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" },
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", ...SECURITY_HEADERS },
   });
 }
 
