@@ -53,7 +53,24 @@ export default {
     }
     return res;
   },
+
+  // Cloudflare cron (wrangler.jsonc "triggers"): start the ingest job on GitHub.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(startIngest(env));
+  },
 };
+
+async function startIngest(env) {
+  if (!env.GH_DISPATCH_TOKEN) { console.log("ingest: GH_DISPATCH_TOKEN not set"); return 0; }
+  const r = await fetch("https://api.github.com/repos/g-this/argolikes/actions/workflows/ingest.yml/dispatches", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, Accept: "application/vnd.github+json",
+      "User-Agent": "argolikes.gr-cron", "X-GitHub-Api-Version": "2022-11-28", "content-type": "application/json" },
+    body: JSON.stringify({ ref: "main" }),
+  });
+  if (r.status !== 204) console.log(`ingest: GitHub answered ${r.status} ${await r.text()}`);
+  return r.status;
+}
 
 const BOT_RE = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|curl|wget|python|headless|lighthouse|monitor/i;
 
