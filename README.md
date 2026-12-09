@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://argolikes.gr"><b>argolikes.gr</b></a> ·
-  <a href="LICENSE">MIT</a> ·
+  <a href="LICENSE">© All rights reserved</a> ·
   <a href="ΟΔΗΓΙΕΣ.md">Οδηγίες</a>
 </p>
 
@@ -129,12 +129,10 @@ python -m unittest discover -s ingest/tests      # τεστ συλλογής
 
 Βρήκατε πρόβλημα ασφαλείας; Γράψτε στο **contact@argolikes.gr**, όχι σε δημόσιο issue.
 
-## Άδεια
+## Πνευματικά δικαιώματα
 
-Ο **κώδικας** διατίθεται με άδεια [MIT](LICENSE).
+© 2026 Tzidis (argolikes.gr). **All rights reserved.** Με την επιφύλαξη παντός δικαιώματος.
 
-Η άδεια **δεν** καλύπτει:
-- το όνομα και το λογότυπο argolikes.gr (φάκελος `logo/`, εικονίδια στο `public/`, εικόνες στο `docs/`)
-- τα κείμενα και τα δεδομένα που δημοσιεύει το site.
+Το repository είναι δημόσιο μόνο για ανάγνωση. Ο κώδικας, το όνομα και το λογότυπο argolikes.gr, οι εικόνες και τα κείμενα δεν επιτρέπεται να αντιγραφούν ή να χρησιμοποιηθούν χωρίς γραπτή άδεια. Δείτε το [LICENSE](LICENSE).
 
 Οι ειδήσεις ανήκουν στις πηγές τους.
