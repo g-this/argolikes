@@ -396,8 +396,8 @@ class Push(unittest.TestCase):
             def set_meta(s, k, v): s.meta[k] = v
             def query(s, sql, params=None):
                 if sql.startswith("SELECT id, title"): return s.alerts
-                if sql.startswith("SELECT endpoint"): return [{"endpoint": e} for e in s.subs]
-                if sql.startswith("DELETE"): s.subs.remove(params[0])
+                if sql.startswith("SELECT s.endpoint"): return [{"endpoint": e} for e in s.subs]
+                if sql.startswith("DELETE FROM push_subs"): s.subs.remove(params[0])
                 return []
 
         db, calls = DB(), []
@@ -417,6 +417,90 @@ class Push(unittest.TestCase):
         finally:
             push.send = orig_send
             del os.environ["VAPID_PRIVATE_KEY"]
+
+
+class PushTopics(unittest.TestCase):
+    """Daily notifications per topic: built from the data, sent once a day inside their time window."""
+
+    class DB:
+        def __init__(s, rows):
+            s.rows, s.meta, s.msgs, s.sent_to = rows, {}, [], []
+        def get_meta(s, k): return s.meta.get(k)
+        def set_meta(s, k, v): s.meta[k] = v
+        def query(s, sql, params=None):
+            if sql.startswith("SELECT s.endpoint"):
+                return [{"endpoint": e} for e, topics in s.rows["subs"] if params[0].strip("%") in f",{topics},"]
+            if sql.startswith("INSERT INTO push_msgs"): s.msgs.append(tuple(params))
+            for key, rows in s.rows.items():
+                if f"/*{key}*/" in sql: return rows
+            return []
+
+    def run_at(self, rows, hour, minute=0, sent=None):
+        import push
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        db = self.DB(rows)
+        if sent: db.meta.update(sent)
+        calls = []
+        orig = push.send
+        push.send = lambda ep, key: calls.append(ep) or 201
+        try:
+            push.daily(db, "key", datetime(2026, 12, 9, hour, minute, tzinfo=ZoneInfo("Europe/Athens")))
+        finally:
+            push.send = orig
+        return db, calls
+
+    SUBS = [("https://fcm.googleapis.com/a", "ektakta"), ("https://fcm.googleapis.com/b", "ektakta,kairos,ekdiloseis,nea,diakopes")]
+    WEATHER = [{"place": "Άργος", "temp_max": 15.6, "temp_min": 7.2, "code": 61}, {"place": "Ναύπλιο", "temp_max": 16, "temp_min": 9, "code": 3}]
+
+    def test_weather_in_the_morning_only_to_its_topic(self):
+        db, calls = self.run_at({"subs": self.SUBS, "weather": self.WEATHER}, 8)
+        self.assertEqual(calls, ["https://fcm.googleapis.com/b"])
+        topic, title, body, url = db.msgs[0][:4]
+        self.assertEqual((topic, title, url), ("kairos", "Καιρός σήμερα", "/kairos"))
+        self.assertEqual(body, "Άργος 16°/7° Βροχή · Ναύπλιο 16°/9° Συννεφιά")
+        self.assertEqual(db.meta["push_daily:kairos"], "2026-12-09")
+
+    def test_not_twice_a_day_and_not_outside_the_window(self):
+        _, calls = self.run_at({"subs": self.SUBS, "weather": self.WEATHER}, 8, sent={"push_daily:kairos": "2026-12-09"})
+        self.assertEqual(calls, [])
+        _, calls = self.run_at({"subs": self.SUBS, "weather": self.WEATHER}, 6)
+        self.assertEqual(calls, [])
+        _, calls = self.run_at({"subs": self.SUBS, "weather": self.WEATHER}, 12)
+        self.assertEqual(calls, [])
+
+    def test_events_today_and_skip_when_nothing(self):
+        rows = {"subs": self.SUBS, "events": [{"title": "Χριστουγεννιάτικη αγορά"}], "shows": [{"title": "Avatar"}, {"title": "Avatar"}]}
+        db, calls = self.run_at(rows, 10, 30)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(db.msgs[0][1:4], ("Σήμερα: 1 εκδήλωση, 1 σε σινεμά/θέατρο",
+                                           "Χριστουγεννιάτικη αγορά · Avatar", "/ekdiloseis"))
+        _, calls = self.run_at({"subs": self.SUBS}, 10, 30)
+        self.assertEqual(calls, [])
+
+    def test_evening_news_needs_three_stories(self):
+        news = [{"title": f"Είδηση {i}"} for i in range(5)]
+        db, calls = self.run_at({"subs": self.SUBS, "news": news}, 19, 15)
+        self.assertEqual(db.msgs[0][1:4], ("Η μέρα στην Αργολίδα: 5 ειδήσεις", "Είδηση 0 · Είδηση 1 · Είδηση 2", "/nea"))
+        _, calls = self.run_at({"subs": self.SUBS, "news": news[:2]}, 19, 15)
+        self.assertEqual(calls, [])
+
+    def test_outages_in_the_morning(self):
+        rows = {"subs": self.SUBS, "outages": [{"label": "Άργος"}, {"label": "Άργος"}, {"label": "Κρανίδι"}]}
+        db, calls = self.run_at(rows, 7, 45)
+        self.assertEqual(db.msgs[0][1:4], ("Σήμερα: 3 διακοπές νερού ή ρεύματος", "Άργος · Κρανίδι", "/diakopes"))
+
+
+class Cleanup(unittest.TestCase):
+    def test_deletes_form_messages_older_than_12_months(self):
+        import cleanup
+        from datetime import datetime, timezone
+        calls = []
+        class DB:
+            def query(s, sql, params=None): calls.append((sql, params))
+        cleanup.run(DB(), datetime(2026, 12, 9, tzinfo=timezone.utc))
+        self.assertEqual(calls, [("DELETE FROM tips WHERE created_at < ?", ["2025-12-09T00:00:00Z"]),
+                                 ("DELETE FROM business_leads WHERE created_at < ?", ["2025-12-09T00:00:00Z"])])
 
 
 class OwnerAlerts(unittest.TestCase):

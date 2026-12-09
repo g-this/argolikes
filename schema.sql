@@ -83,6 +83,34 @@ CREATE TABLE IF NOT EXISTS push_subs (
   created_at  TEXT NOT NULL
 );
 
+-- Which notifications each browser wants (comma list of: ektakta,kairos,diakopes,ekdiloseis,nea).
+-- A browser in push_subs with no row here gets ektakta only, as before topics existed.
+CREATE TABLE IF NOT EXISTS push_topics (
+  endpoint  TEXT PRIMARY KEY,
+  topics    TEXT NOT NULL
+);
+
+-- Notifications sent recently; the service worker shows the newest one for its topics. Kept 2 days.
+CREATE TABLE IF NOT EXISTS push_msgs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  topic       TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  body        TEXT NOT NULL,
+  url         TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS push_msgs_created ON push_msgs (created_at);
+
+-- Traffic counter without cookies or personal data: daily totals only.
+-- kind: page (path), ref (site that sent the visitor), entry (visits arriving from outside), device (mobile/desktop, per visit).
+CREATE TABLE IF NOT EXISTS page_stats (
+  day    TEXT NOT NULL,                    -- YYYY-MM-DD (Athens)
+  kind   TEXT NOT NULL,
+  key    TEXT NOT NULL,
+  views  INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, kind, key)
+);
+
 -- "Στείλτε μας είδηση" form. Read with: npx wrangler d1 execute argolida-news --remote --file=dev/tips.sql
 CREATE TABLE IF NOT EXISTS tips (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

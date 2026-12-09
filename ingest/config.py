@@ -6,7 +6,7 @@ HTTP_TIMEOUT = 25
 # How often each kind of data is refreshed (minutes). The workflow runs every 15'.
 REFRESH_MINUTES = {"news": 15, "quakes": 15, "pharmacies": 60, "weather": 15, "namedays": 60,
                    "power": 60, "water_tests": 360, "push": 0,
-                   "fuel": 360, "geo": 60, "venues": 360, "beaches": 60, "timetables": 360, "mountains": 60}
+                   "fuel": 360, "geo": 60, "venues": 360, "beaches": 60, "timetables": 360, "mountains": 60, "cleanup": 1440}
 
 # Max new articles summarised per run (keeps Gemini usage inside the free tier).
 MAX_NEW_ARTICLES_PER_RUN = 10
