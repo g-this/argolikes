@@ -1592,10 +1592,14 @@ function notifyPage(vapidKey) {
         st.textContent=sub?"Οι ειδοποιήσεις είναι ενεργές σε αυτή τη συσκευή.":"Οι ειδοποιήσεις είναι ανενεργές.";
         btn.textContent=sub?"Αποθήκευση επιλογών":"Ενεργοποίηση ειδοποιήσεων";
         btn.onclick=function(){var t=chosen(); if(!t.length){st.textContent="Επιλέξτε τουλάχιστον ένα θέμα.";return} btn.disabled=true;
-          var p=(sub?Promise.resolve(sub):reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(KEY)}))
-            .then(function(s){return post("/api/push/subscribe",s,t).then(function(r){if(!r.ok)throw 0;save(t);return s})});
+          function fresh(){return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(KEY)})}
+          function send(s){return post("/api/push/subscribe",s,t).then(function(r){
+            if(r.ok){save(t);return s}
+            return r.json().catch(function(){return {}}).then(function(j){var e=new Error("server "+r.status+(j.error?" "+j.error:"")+(j.host?" "+j.host:""));e.server=true;throw e})})}
+          // A subscription left over from an older version can be stale: on failure, renew it once and try again.
+          var p=(sub?send(sub).catch(function(e){return sub.unsubscribe().catch(function(){}).then(fresh).then(send)}):fresh().then(send));
           p.then(function(s){btn.disabled=false;render(reg,s);st.textContent="Αποθηκεύτηκε. Θα λαμβάνετε: "+t.length+(t.length===1?" θέμα.":" θέματα.")})
-           .catch(function(){btn.disabled=false;st.textContent="Δεν ήταν δυνατή η αλλαγή. Δοκιμάστε ξανά."})};
+           .catch(function(e){btn.disabled=false;st.textContent="Δεν ήταν δυνατή η αλλαγή ("+((e&&(e.message||e.name))||"άγνωστο σφάλμα")+"). Δοκιμάστε ξανά."})};
         off.onclick=function(){off.disabled=true;
           sub.unsubscribe().then(function(){return post("/api/push/unsubscribe",sub)}).then(function(){off.disabled=false;render(reg,null)})
             .catch(function(){off.disabled=false;st.textContent="Δεν ήταν δυνατή η αλλαγή. Δοκιμάστε ξανά."})};
@@ -1650,13 +1654,21 @@ async function api(request, env, path) {
     } catch { /* bad body */ }
     let host = "";
     try { const u = new URL(endpoint); if (u.protocol === "https:") host = u.hostname; } catch { /* bad url */ }
-    if (!host || endpoint.length > 1000 || !PUSH_HOSTS.some((re) => re.test(host))) return json({ error: "endpoint" }, 400);
+    if (!host || endpoint.length > 1000 || !PUSH_HOSTS.some((re) => re.test(host))) {
+      console.log(`push: refused endpoint host ${host || "(none)"}`);
+      return json({ error: "endpoint", host }, 400);
+    }
     if (path.endsWith("/subscribe")) {
       if (!topics.length) return json({ error: "topics" }, 400);
-      await env.DB.prepare("INSERT OR IGNORE INTO push_subs (endpoint, created_at) VALUES (?, ?)")
-        .bind(endpoint, new Date().toISOString()).run();
-      await env.DB.prepare("INSERT INTO push_topics (endpoint, topics) VALUES (?, ?) ON CONFLICT (endpoint) DO UPDATE SET topics = excluded.topics")
-        .bind(endpoint, topics.join(",")).run();
+      try {
+        await env.DB.prepare("INSERT OR IGNORE INTO push_subs (endpoint, created_at) VALUES (?, ?)")
+          .bind(endpoint, new Date().toISOString()).run();
+        await env.DB.prepare("INSERT INTO push_topics (endpoint, topics) VALUES (?, ?) ON CONFLICT (endpoint) DO UPDATE SET topics = excluded.topics")
+          .bind(endpoint, topics.join(",")).run();
+      } catch (e) {
+        console.log(`push subscribe failed: ${e}`);
+        return json({ error: "db" }, 500);
+      }
     } else {
       await env.DB.prepare("DELETE FROM push_subs WHERE endpoint = ?").bind(endpoint).run();
       await env.DB.prepare("DELETE FROM push_topics WHERE endpoint = ?").bind(endpoint).run();
