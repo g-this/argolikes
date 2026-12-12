@@ -156,6 +156,9 @@ async function handle(request, env) {
     }
     if (path === "/sitemap.xml") return await sitemap(env.DB);
     if (path === "/eidopoiiseis") return html(notifyPage(env.VAPID_PUBLIC_KEY || ""));
+    if (path === "/steile-ekdilosi") {
+      return html(request.method === "POST" ? await submitEvent(request, env) : eventFormPage());
+    }
     if (path === "/steile") {
       if (request.method === "POST") return html(await submitTip(request, env));
       return html(tipPage());
@@ -481,8 +484,8 @@ async function homePage(db) {
   const nowLocal = nowAthensIso();
   const since = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
   const [articles, events, alerts, nameday, outageCount, common, shows] = await Promise.all([
-    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks})
-                ORDER BY published_at DESC LIMIT 8`).bind(...hidden).all(),
+    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks}) AND event_date IS NULL
+                ORDER BY published_at DESC LIMIT 40`).bind(...hidden).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
                 ORDER BY event_date, published_at LIMIT 80`).bind(today, addDays(today, 13)).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category = ? AND published_at >= ?
@@ -496,7 +499,8 @@ async function homePage(db) {
     db.prepare("SELECT * FROM shows WHERE date >= ? AND date <= ? ORDER BY date, time").bind(today, addDays(today, 13)).all(),
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
-  const latest = articles.results.filter((a) => !alertIds.has(a.id)).slice(0, 5);
+  // Front page news = announcements of public bodies (municipalities, Region, ΔΕΥΑ, schools...): serious and not under copyright.
+  const latest = articles.results.filter((a) => !alertIds.has(a.id) && indexable(a)).slice(0, 5);
 
   // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
   const body = `
@@ -517,11 +521,11 @@ async function homePage(db) {
       <a class="tile" href="/xrisima"><span>☎️</span>Χρήσιμα</a>
       <a class="tile" href="/odigos"><span>🏪</span>Οδηγός</a>
     </nav>
-    <h2 class="section-head"><a href="/nea">Τελευταία νέα ›</a></h2>
+    <h2 class="section-head"><a href="/nea">Ανακοινώσεις ›</a></h2>
     ${latest.length ? `<div class="group headlines">${latest.map(headlineRow).join("")}
       <a class="row row-link more-row" href="/nea"><span class="row-main"><span class="row-title">Όλες οι ειδήσεις</span></span><span class="chev">›</span></a></div>
-      <p class="note">Τίτλοι και περιλήψεις γράφονται με τη βοήθεια τεχνητής νοημοσύνης. <a href="/oroi">Πώς δουλεύουμε</a></p>`
-      : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}`;
+      <p class="note">Από δήμους, Περιφέρεια, ΔΕΥΑ και σχολεία. Τίτλοι και περιλήψεις γράφονται με τη βοήθεια τεχνητής νοημοσύνης. <a href="/oroi">Πώς δουλεύουμε</a></p>`
+      : `<p class="empty">Δεν υπάρχουν νέες ανακοινώσεις.</p>`}`;
   return layout({ body, active: "home", path: "/", head: jsonLd([
     { "@context": "https://schema.org", "@type": "WebSite", name: SITE.name, url: `${SITE.url}/`, inLanguage: "el" },
     { "@context": "https://schema.org", "@type": "NewsMediaOrganization", name: SITE.name, url: `${SITE.url}/`,
@@ -712,7 +716,7 @@ function termsPage() {
       την κατά προσέγγιση θέση σας. Η θέση δεν στέλνεται σε εμάς.</p>
       <p><b>Ειδοποιήσεις:</b> αν τις ενεργοποιήσετε, κρατάμε μόνο τη διεύθυνση ειδοποίησης του browser σας, ώστε να σας
       στέλνουμε τα θέματα που επιλέξατε. Τη διαγράφουμε όταν τις απενεργοποιήσετε. Βάση: η συγκατάθεσή σας.</p>
-      <p><b>Φόρμες:</b> ό,τι στέλνετε από το «Στείλτε μας είδηση» ή τη φόρμα του Οδηγού επιχειρήσεων το βλέπει μόνο η ομάδα
+      <p><b>Φόρμες:</b> ό,τι στέλνετε από το «Στείλτε μας είδηση», το «Στείλτε μας εκδήλωση» ή τη φόρμα του Οδηγού επιχειρήσεων το βλέπει μόνο η ομάδα
       του site, για να σας απαντήσει. Τα στοιχεία επικοινωνίας δεν δημοσιεύονται. Για να μη γίνεται κατάχρηση κρατάμε
       ένα μη αναστρέψιμο αποτύπωμα (hash) της διεύθυνσης IP, όχι την ίδια τη διεύθυνση. Βάση: το αίτημά σας και το
       έννομο συμφέρον μας για την προστασία από spam. Διαγράφονται αυτόματα μετά από 12 μήνες.</p>
@@ -810,6 +814,8 @@ async function eventsPage(db, mun) {
     <nav class="chips" aria-label="Δήμοι">${items.map(([key, href, label]) =>
       `<a href="${href}" class="chip"${key === (mun?.slug ?? "all") ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("")}</nav>
     ${sections || `<p class="empty">Δεν υπάρχουν προγραμματισμένες εκδηλώσεις${mun ? " σε αυτόν τον δήμο" : ""}.</p>`}
+    <a class="strip" href="/steile-ekdilosi"><span class="strip-icon">📣</span>
+      <span class="strip-text">Οργανώνετε εκδήλωση;<small>Στείλτε τη μας, τη δημοσιεύουμε δωρεάν</small></span><span class="chev">›</span></a>
     <a class="more-link" href="/kat/ekdiloseis">Παλαιότερες εκδηλώσεις ›</a>`;
   return layout({ title: "Εκδηλώσεις", heading: "Εκδηλώσεις", sub: "Τι γίνεται στην Αργολίδα", body,
     path: mun ? `/ekdiloseis?dimos=${mun.slug}` : "/ekdiloseis", active: "events" });
@@ -1237,6 +1243,18 @@ async function admin(request, env, url, path) {
     if (action === "biz-feature") await run("UPDATE businesses SET featured = 1 - featured WHERE id = ?", id);
     if (action === "biz-delete") await run("DELETE FROM businesses WHERE id = ?", id);
     if (action === "tip-done") await run("UPDATE tips SET done = 1 WHERE id = ?", id);
+    if (action === "ev-reject") await run("UPDATE event_submissions SET status = 'rejected' WHERE id = ?", id);
+    if (action === "ev-publish") {
+      const { results: [e] } = await db.prepare("SELECT * FROM event_submissions WHERE id = ? AND status = 'new'").bind(id).all();
+      if (e) {
+        const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+        const summary = [e.event_time ? `Ώρα: ${e.event_time}.` : "", `Τοποθεσία: ${e.place}.`, e.details].filter(Boolean).join(" ");
+        await run(`INSERT OR IGNORE INTO articles (id, url, source, source_name, published_at, fetched_at, status, title, summary, category, municipality, place, event_date)
+                   VALUES (?, ?, 'reader', 'Από τον διοργανωτή', ?, ?, 'published', ?, ?, 'Εκδηλώσεις', ?, ?, ?)`,
+          `reader-${e.id}`, e.link || `${SITE.url}/a/reader-${e.id}`, now, now, e.title, summary, e.municipality, e.place, e.event_date);
+        await run("UPDATE event_submissions SET status = 'published' WHERE id = ?", id);
+      }
+    }
     if (action === "lead-done") await run("UPDATE business_leads SET done = 1 WHERE id = ?", id);
     if (action === "biz-add") {
       const g = (k, max) => String(f.get(k) || "").trim().slice(0, max);
@@ -1262,6 +1280,7 @@ async function admin(request, env, url, path) {
     <a class="chip" href="/admin/businesses"${path === "/admin/businesses" ? ' aria-current="page"' : ""}>Επιχειρήσεις</a>
     <a class="chip" href="/admin/leads"${path === "/admin/leads" ? ' aria-current="page"' : ""}>Αιτήματα επιχειρήσεων</a>
     <a class="chip" href="/admin/tips"${path === "/admin/tips" ? ' aria-current="page"' : ""}>Μηνύματα</a>
+    <a class="chip" href="/admin/ekdiloseis"${path === "/admin/ekdiloseis" ? ' aria-current="page"' : ""}>Εκδηλώσεις αναγνωστών</a>
     <a class="chip" href="/admin/stats"${path === "/admin/stats" ? ' aria-current="page"' : ""}>Επισκεψιμότητα</a></nav>`;
   let body = "";
   if (path === "/admin/articles") {
@@ -1306,6 +1325,17 @@ async function admin(request, env, url, path) {
       <span class="admin-actions">${b.approved ? "" : form("biz-approve", b.id, "Έγκριση", path)}
         ${b.approved ? form("biz-feature", b.id, b.featured ? "Αφαίρεση ★" : "Υποστηρικτής ★", path) : ""}
         ${form("biz-delete", b.id, "Διαγραφή", path)}</span></span></div>`).join("") || `<p class="row muted">Καμία καταχώριση.</p>`}</div>`;
+  } else if (path === "/admin/ekdiloseis") {
+    const { results } = await db.prepare("SELECT * FROM event_submissions WHERE status = 'new' ORDER BY event_date LIMIT 100").all();
+    body = `<div class="group">${results.map((e) => `<div class="row admin-row"><span class="row-main">
+      <span class="row-kicker">${esc(longDate(e.event_date))}${e.event_time ? ` · ${esc(e.event_time)}` : ""} · ${esc(e.place)} · ${esc(MUN_BY_SLUG[e.municipality]?.short || "")}</span>
+      <span class="row-title">${esc(e.title)}</span>
+      <span class="row-sub tip-msg">${esc(e.details)}</span>
+      ${e.link ? `<a class="row-sub" href="${safeUrl(e.link)}" rel="noopener nofollow" target="_blank">${esc(e.link)}</a>` : ""}
+      ${e.contact ? `<span class="row-sub">Επικοινωνία: ${esc(e.contact)}</span>` : ""}
+      <span class="admin-actions">${form("ev-publish", e.id, "Δημοσίευση", path)}${form("ev-reject", e.id, "Απόρριψη", path)}</span></span></div>`).join("")
+      || `<p class="row muted">Καμία νέα εκδήλωση.</p>`}</div>
+      <p class="note">Η δημοσίευση βάζει την εκδήλωση στο ημερολόγιο όπως τη γράψατε, με πηγή «Από τον διοργανωτή». Διορθώσεις: απορρίψτε και ζητήστε νέα αποστολή.</p>`;
   } else if (path === "/admin/stats") {
     body = await statsBody(db, Number(url.searchParams.get("d")) === 7 ? 7 : Number(url.searchParams.get("d")) === 90 ? 90 : 30);
   } else if (path === "/admin/tips") {
@@ -1535,7 +1565,7 @@ async function sitemap(db) {
                                         ORDER BY published_at DESC LIMIT 5000`).all();
   const results = rows.filter(indexable);
   const fixed = ["/", "/nea", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
-    ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/eidopoiiseis",
+    ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/steile-ekdilosi", "/eidopoiiseis",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`),
     ...DUTY_TOWNS.map(([n]) => `/efimeries/${slugGr(n)}`), ...WEATHER_ORDER.map((p) => `/kairos/${slugGr(p)}`)];
   const urls = [...fixed.map((p) => `<url><loc>${SITE.url}${p}</loc></url>`),
@@ -1734,6 +1764,58 @@ async function emailTip(env, tip) {
   await env.TIPS_EMAIL.send(new EmailMessage(from, env.TIPS_EMAIL_TO, raw));
 }
 
+// ---------- "Στείλτε μας εκδήλωση" ----------
+function eventFormPage(state = {}) {
+  const v = (k) => esc(state[k] || "");
+  const today = todayAthens();
+  const body = `
+    ${state.error ? `<p class="banner error">${esc(state.error)}</p>` : ""}
+    <form class="group form" method="post" action="/steile-ekdilosi">
+      <p class="prose">Σύλλογοι, δήμοι, μαγαζιά, διοργανωτές: στείλτε μας την εκδήλωσή σας και, αφού την ελέγξουμε,
+        μπαίνει δωρεάν στο ημερολόγιο του argolikes.gr.</p>
+      <label>Τίτλος<input name="title" required maxlength="120" value="${v("title")}" placeholder="π.χ. Χριστουγεννιάτικη αγορά στο Τολό"></label>
+      <label>Ημερομηνία<input type="date" name="event_date" required min="${today}" max="${addDays(today, 365)}" value="${v("event_date")}"></label>
+      <label>Ώρα <small>(προαιρετικά)</small><input name="event_time" maxlength="20" value="${v("event_time")}" placeholder="π.χ. 19:30"></label>
+      <label>Τοποθεσία<input name="place" required maxlength="100" value="${v("place")}" placeholder="π.χ. Πλατεία Συντάγματος, Ναύπλιο"></label>
+      <label>Δήμος<select name="municipality">${MUNICIPALITIES.map((m) => `<option value="${m.slug}"${state.municipality === m.slug ? " selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>
+      <label>Περιγραφή<textarea name="details" required maxlength="1200" rows="5" placeholder="Τι, για ποιους, είσοδος, πρόγραμμα">${v("details")}</textarea></label>
+      <label>Σύνδεσμος <small>(προαιρετικά)</small><input type="url" name="link" maxlength="500" value="${v("link")}" placeholder="https://"></label>
+      <label>Τηλέφωνο ή email για επικοινωνία μαζί σας <small>(δεν δημοσιεύεται)</small><input name="contact" maxlength="200" value="${v("contact")}"></label>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="primary-btn" type="submit">Αποστολή</button>
+      <p class="note">Δημοσιεύουμε τίτλο, ημερομηνία, τοποθεσία, περιγραφή και σύνδεσμο. Τα στοιχεία επικοινωνίας τα βλέπει μόνο η ομάδα μας
+        και διαγράφονται μετά από 12 μήνες. <a href="/oroi">Απόρρητο</a></p>
+    </form>`;
+  return layout({ title: "Στείλτε μας εκδήλωση", heading: "Στείλτε μας εκδήλωση", sub: "Δωρεάν στο ημερολόγιο", body, path: "/steile-ekdilosi",
+    active: "events", description: "Στείλτε την εκδήλωσή σας στην Αργολίδα και δημοσιεύεται δωρεάν στο ημερολόγιο του argolikes.gr." });
+}
+
+async function submitEvent(request, env) {
+  const f = await request.formData();
+  const get = (k, max) => String(f.get(k) || "").trim().slice(0, max);
+  const ev = { title: get("title", 120), event_date: get("event_date", 10), event_time: get("event_time", 20), place: get("place", 100),
+    municipality: get("municipality", 40), details: get("details", 1200), link: get("link", 500), contact: get("contact", 200) };
+  if (get("website", 100)) return thanksPage(); // bots fill the hidden field: pretend success
+  const today = todayAthens();
+  if (ev.title.length < 5 || ev.details.length < 20 || ev.place.length < 3) {
+    return eventFormPage({ ...ev, error: "Συμπληρώστε τίτλο, τοποθεσία και λίγα λόγια περιγραφής." });
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ev.event_date) || ev.event_date < today || ev.event_date > addDays(today, 365)) {
+    return eventFormPage({ ...ev, error: "Διαλέξτε ημερομηνία από σήμερα και μετά." });
+  }
+  if (!MUN_BY_SLUG[ev.municipality]) ev.municipality = MUNICIPALITIES[0].slug;
+  if (ev.link && !/^https?:\/\//i.test(ev.link)) ev.link = "";
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${today}|${ip}`));
+  const ipHash = [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const { results } = await env.DB.prepare("SELECT COUNT(*) AS n FROM event_submissions WHERE ip_hash = ?").bind(ipHash).all();
+  if ((results[0]?.n || 0) >= 5) return eventFormPage({ ...ev, error: "Έχετε στείλει αρκετές εκδηλώσεις σήμερα. Δοκιμάστε αύριο." });
+  await env.DB.prepare(`INSERT INTO event_submissions (created_at, title, event_date, event_time, place, municipality, details, link, contact, ip_hash)
+                        VALUES (?,?,?,?,?,?,?,?,?,?)`)
+    .bind(new Date().toISOString(), ev.title, ev.event_date, ev.event_time, ev.place, ev.municipality, ev.details, ev.link, ev.contact, ipHash).run();
+  return thanksPage();
+}
+
 function thanksPage() {
   return layout({ title: "Ευχαριστούμε", heading: "Ευχαριστούμε!", sub: "Λάβαμε το μήνυμά σας",
     body: `<p class="empty">Θα το ελέγξουμε σύντομα. <a href="/">Αρχική ›</a></p>` });
@@ -1758,7 +1840,7 @@ function storyUrl(a) {
 }
 
 // Our own items (earthquakes, frost) have a page here; news goes straight to the original article.
-const OWN_SOURCES = ["emsc", "open-meteo"];
+const OWN_SOURCES = ["emsc", "open-meteo", "reader"];
 // What Google may index: our own items and summaries of public-authority announcements.
 // Summaries of other news sites stay out of search (their reporting, their ranking).
 const OFFICIAL_RE = /^(Δήμος|Π\.Ε\.|ΔΕΥΑ|Δ\/νση|Επιμελητήριο)/;
@@ -1800,8 +1882,9 @@ function meta(a) {
 
 function sourceLine(a) {
   return `<div class="src">
-    <span>${esc(a.source_name)} · <span class="ai">Περίληψη ΤΝ</span></span>
-    <a href="${safeUrl(a.url)}" rel="noopener" target="_blank">Διαβάστε στην πηγή ↗</a>
+    <span>${esc(a.source_name)}${a.source === "reader" ? "" : ` · <span class="ai">Περίληψη ΤΝ</span>`}</span>
+    ${a.source === "reader" ? (a.url.startsWith(SITE.url) ? "" : `<a href="${safeUrl(a.url)}" rel="noopener nofollow" target="_blank">Σελίδα της εκδήλωσης ↗</a>`)
+      : `<a href="${safeUrl(a.url)}" rel="noopener" target="_blank">Διαβάστε στην πηγή ↗</a>`}
   </div>`;
 }
 
@@ -2032,10 +2115,9 @@ function eventsCalendar(events, today, shows = [], names = "") {
   const showRow = (g) => {
     const v = byVenue[g.venue] || { name: g.venue, town: "" };
     const [icon, kind] = SHOW_KINDS[g.kind] || SHOW_KINDS.other;
-    return `<a class="row row-link" href="${showHref(g.venue, g.title)}">
-      <span class="ev-icon" aria-hidden="true">${icon}</span>
-      <span class="row-main"><span class="row-title">${esc(g.title)}</span>
-        <span class="row-sub">${esc(kind)} · ${esc(v.name)} · ${esc(g.times.join(", "))}</span></span><span class="chev">›</span></a>`;
+    return `<a class="ev-line" href="${showHref(g.venue, g.title)}">
+      <span class="ev-icon" aria-hidden="true">${icon}</span><span class="ev-t">${esc(g.title)}</span>
+      <span class="ev-w">${esc(g.times.join(", "))} · ${esc(v.name)}</span></a>`;
   };
   return `<h2 class="section-head"><a href="/ekdiloseis">Ημερολόγιο ›</a></h2>
   <div class="ev-box">
@@ -2055,15 +2137,13 @@ function eventsCalendar(events, today, shows = [], names = "") {
     return `<div class="ev-list" data-day="${d}"${d === first ? "" : " hidden"}>
     <p class="ev-list-h">${esc(label(d))}</p>
     ${!ev.length && !sh.length ? `<p class="row muted">Τίποτα προγραμματισμένο τις επόμενες δύο εβδομάδες.</p>` : ""}
-    ${ev.slice(0, 2).map((e) => `<a class="row row-link" href="${storyHref(e)}"${linkAttrs(e)}>
-      <span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span>
-      <span class="row-main"><span class="row-title">${esc(e.title)}</span>
-        <span class="row-sub">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")}</span></span><span class="chev">›</span></a>`).join("")}
-    ${ev.length > 2 ? `<a class="row row-link more-row" href="/ekdiloseis"><span class="row-main"><span class="row-title">+${ev.length - 2} ακόμη εκδηλώσεις</span></span><span class="chev">›</span></a>` : ""}
-    ${sh.slice(0, 3).map(showRow).join("")}
-    ${sh.length > 3 ? `<a class="row row-link more-row" href="/sinema"><span class="row-main"><span class="row-title">+${sh.length - 3} ακόμη σε σινεμά &amp; θέατρο</span></span><span class="chev">›</span></a>` : ""}
+    ${ev.map((e) => `<a class="ev-line" href="${storyHref(e)}"${linkAttrs(e)}>
+      <span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span><span class="ev-t">${esc(e.title)}</span>
+      <span class="ev-w">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")}</span></a>`).join("")}
+    ${sh.map(showRow).join("")}
   </div>`;
   }).join("")}
+  <a class="ev-add" href="/steile-ekdilosi">＋ Στείλτε μας εκδήλωση</a>
   </div>
   <script>(function(){var c=document.querySelector(".ev-cal");c.addEventListener("click",function(ev){var b=ev.target.closest(".ev-day.has");if(!b)return;
     c.querySelectorAll(".ev-day").forEach(function(x){x.setAttribute("aria-selected",x===b)});
@@ -2178,7 +2258,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
   ${body}
   <footer class="foot">
     <p>Ειδήσεις από ${SOURCES.map((s) => `<a href="${esc(s.url)}" rel="noopener">${esc(s.name)}</a>`).join(", ")} σε δικές μας περιλήψεις, με σύνδεσμο στο πρωτότυπο.</p>
-    <p><a href="/steile">Στείλτε μας είδηση</a> · <a href="/eidopoiiseis">Ειδοποιήσεις</a> · <a href="/kat">Αρχείο</a> ·
+    <p><a href="/steile">Στείλτε μας είδηση</a> · <a href="/steile-ekdilosi">Στείλτε μας εκδήλωση</a> · <a href="/eidopoiiseis">Ειδοποιήσεις</a> · <a href="/kat">Αρχείο</a> ·
       <a href="/evdomada">Η εβδομάδα</a> · <a href="/xrisima">Χρήσιμα</a> · <a href="/xartis">Χάρτης</a> · <a href="/odigos">Οδηγός</a> ·
       <a href="/dimos">Δήμοι</a> · <a href="/kairos">Καιρός</a> · <a href="/oroi">Πληροφορίες</a></p>
     <p>Φαρμακεία: Φαρμακευτικός Σύλλογος Αργολίδας · Καιρός: Open-Meteo · <a href="/oroi">Όροι &amp; απόρρητο</a></p>
