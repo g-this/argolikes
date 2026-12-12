@@ -111,6 +111,23 @@ CREATE TABLE IF NOT EXISTS page_stats (
   PRIMARY KEY (day, kind, key)
 );
 
+-- Events sent by organisers ("Στείλτε μας εκδήλωση"); the owner publishes them from /admin/ekdiloseis.
+-- Deleted after 12 months (ingest/cleanup.py), like the other forms.
+CREATE TABLE IF NOT EXISTS event_submissions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at    TEXT NOT NULL,
+  title         TEXT NOT NULL,
+  event_date    TEXT NOT NULL,             -- YYYY-MM-DD
+  event_time    TEXT,
+  place         TEXT NOT NULL,
+  municipality  TEXT NOT NULL,
+  details       TEXT NOT NULL,
+  link          TEXT,
+  contact       TEXT,
+  ip_hash       TEXT,                      -- daily-salted hash, only for the per-day limit
+  status        TEXT NOT NULL DEFAULT 'new' -- 'new' | 'published' | 'rejected'
+);
+
 -- "Στείλτε μας είδηση" form. Read with: npx wrangler d1 execute argolida-news --remote --file=dev/tips.sql
 CREATE TABLE IF NOT EXISTS tips (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -269,3 +286,10 @@ CREATE TABLE IF NOT EXISTS mountains (
   data     TEXT NOT NULL,
   updated  TEXT NOT NULL
 );
+
+-- fix-31: news sites now give only events and alerts; hide their other stories already published,
+-- and the police reports from Google News. Reversible: status back to 'published'.
+UPDATE articles SET status = 'skipped', skip_reason = 'news_site_not_event'
+  WHERE status = 'published'
+    AND source IN ('argolika', 'anagnostis', 'argolikeseidhseis', 'argolida24', 'argolidaplanet', 'argonafplia', 'gnews-police')
+    AND (category IS NULL OR category NOT IN ('Εκδηλώσεις', 'Έκτακτο'));

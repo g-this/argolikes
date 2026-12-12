@@ -29,18 +29,21 @@ def gnews(terms: list[str], when: str) -> str:
 SOURCES = [
     {
         "key": "argolika",
+        "only_categories": ["Εκδηλώσεις", "Έκτακτο"],   # news sites: only events (and alerts, for safety)
         "name": "argolika.gr",
         "feed": "https://argolika.gr/feed/",
         "full_text_in_feed": True,   # content:encoded has the article body
     },
     {
         "key": "anagnostis",
+        "only_categories": ["Εκδηλώσεις", "Έκτακτο"],   # news sites: only events (and alerts, for safety)
         "name": "anagnostis.org",
         "feed": "https://anagnostis.org/feed/",
         "full_text_in_feed": False,  # excerpt only -> fetch the article page
     },
     {
         "key": "argolikeseidhseis",
+        "only_categories": ["Εκδηλώσεις", "Έκτακτο"],   # news sites: only events (and alerts, for safety)
         "name": "argolikeseidhseis.gr",
         # Blogger feed; redirect=false avoids the FeedBurner redirect.
         "feed": "https://www.argolikeseidhseis.gr/feeds/posts/default?alt=rss&redirect=false&max-results=25",
@@ -50,6 +53,7 @@ SOURCES = [
     # Αγγελίες (20), Εκκλησιαστικά (35) or the Argosaronic islands.
     {
         "key": "argolida24",
+        "only_categories": ["Εκδηλώσεις", "Έκτακτο"],   # news sites: only events (and alerts, for safety)
         "name": "argolida24.gr",
         "wp_api": ["https://argolida24.gr/wp-json/wp/v2/posts?categories=6,7,8,9,10,21,29,2,34"],
         "full_text_in_feed": True,
@@ -57,12 +61,14 @@ SOURCES = [
     # News categories only: no job ads, small ads, national news or live/TV posts.
     {
         "key": "argolidaplanet",
+        "only_categories": ["Εκδηλώσεις", "Έκτακτο"],   # news sites: only events (and alerts, for safety)
         "name": "argolidaplanet.com",
         "wp_api": ["https://argolidaplanet.com/wp-json/wp/v2/posts?categories=40,1028,1083,48,529,46"],
         "full_text_in_feed": True,
     },
     {   # Blogger feed, like argolikeseidhseis
         "key": "argonafplia",
+        "only_categories": ["Εκδηλώσεις", "Έκτακτο"],   # news sites: only events (and alerts, for safety)
         "name": "argonafplia.gr",
         "feed": "https://www.argonafplia.gr/feeds/posts/default?alt=rss&redirect=false&max-results=25",
         "full_text_in_feed": True,
@@ -104,16 +110,6 @@ SOURCES = [
         "allow_short_text": True,
         "low_priority": True,
         "only_categories": ["Αιτήσεις & Προσλήψεις"],
-    },
-    # Police and accident reports for Argolida.
-    {
-        "key": "gnews-police",
-        "name": "Google News",
-        "feed": gnews(["συνελήφθη", "συνελήφθησαν", "σύλληψη", "τροχαίο", "Αστυνομικής Διεύθυνσης Αργολίδας", "λιμενικό"], "3d"),
-        "full_text_in_feed": True,
-        "allow_short_text": True,
-        "low_priority": True,
-        "only_categories": ["Αστυνομικά & Ατυχήματα", "Έκτακτο"],
     },
     # Official sites (public bodies) through their WordPress API. Only news-type categories:
     # no council invitations, tenders or the mayor's opinion articles.

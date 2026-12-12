@@ -610,3 +610,16 @@ ul.todo li { margin: 2px 0; }
 .stat-row .row-main { gap: 4px; }
 .stat-bar { display: block; height: 6px; border-radius: 3px; background: var(--tint); opacity: .7; min-width: 2px; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; }
+
+/* fix-31: compact calendar lines, event form */
+.ev-line { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 14px;
+  color: inherit; text-decoration: none; border-top: 1px solid var(--sep, rgba(60,60,67,.12)); font-size: 15px; }
+.ev-line:first-of-type { border-top: 0; }
+.ev-line .ev-icon { font-size: 16px; }
+.ev-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.ev-w { color: var(--label-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42vw; }
+.ev-box .ev-list-h { margin: 8px 14px 2px; }
+.ev-add { display: block; padding: 10px 14px 12px; text-align: center; color: var(--tint); font-weight: 600; font-size: 15px;
+  text-decoration: none; border-top: 1px solid var(--sep, rgba(60,60,67,.12)); }
+.form select { font: inherit; font-size: 16px; font-weight: 400; color: var(--label); background: var(--fill);
+  border: 0; border-radius: 10px; padding: 11px 12px; width: 100%; }

@@ -500,7 +500,18 @@ class Cleanup(unittest.TestCase):
             def query(s, sql, params=None): calls.append((sql, params))
         cleanup.run(DB(), datetime(2026, 12, 9, tzinfo=timezone.utc))
         self.assertEqual(calls, [("DELETE FROM tips WHERE created_at < ?", ["2025-12-09T00:00:00Z"]),
-                                 ("DELETE FROM business_leads WHERE created_at < ?", ["2025-12-09T00:00:00Z"])])
+                                 ("DELETE FROM business_leads WHERE created_at < ?", ["2025-12-09T00:00:00Z"]),
+                                 ("DELETE FROM event_submissions WHERE created_at < ?", ["2025-12-09T00:00:00Z"])])
+
+
+class NewsSitesOnlyEvents(unittest.TestCase):
+    def test_news_sites_give_only_events_and_alerts_and_no_police_feed(self):
+        import config
+        by_key = {s["key"]: s for s in config.SOURCES}
+        for k in ("argolika", "anagnostis", "argolikeseidhseis", "argolida24", "argolidaplanet", "argonafplia"):
+            self.assertEqual(by_key[k]["only_categories"], ["Εκδηλώσεις", "Έκτακτο"], k)
+        self.assertNotIn("gnews-police", by_key)
+        self.assertNotIn("only_categories", by_key["argos-gov"])  # official sources keep everything
 
 
 class OwnerAlerts(unittest.TestCase):
