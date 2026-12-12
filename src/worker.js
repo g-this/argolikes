@@ -36,7 +36,8 @@ const OLD_SLUG = {
 const CAT_BY_SLUG = Object.fromEntries(Object.entries(CAT_SLUG).map(([c, s]) => [s, c]));
 const PAGE_SIZE = 20;
 // Push services browsers use; subscriptions to any other host are refused.
-const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/,
+// Push services browsers use. Newer Chrome sends through jmtNN.google.com instead of fcm.googleapis.com.
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^jmt\d+\.google\.com$/, /\.push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/,
   /\.notify\.windows\.com$/, /^android\.googleapis\.com$/];
 let BEACON = ""; // Cloudflare Web Analytics token (wrangler var CF_BEACON_TOKEN), set per request
 const ALERT = "Έκτακτο";
