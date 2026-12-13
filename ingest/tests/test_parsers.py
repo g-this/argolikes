@@ -493,7 +493,7 @@ class PushTopics(unittest.TestCase):
         self.assertEqual(calls, ["https://fcm.googleapis.com/b"])
         self.assertEqual(db.msgs[0][:4], ("epidomata", "Επιδόματα & προθεσμίες: 2 νέα",
                                           "Άνοιξε η πλατφόρμα για το επίδομα θέρμανσης (έως 15/12) · Πληρωμή επιδόματος παιδιού",
-                                          "/ektakta#epidomata"))
+                                          "/epidomata"))
 
     def test_outages_in_the_morning(self):
         rows = {"subs": self.SUBS, "outages": [{"label": "Άργος"}, {"label": "Άργος"}, {"label": "Κρανίδι"}]}
