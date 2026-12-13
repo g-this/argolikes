@@ -147,6 +147,7 @@ async function handle(request, env) {
     }
     if (path === "/ekdiloseis") return html(await eventsPage(env.DB, MUN_BY_SLUG[url.searchParams.get("dimos")] || null));
     if (path === "/ektakta") return html(await alertsPage(env.DB));
+    if (path === "/epidomata") return html(await benefitsPage(env.DB));
     if (path === "/nea") return html(await newsPage(env.DB));
     if (path.startsWith("/ics/")) return await eventIcs(env.DB, decodeURIComponent(path.slice(5)));
     if (path === "/kat") return html(categoriesPage());
@@ -895,7 +896,7 @@ function alertsSwitch(current) {
   return `<nav class="chips seg" aria-label="Έκτακτα">
     <a class="chip" href="/ektakta"${current === "ektakta" ? ' aria-current="page"' : ""}>⚠️ Έκτακτα &amp; σεισμοί</a>
     <a class="chip" href="/diakopes"${current === "diakopes" ? ' aria-current="page"' : ""}>⚡ Νερό &amp; ρεύμα</a>
-    <a class="chip" href="/ektakta#epidomata">📋 Επιδόματα</a></nav>`;
+    <a class="chip" href="/epidomata"${current === "epidomata" ? ' aria-current="page"' : ""}>📋 Επιδόματα</a></nav>`;
 }
 
 async function alertsPage(db) {
@@ -903,17 +904,12 @@ async function alertsPage(db) {
   const since30 = new Date(Date.now() - 30 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
   const since7 = new Date(Date.now() - 7 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
   const today = todayAthens();
-  const since60 = new Date(Date.now() - 60 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const [active, earlier, quakes, benefits] = await Promise.all([
+  const [active, earlier, quakes] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category = ? AND published_at >= ?
                 ORDER BY published_at DESC`).bind(ALERT, since24).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category = ? AND published_at >= ? AND published_at < ?
                 ORDER BY published_at DESC LIMIT 20`).bind(ALERT, since30, since24).all(),
     db.prepare("SELECT * FROM quakes WHERE time >= ? ORDER BY time DESC LIMIT 20").bind(since7).all(),
-    // Open deadlines first (nearest on top), then recent announcements without one; past deadlines drop out.
-    db.prepare(`SELECT a.*, d.deadline FROM articles a LEFT JOIN deadlines d ON d.article_id = a.id
-                WHERE a.status = 'published' AND a.category = ? AND a.published_at >= ? AND (d.deadline IS NULL OR d.deadline >= ?)
-                ORDER BY d.deadline IS NULL, d.deadline, a.published_at DESC LIMIT 12`).bind(BENEFITS, since60, today).all(),
   ]);
   const body = `
     ${alertsSwitch("ektakta")}
@@ -929,15 +925,8 @@ async function alertsPage(db) {
       : `<p class="row muted">Κανένας σεισμός μεγέθους 2,5+ σε απόσταση έως 150 χλμ.</p>`}</div>
     <p class="note">Πηγή: <a href="https://www.seismicportal.eu/" rel="noopener">EMSC</a>. Αυτόματα, αρχικά στοιχεία.</p>
 
-    <h2 class="section-head" id="epidomata">Επιδόματα &amp; προθεσμίες</h2>
-    ${upcomingDeadlines(today).length ? `<div class="group">${upcomingDeadlines(today).map((d) => `<a class="row row-link" href="${safeUrl(d.url)}" rel="noopener" target="_blank">
-      <span class="row-main"><span class="row-kicker"><b class="due${d.date <= addDays(today, 3) ? " soon" : ""}">${d.kind === "πληρωμή" ? "" : "έως "}${esc(longDate(d.date))}</b> · ${esc(d.kind)}</span>
-        <span class="row-title">${esc(d.title)}</span><span class="row-sub">${esc(d.sub)}</span></span><span class="chev">↗</span></a>`).join("")}</div>` : ""}
-    <div class="group">${benefits.results.map((a) => `<a class="row row-link" href="${storyHref(a)}"${linkAttrs(a)}>
-      <span class="row-main"><span class="row-kicker">${esc(a.source_name)}${a.deadline ? ` · <b class="due${a.deadline <= addDays(today, 3) ? " soon" : ""}">έως ${esc(longDate(a.deadline))}</b>` : ""}</span>
-        <span class="row-title">${esc(a.title)}</span><span class="row-sub">${esc(abstract(a.summary))}</span></span><span class="chev">›</span></a>`).join("")
-      || `<p class="row muted">Καμία ανοιχτή προθεσμία αυτή τη στιγμή.</p>`}</div>
-    <p class="note">Μόνο από ΑΑΔΕ και ΟΠΕΚΑ: πλατφόρμες που ανοίγουν, πληρωμές επιδομάτων, προθεσμίες. <a href="/eidopoiiseis">Ειδοποίηση στο κινητό ›</a></p>
+    <a class="strip strip-teal" id="epidomata" href="/epidomata"><span class="strip-icon">📋</span>
+      <span class="strip-text">Επιδόματα, συντάξεις &amp; προθεσμίες<small>Πληρωμές, πλατφόρμες που ανοίγουν, προθεσμίες</small></span><span class="chev">›</span></a>
 
     ${earlier.results.length ? `<h2 class="section-head">Προηγούμενα έκτακτα (30 ημέρες)</h2>
       <div class="feed">${earlier.results.map(card).join("")}</div>` : ""}
@@ -953,6 +942,44 @@ async function alertsPage(db) {
       <span class="badge-num">${e.phone}</span></a>`).join("")}</div>`;
   return layout({ title: "Έκτακτα", heading: "Έκτακτα", sub: "Σεισμοί, πυρκαγιές, 112, κλειστοί δρόμοι", body,
     path: "/ektakta", active: "alerts" });
+}
+
+// ---------- Επιδόματα ----------
+async function benefitsPage(db) {
+  const today = todayAthens();
+  const since60 = new Date(Date.now() - 60 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
+  // Open deadlines first (nearest on top), then recent announcements without one; past deadlines drop out.
+  const { results } = await db.prepare(`SELECT a.*, d.deadline FROM articles a LEFT JOIN deadlines d ON d.article_id = a.id
+                WHERE a.status = 'published' AND a.category = ? AND a.published_at >= ? AND (d.deadline IS NULL OR d.deadline >= ?)
+                ORDER BY d.deadline IS NULL, d.deadline, a.published_at DESC LIMIT 30`).bind(BENEFITS, since60, today).all();
+  const fixed = upcomingDeadlines(today);
+  const due = (date, kind) => `<b class="due${date <= addDays(today, 3) ? " soon" : ""}">${kind === "πληρωμή" ? "" : "έως "}${esc(longDate(date))}</b>`;
+  const fixedRow = (d) => `<a class="row row-link" href="${safeUrl(d.url)}" rel="noopener" target="_blank">
+      <span class="row-main"><span class="row-kicker">${due(d.date, d.kind)}</span>
+        <span class="row-title">${esc(d.title)}</span><span class="row-sub">${esc(d.sub)}</span></span><span class="chev">↗</span></a>`;
+  const payments = fixed.filter((d) => d.kind === "πληρωμή");
+  const deadlines = fixed.filter((d) => d.kind !== "πληρωμή");
+  const body = `
+    ${alertsSwitch("epidomata")}
+    <a class="strip" href="/eidopoiiseis"><span class="strip-icon">🔔</span>
+      <span class="strip-text">Ειδοποίηση στο κινητό για επιδόματα<small>Κάθε μέρα στις 12:00, μόνο όταν υπάρχει κάτι νέο</small></span><span class="chev">›</span></a>
+
+    <h2 class="section-head">💶 Πληρωμές</h2>
+    ${payments.length ? `<div class="group">${payments.map(fixedRow).join("")}</div>` : `<p class="note">Καμία γνωστή πληρωμή τους επόμενους δύο μήνες.</p>`}
+
+    <h2 class="section-head">⏳ Προθεσμίες</h2>
+    ${deadlines.length ? `<div class="group">${deadlines.map(fixedRow).join("")}</div>` : `<p class="note">Καμία γνωστή προθεσμία τους επόμενους δύο μήνες.</p>`}
+
+    <h2 class="section-head">📢 Νέες ανακοινώσεις</h2>
+    <div class="group">${results.map((a) => `<a class="row row-link" href="${storyHref(a)}"${linkAttrs(a)}>
+      <span class="row-main"><span class="row-kicker">${esc(a.source_name)}${a.deadline ? ` · ${due(a.deadline)}` : ""}</span>
+        <span class="row-title">${esc(a.title)}</span><span class="row-sub">${esc(abstract(a.summary))}</span></span><span class="chev">›</span></a>`).join("")
+      || `<p class="row muted">Καμία νέα ανακοίνωση τις τελευταίες 60 ημέρες.</p>`}</div>
+    <p class="note">Πληρωμές και προθεσμίες: από τις ανακοινώσεις e-ΕΦΚΑ, ΟΠΕΚΑ, ΔΥΠΑ και ΑΑΔΕ, για τους επόμενους δύο μήνες.
+      Νέες ανακοινώσεις: ΑΑΔΕ, ΟΠΕΚΑ και σελίδες gov.gr (π.χ. Σπίτι μου, Market Pass). Ελέγχετε πάντα στην επίσημη σελίδα πριν κάνετε αίτηση.</p>`;
+  return layout({ title: "Επιδόματα, συντάξεις & προθεσμίες", heading: "Επιδόματα", sub: "Πληρωμές, συντάξεις, προθεσμίες", body,
+    path: "/epidomata", active: "alerts",
+    description: "Πότε πληρώνονται συντάξεις, επιδόματα ΟΠΕΚΑ και δώρο Χριστουγέννων, προθεσμίες ΑΑΔΕ και νέες πλατφόρμες όπως Σπίτι μου." });
 }
 
 // ---------- Η εβδομάδα ----------
@@ -1446,8 +1473,8 @@ function deadlineItems(today, announced = []) {
 function deadlineStrip(today, announced) {
   const items = deadlineItems(today, announced);
   if (!items.length) return "";
-  const line = (d) => `${d.title}: ${d.kind === "πληρωμή" && !d.title.startsWith("Τέλη") ? "" : "έως "}${dm(d.date)}`;
-  return `<a class="strip strip-teal" href="/ektakta#epidomata"><span class="strip-icon">📅</span>
+  const line = (d) => `${d.title}: ${d.kind === "πληρωμή" ? "" : "έως "}${dm(d.date)}`;
+  return `<a class="strip strip-teal" href="/epidomata"><span class="strip-icon">📅</span>
     <span class="strip-text">Προθεσμίες &amp; πληρωμές${items.slice(0, 2).map((d) => `<small>${esc(line(d))}</small>`).join("")}</span><span class="chev">›</span></a>`;
 }
 
@@ -1714,7 +1741,7 @@ async function sitemap(db) {
   const { results: rows } = await db.prepare(`SELECT id, published_at, source, source_name FROM articles WHERE status = 'published'
                                         ORDER BY published_at DESC LIMIT 5000`).all();
   const results = rows.filter(indexable);
-  const fixed = ["/", "/nea", "/ypaithros", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
+  const fixed = ["/", "/nea", "/epidomata", "/ypaithros", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
     ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/steile-ekdilosi", "/eidopoiiseis",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`),
     ...DUTY_TOWNS.map(([n]) => `/efimeries/${slugGr(n)}`), ...WEATHER_ORDER.map((p) => `/kairos/${slugGr(p)}`)];

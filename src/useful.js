@@ -113,17 +113,28 @@ export const FERRIES = {
 };
 
 // ---------- Προθεσμίες & πληρωμές (σταθερό ημερολόγιο) ----------
+// kind "πληρωμή" = money people receive; anything people must do or pay by a date is a "προθεσμία"/"δήλωση".
 // Known dates from ΑΑΔΕ decisions; each shows once it falls before the end of the month two months ahead
 // (from 13/12: everything until end of February) and drops out after its date. Announcements without a fixed
 // calendar (new platforms, ΟΠΕΚΑ payments) come from the ingest into the deadlines table.
 export const DEADLINES = [
+  { date: "2026-12-18", kind: "πληρωμή", title: "Δώρο Χριστουγέννων ανέργων (ΔΥΠΑ)",
+    sub: "Από 18/12 στην κάρτα του επιδόματος ανεργίας, χωρίς αίτηση· από 21/12 προπληρωμή επιδομάτων", url: "https://www.dypa.gov.gr/" },
+  { date: "2026-12-21", kind: "προθεσμία", title: "Δώρο Χριστουγέννων εργαζομένων",
+    sub: "Οι εργοδότες του ιδιωτικού τομέα το πληρώνουν έως 21/12", url: "https://www.gov.gr/" },
+  { date: "2026-12-22", kind: "πληρωμή", title: "ΟΠΕΚΑ: επίδομα παιδιού (ΣΤ΄ δόση), Ελάχιστο Εγγυημένο, ενοίκιο, προνοιακά",
+    sub: "Στα ΑΤΜ από το απόγευμα της 21/12", url: "https://opeka.gov.gr/" },
+  { date: "2026-12-22", kind: "πληρωμή", title: "Συντάξεις Ιανουαρίου: ΟΑΕΕ, ΟΓΑ, ΕΤΑΑ, νέες από 2017, επικουρικές ιδιωτικού",
+    sub: "Με την αύξηση του 2027· στα ΑΤΜ από το απόγευμα της προηγούμενης εργάσιμης", url: "https://www.efka.gov.gr/" },
+  { date: "2026-12-24", kind: "πληρωμή", title: "Συντάξεις Ιανουαρίου: ΙΚΑ, ΝΑΤ, τράπεζες, ΔΕΗ, ΟΤΕ, Δημόσιο",
+    sub: "Στα ΑΤΜ από το απόγευμα της 23/12", url: "https://www.efka.gov.gr/" },
   { date: "2026-12-23", kind: "πληρωμή", title: "Επίδομα θέρμανσης: προκαταβολή",
     sub: "Πίστωση στους δικαιούχους που έκαναν αίτηση στο myΘέρμανση", url: "https://www.aade.gr/" },
-  { date: "2026-12-31", kind: "πληρωμή", title: "Τέλη κυκλοφορίας 2027",
+  { date: "2026-12-31", kind: "προθεσμία", title: "Τέλη κυκλοφορίας 2027",
     sub: "Πληρωμή μέσω myCAR· από Ιανουάριο πρόστιμο", url: "https://www.aade.gr/teli-kykloforias-horis-kodikoys-taxisnet" },
   { date: "2027-01-31", kind: "δήλωση", title: "Δήλωση Ε9",
     sub: "Για ακίνητα που αποκτήσατε ή μεταβιβάσατε το 2026", url: "https://www.aade.gr/" },
-  { date: "2027-02-26", kind: "πληρωμή", title: "ΕΝΦΙΑ 2026: τελευταία δόση",
+  { date: "2027-02-26", kind: "προθεσμία", title: "ΕΝΦΙΑ 2026: τελευταία δόση",
     sub: "Για όσους πληρώνουν σε 12 δόσεις", url: "https://www.aade.gr/" },
   { date: "2027-04-29", kind: "δήλωση", title: "Επίδομα θέρμανσης: καταχώριση αποδείξεων",
     sub: "Καυσόξυλα, πέλετ και λοιπά καύσιμα (όχι πετρέλαιο και ρεύμα)", url: "https://www.aade.gr/" },

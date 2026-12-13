@@ -149,7 +149,7 @@ def daily_message(db, topic: str, today: str):
         def line(r):
             d = r.get("deadline")
             return f"{r['title']} (έως {int(d[8:10])}/{int(d[5:7])})" if d else r["title"]
-        return f"Επιδόματα & προθεσμίες: {len(rows)} νέ{'ο' if len(rows) == 1 else 'α'}", " · ".join(line(r) for r in rows[:2]), "/ektakta#epidomata"
+        return f"Επιδόματα & προθεσμίες: {len(rows)} νέ{'ο' if len(rows) == 1 else 'α'}", " · ".join(line(r) for r in rows[:2]), "/epidomata"
     if topic == "nea":
         hidden = [ALERT_CATEGORY, OUTAGE_CATEGORY, *QUIET_CATEGORIES]
         start = datetime.fromisoformat(today).replace(tzinfo=ATHENS).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

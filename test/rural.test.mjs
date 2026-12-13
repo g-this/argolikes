@@ -24,7 +24,7 @@ test("hare closes after 10/1; everything closes after 28/2 on the mainland", () 
 
 test("deadlines: upcoming only, nearest first, shown from their start date", () => {
   const d = upcomingDeadlines("2026-12-13");
-  assert.equal(d[0].date, "2026-12-23");
+  assert.equal(d[0].date, "2026-12-18");
   assert.ok(d.every((x) => x.date >= "2026-12-13"));
   assert.ok(d.some((x) => x.title.startsWith("Τέλη κυκλοφορίας")));
   assert.ok(!upcomingDeadlines("2027-01-05").some((x) => x.title.startsWith("Τέλη κυκλοφορίας")));
@@ -32,6 +32,14 @@ test("deadlines: upcoming only, nearest first, shown from their start date", () 
 
 test("deadlines window: everything due until the end of the month two months ahead", () => {
   const d = upcomingDeadlines("2026-12-13").map((x) => x.date);
-  assert.deepEqual(d, ["2026-12-23", "2026-12-31", "2027-01-31", "2027-02-26"]);
+  assert.deepEqual(d, ["2026-12-18", "2026-12-21", "2026-12-22", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-31", "2027-01-31", "2027-02-26"]);
   assert.ok(upcomingDeadlines("2027-02-27").some((x) => x.date === "2027-04-29"));
+});
+
+test("Christmas payments: pensions 22/12 and 24/12, ΟΠΕΚΑ 22/12, δώρο", () => {
+  const d = upcomingDeadlines("2026-12-13");
+  assert.ok(d.some((x) => x.date === "2026-12-22" && x.title.startsWith("Συντάξεις")));
+  assert.ok(d.some((x) => x.date === "2026-12-24" && x.title.startsWith("Συντάξεις")));
+  assert.ok(d.some((x) => x.date === "2026-12-22" && x.title.startsWith("ΟΠΕΚΑ")));
+  assert.ok(d.some((x) => x.title.startsWith("Δώρο Χριστουγέννων")));
 });
