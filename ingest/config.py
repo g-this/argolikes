@@ -138,7 +138,7 @@ SOURCES = [
         "name": "Google News",
         "feed": ("https://news.google.com/rss/search?q=" + __import__("urllib.parse").parse.quote(
             '("ημερομηνία εκλογών" OR "προκήρυξη εκλογών" OR "κλειστά τα σχολεία" OR "λήξη μαθημάτων" '
-            'OR "έκτακτη αργία" OR "πρόγραμμα Πανελλαδικών") when:2d') + "&hl=el&gl=GR&ceid=GR:el"),
+            'OR "έκτακτη αργία" OR "πρόγραμμα Πανελλαδικών" OR "ανοιχτά τα καταστήματα την Κυριακή") when:2d') + "&hl=el&gl=GR&ceid=GR:el"),
         "full_text_in_feed": True,
         "allow_short_text": True,
         "national": True,

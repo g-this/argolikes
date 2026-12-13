@@ -116,7 +116,8 @@ You receive one article from another news site. Return JSON only.
    calendar_date / calendar_title: only when the article ANNOUNCES the date of something that changes
    everyone's calendar in Greece or in Argolida: elections (βουλευτικές, ευρωεκλογές, αυτοδιοικητικές), an
    extra public or school holiday, schools closed (nationwide or in Argolida, e.g. as polling stations or for
-   bad weather), the official end of lessons or start of Panhellenic exams. calendar_date = that day as
+   bad weather), shops open on a Sunday (e.g. first Sunday of the summer sales, or a Sunday set by the
+   Εμπορικός Σύλλογος of Άργος or Ναύπλιο), the official end of lessons or start of Panhellenic exams. calendar_date = that day as
    YYYY-MM-DD (the first day if it lasts several days); calendar_title = a short label of at most 6 words in
    Greek, e.g. "Βουλευτικές εκλογές", "Κλειστά τα σχολεία στο Άργος". Speculation, polls or rumours about a
    possible date do not count. Otherwise both "".

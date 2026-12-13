@@ -844,7 +844,7 @@ async function eventsPage(db, mun) {
 
 // ---------- Ημερολόγιο χρονιάς ----------
 // Twelve months from the current one: public holidays, feasts with namedays, school dates and our events.
-const CAL_ICON = { argia: "🔴", sxoleio: "🎒", topiki: "📍", giorti: "⛪", allo: "🕐", news: "📢" };
+const CAL_ICON = { argia: "🔴", sxoleio: "🎒", topiki: "📍", magazia: "🛍️", giorti: "⛪", allo: "🕐", news: "📢" };
 async function yearCalendarPage(db) {
   const today = todayAthens();
   const [y0, m0] = today.split("-").map(Number);
@@ -866,7 +866,11 @@ async function yearCalendarPage(db) {
                                                     JOIN articles a ON a.id = c.article_id
                                                     WHERE c.date >= ? AND c.date <= ? ORDER BY c.date, a.published_at`).bind(today, end).all();
   const seenNews = new Set();
-  const entries = [...calendarEntries(start, end), ...announced.filter((c) => {
+  // Shop Sundays: use the hours announced for the season (Χρήσιμα › Ωράριο εορτών) when we have them.
+  const hours = Object.fromEntries(HOLIDAY_HOURS.days.map(([d, , h]) => [d, h]));
+  const fixedEntries = calendarEntries(start, end).map((e) => e.kind === "magazia" && hours[e.date]
+    ? { ...e, sub: e.sub.replace(/συνήθως [\d:–]+/, hours[e.date]) } : e);
+  const entries = [...fixedEntries, ...announced.filter((c) => {
     const k = c.date + plainGreek(c.title);
     return !seenNews.has(k) && seenNews.add(k);
   }).map((c) => ({ date: c.date, kind: "news", title: c.title, sub: `Ανακοίνωση · ${c.source_name}`, url: c.url }))]
