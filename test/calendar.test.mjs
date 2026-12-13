@@ -41,3 +41,21 @@ test("range is inclusive and sorted", () => {
   assert.deepEqual(e.map((x) => x.date), [...e.map((x) => x.date)].sort());
   assert.ok(find(e, "2026-12-25", /Χριστούγεννα/));
 });
+
+import { namedaysOn } from "../src/calendar.js";
+
+test("full nameday calendar: fixed, Easter-relative and Αγίου Γεωργίου", () => {
+  assert.ok(namedaysOn("2027-01-01").includes("Βασίλειος"));
+  assert.ok(namedaysOn("2027-12-06").includes("Νικόλαος"));
+  assert.ok(namedaysOn("2027-05-02").includes("Αναστάσιος"), "Easter");
+  assert.ok(namedaysOn("2027-05-09").includes("Θωμάς"), "Sunday of Thomas");
+  assert.ok(namedaysOn("2027-05-03").includes("Γεώργιος"), "George moves to Easter Monday in 2027");
+  assert.ok(!namedaysOn("2027-04-23").includes("Γεώργιος"));
+  assert.ok(namedaysOn("2028-04-23").includes("Γεώργιος"), "Easter 2028 is 16/4, so 23/4 stays");
+});
+
+test("local feasts of Argolida", () => {
+  const e = calendarEntries("2027-01-01", "2027-12-31");
+  assert.equal(find(e, "2027-05-03", /Άργος/)?.kind, "topiki");
+  assert.equal(find(e, "2027-02-01", /Ναύπλιο/)?.kind, "topiki");
+});

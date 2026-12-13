@@ -1,6 +1,6 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
-import { calendarEntries, schoolClosed } from "./calendar.js";
+import { calendarEntries, namedaysOn, schoolClosed } from "./calendar.js";
 import { EXCURSIONS, FARM_WORDS, GAME, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason, gameToday } from "./outdoors.js";
 import { EMERGENCY, HEALTH } from "./health.js";
 import { FERRIES, HOLIDAY_HOURS, MARKETS, PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry, upcomingDeadlines } from "./useful.js";
@@ -844,7 +844,7 @@ async function eventsPage(db, mun) {
 
 // ---------- Ημερολόγιο χρονιάς ----------
 // Twelve months from the current one: public holidays, feasts with namedays, school dates and our events.
-const CAL_ICON = { argia: "🔴", sxoleio: "🎒", giorti: "⛪", allo: "🕐" };
+const CAL_ICON = { argia: "🔴", sxoleio: "🎒", topiki: "📍", giorti: "⛪", allo: "🕐", news: "📢" };
 async function yearCalendarPage(db) {
   const today = todayAthens();
   const [y0, m0] = today.split("-").map(Number);
@@ -852,7 +852,16 @@ async function yearCalendarPage(db) {
   const start = today.slice(0, 8) + "01";
   const { results: events } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
                                                  ORDER BY event_date, published_at LIMIT 300`).bind(today, end).all();
-  const entries = calendarEntries(start, end);
+  // Dates announced in the news (elections, school closures...): one row per date and label.
+  const { results: announced } = await db.prepare(`SELECT c.date, c.title, a.url, a.source_name FROM calendar_items c
+                                                    JOIN articles a ON a.id = c.article_id
+                                                    WHERE c.date >= ? AND c.date <= ? ORDER BY c.date, a.published_at`).bind(today, end).all();
+  const seenNews = new Set();
+  const entries = [...calendarEntries(start, end), ...announced.filter((c) => {
+    const k = c.date + plainGreek(c.title);
+    return !seenNews.has(k) && seenNews.add(k);
+  }).map((c) => ({ date: c.date, kind: "news", title: c.title, sub: `Ανακοίνωση · ${c.source_name}`, url: c.url }))]
+    .sort((a, b) => a.date.localeCompare(b.date));
   const months = Array.from({ length: 12 }, (_, i) => {
     const dt = new Date(Date.UTC(y0, m0 - 1 + i, 1));
     return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1 };
@@ -873,13 +882,18 @@ async function yearCalendarPage(db) {
       const wd = new Date(d + "T12:00:00Z").getUTCDay();
       const off = !argia && wd > 0 && wd < 6 && schoolClosed(d);
       const has = mine.some((e) => e.date === d && e.date >= today) || evs.some((e) => e.event_date === d);
+      const ev = evs.some((e) => e.event_date === d);
+      const dot = !ev && !argia && mine.some((e) => e.date === d && e.kind !== "argia");
       const cls = ["yc-d", argia && "argia", off && "off", (wd === 0 || wd === 6) && "we", d === today && "today", d < today && "past",
-        evs.some((e) => e.event_date === d) && "ev"].filter(Boolean).join(" ");
+        ev && "ev", dot && "gd"].filter(Boolean).join(" ");
       const inner = `${i + 1}`;
       return has ? `<a class="${cls}" href="#d-${d}">${inner}</a>` : `<span class="${cls}">${inner}</span>`;
     });
     const rows = [
-      ...mine.filter((e) => e.date >= today).map((e) => ({ date: e.date, html: `<div class="row yc-row ${e.kind}" id="d-${e.date}">
+      ...mine.filter((e) => e.date >= today).map((e) => ({ date: e.date, html: e.url ? `<a class="row row-link yc-row news" id="d-${e.date}" href="${safeUrl(e.url)}" rel="noopener nofollow" target="_blank">
+        <span class="cal"><span class="cal-m">${DAYS[new Date(e.date + "T12:00:00Z").getUTCDay()].slice(0, 3)}</span><span class="cal-d">${Number(e.date.slice(8))}</span></span>
+        <span class="row-main"><span class="row-title"><span aria-hidden="true">${CAL_ICON.news}</span> ${esc(e.title)}</span>
+          <span class="row-sub">${esc(e.sub)}</span></span><span class="chev">↗</span></a>` : `<div class="row yc-row ${e.kind}" id="d-${e.date}">
         <span class="cal"><span class="cal-m">${DAYS[new Date(e.date + "T12:00:00Z").getUTCDay()].slice(0, 3)}</span><span class="cal-d">${Number(e.date.slice(8))}</span></span>
         <span class="row-main"><span class="row-title"><span aria-hidden="true">${CAL_ICON[e.kind]}</span> ${esc(e.title)}</span>
           ${e.names ? `<span class="row-sub">Γιορτάζουν: ${esc(e.names)}</span>` : ""}${e.sub ? `<span class="row-sub">${esc(e.sub)}</span>` : ""}</span></div>` })),
@@ -891,19 +905,26 @@ async function yearCalendarPage(db) {
     // Only the first row of a day keeps the anchor id.
     const seen = new Set();
     const list = rows.map((r) => seen.has(r.date) ? r.html.replace(` id="d-${r.date}"`, "") : (seen.add(r.date), r.html)).join("");
+    const names = Array.from({ length: days }, (_, i) => prefix + pad(i + 1)).filter((d) => d >= today)
+      .map((d) => [d, namedaysOn(d)]).filter(([, n]) => n.length)
+      .map(([d, n]) => `<li${d === today ? ' class="today"' : ""}><b>${Number(d.slice(8))}</b> ${esc(n.join(", "))}</li>`).join("");
     return `<section class="yc-month" id="m-${y}-${pad(m)}">
       <h2 class="section-head">${MONTH_NAME[m - 1]} ${y}</h2>
       <div class="yc-grid" aria-hidden="true">${["Δ", "Τ", "Τ", "Π", "Π", "Σ", "Κ"].map((x) => `<span class="yc-h">${x}</span>`).join("")}
         ${"<span></span>".repeat(lead)}${cells.join("")}</div>
       ${list ? `<div class="group">${list}</div>` : ""}
+      ${names ? `<details class="yc-names"><summary>🎂 Εορτολόγιο ${MONTHS[m - 1]}</summary><ul>${names}</ul></details>` : ""}
     </section>`;
   };
   const body = `
     <nav class="chips wrap" aria-label="Μήνες">${months.map(({ y, m }) => `<a class="chip" href="#m-${y}-${pad(m)}">${MONTH_CHIP[m - 1]}${m === 1 ? ` ${y}` : ""}</a>`).join("")}</nav>
-    <p class="yc-legend"><span><i class="argia"></i>Αργία</span><span><i class="off"></i>Σχολεία κλειστά</span><span><i class="ev"></i>Εκδήλωση</span></p>
+    ${namedaysOn(today).length ? `<p class="banner">🎂 Σήμερα γιορτάζουν: ${esc(namedaysOn(today).join(", "))}</p>` : ""}
+    <p class="yc-legend"><span><i class="argia"></i>Αργία</span><span><i class="off"></i>Σχολεία κλειστά</span><span><i class="ev"></i>Εκδήλωση</span><span><i class="gd"></i>Γιορτή, σχολεία, ανακοίνωση</span></p>
     ${months.map(monthHtml).join("")}
     <p class="note">Αργίες, γιορτές και σχολικές διακοπές με βάση τους γενικούς κανόνες· οι ακριβείς μέρες για τα σχολεία
-      επιβεβαιώνονται κάθε χρονιά από το υπουργείο Παιδείας. Εκδηλώσεις: όσες έχουμε δημοσιεύσει. <a href="/ekdiloseis">Όλες οι εκδηλώσεις ›</a></p>`;
+      επιβεβαιώνονται κάθε χρονιά από το υπουργείο Παιδείας. Ημερομηνίες που ανακοινώνονται (εκλογές, κλειστά σχολεία) μπαίνουν
+      αυτόματα με σύνδεσμο στην ανακοίνωση. Εορτολόγιο: <a href="https://github.com/alexstyl/Greek-namedays" rel="noopener">Greek-namedays</a>.
+      Εκδηλώσεις: όσες έχουμε δημοσιεύσει. <a href="/ekdiloseis">Όλες οι εκδηλώσεις ›</a></p>`;
   return layout({ title: "Ημερολόγιο: αργίες, γιορτές, σχολεία", heading: "Ημερολόγιο", sub: "Αργίες, γιορτές, σχολεία, εκδηλώσεις", body,
     path: "/imerologio", active: "events",
     description: "Όλη η χρονιά: αργίες, γιορτές και ποιοι γιορτάζουν, πότε κλείνουν και ανοίγουν τα σχολεία, εκδηλώσεις στην Αργολίδα." });

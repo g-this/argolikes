@@ -1,3 +1,5 @@
+import { NAMEDAYS } from "./namedays.js";
+
 // Year calendar: public holidays (αργίες), feasts with namedays, school breaks. Computed for any year from
 // the Orthodox Easter date, so it needs no yearly update. Dates are "YYYY-MM-DD" strings (Athens calendar).
 
@@ -17,7 +19,8 @@ export function orthodoxEaster(y) {
   return plus(iso(new Date(Date.UTC(y, month - 1, day))), 13);
 }
 
-// kind: "argia" public holiday · "giorti" feast or remembrance · "sxoleio" school dates · "allo" other.
+// kind: "argia" public holiday · "giorti" feast or remembrance · "topiki" local feast · "sxoleio" school dates
+// · "allo" other.
 // school: true = schools closed that day.
 const FIXED = [
   ["01-01", "argia", "Πρωτοχρονιά · Αγίου Βασιλείου", "Βασίλης, Βασιλική"],
@@ -73,12 +76,38 @@ const MOVABLE = [
   [50, "argia", "Αγίου Πνεύματος", "", "Αργία για Δημόσιο, τράπεζες και σχολεία· όχι υποχρεωτική στον ιδιωτικό τομέα"],
 ];
 
+// Local feasts of Argolida (patron saints). Nafplio: shops close on 1/2.
+const LOCAL = [
+  ["02-01", "Ναύπλιο: Αγίου Αναστασίου, πολιούχου", "Τοπική γιορτή· τα καταστήματα του Ναυπλίου μένουν κλειστά"],
+  ["05-03", "Άργος: Αγίου Πέτρου, πολιούχου", "Τοπική γιορτή του Άργους"],
+];
+
+// Easter-relative namedays (days after Easter).
+const EASTER_NAMEDAYS = [
+  [-43, ["Θεόδωρος", "Θεοδώρα"]], [-42, ["Ορθοδοξία"]], [-35, ["Γρηγόριος"]], [-8, ["Λάζαρος"]],
+  [-7, ["Βάιος", "Βάια", "Δάφνη"]], [0, ["Αναστάσιος", "Αναστασία", "Λάμπρος"]], [2, ["Ραφαήλ", "Νικόλαος", "Ειρήνη"]],
+  [5, ["Ζωή", "Πηγή", "Ζήσης"]], [7, ["Θωμάς"]], [50, ["Τριάδα"]],
+];
+
+// Everyone celebrating on this day: fixed namedays, Easter-relative ones, and Αγίου Γεωργίου (moves after Easter
+// when 23/4 falls before it).
+export function namedaysOn(date) {
+  const y = Number(date.slice(0, 4)), E = orthodoxEaster(y), md = date.slice(5);
+  const george = `${y}-04-23` < E ? plus(E, 1) : `${y}-04-23`;
+  const fixed = (NAMEDAYS[md] || []).filter((n) => !(md === "04-23" && george !== date && /^Γε[ωώ]ργ/.test(n)));
+  const out = [...fixed];
+  if (date === george && !out.some((n) => /^Γε[ωώ]ργ/.test(n))) out.push("Γεώργιος", "Γεωργία");
+  for (const [n, names] of EASTER_NAMEDAYS) if (plus(E, n) === date) out.push(...names.filter((x) => !out.includes(x)));
+  return out;
+}
+
 function yearEntries(y) {
   const E = orthodoxEaster(y), out = [];
   const add = (date, kind, title, names = "", sub = "", school = false) =>
     out.push({ date, kind, title, names, sub, school: school || kind === "argia" });
   for (const [md, kind, title, names, school] of FIXED) add(`${y}-${md}`, kind, title, names, "", school);
   for (const [n, kind, title, names, sub] of MOVABLE) add(plus(E, n), kind, title, names, sub);
+  for (const [md, title, sub] of LOCAL) add(`${y}-${md}`, "topiki", title, "", sub);
   // Πρωτομαγιά in Holy Week or on Easter Monday moves, usually to the Tuesday after Easter.
   const may1 = `${y}-05-01`;
   if (may1 >= plus(E, -6) && may1 <= plus(E, 1)) {
@@ -115,7 +144,7 @@ export function schoolClosed(date) {
   return yearEntries(y).some((e) => e.date === date && e.school);
 }
 
-const ORDER = { argia: 0, sxoleio: 1, giorti: 2, allo: 3 };
+const ORDER = { argia: 0, sxoleio: 1, topiki: 2, giorti: 3, allo: 4 };
 export function calendarEntries(from, to) {
   const out = [];
   for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) out.push(...yearEntries(y));

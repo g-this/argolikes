@@ -572,6 +572,28 @@ class BenefitsAndDeadlines(unittest.TestCase):
         self.assertIn("payments", calls[0][0])
         self.assertEqual(calls[0][1], ["p1", "2027-01-27"])
 
+    def test_calendar_item_saved_only_with_date_and_title(self):
+        from news import save_calendar
+        calls = []
+        class DB:
+            def query(s, sql, params=None): calls.append((sql, params))
+        save_calendar(DB(), "c1", "2027-05-23", "Βουλευτικές εκλογές")
+        save_calendar(DB(), "c2", "", "Κάτι")
+        save_calendar(DB(), "c3", "2027-05-23", "")
+        self.assertEqual(len(calls), 1)
+        self.assertIn("calendar_items", calls[0][0])
+        self.assertEqual(calls[0][1], ["c1", "2027-05-23", "Βουλευτικές εκλογές"])
+
+    def test_calendar_source_and_ai_fields(self):
+        from config import SOURCES
+        from summarize import SCHEMA, INSTRUCTIONS
+        for f in ("calendar_date", "calendar_title"):
+            self.assertIn(f, SCHEMA["properties"])
+            self.assertIn(f, SCHEMA["required"])
+        self.assertIn("calendar_date", INSTRUCTIONS)
+        src = next(s for s in SOURCES if s["key"] == "gnews-calendar")
+        self.assertTrue(src["national"] and src["calendar_only"] and src["low_priority"])
+
     def test_ai_returns_payment_date_and_gov_feed_covers_payments(self):
         from urllib.parse import unquote
         from config import SOURCES
