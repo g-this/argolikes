@@ -817,7 +817,7 @@ class WholeArgolida(unittest.TestCase):
         from urllib.parse import unquote
         from config import SOURCES
         for s in SOURCES:
-            if s["key"].startswith("gnews"):
+            if s["key"].startswith("gnews") and not s.get("national"):
                 q = unquote(s["feed"])
                 self.assertIn("Κιβέρι", q)
                 self.assertIn('"Πόρτο Χέλι"', q)
@@ -996,3 +996,12 @@ class Malformed(unittest.TestCase):
         self.assertIn("spaces", check(bad, "Κανονική περίληψη με κενά.", "Τίτλος πηγής", "κείμενο"))
         self.assertIsNone(check("Νέο πρόγραμμα για τα αρχοντικά", "Ο δήμος ανακοίνωσε σχέδιο αποκατάστασης.",
                                 "Άλλος τίτλος", "άσχετο κείμενο"))
+
+
+def test_gnews_gov_only_official_sites_and_programmes():
+    from urllib.parse import unquote
+    from config import SOURCES, gnews_gov
+    url = unquote(gnews_gov(["Σπίτι μου", "Market Pass"], "7d"))
+    assert "site:gov.gr" in url and '"Σπίτι μου"' in url and "Market Pass" in url and "Αργολίδα" not in url
+    src = next(s for s in SOURCES if s["key"] == "gnews-gov-programmes")
+    assert src["national"] and src["only_categories"] == ["Επιδόματα & Προθεσμίες"]
