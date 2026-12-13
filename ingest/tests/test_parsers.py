@@ -789,6 +789,18 @@ class Venues(unittest.TestCase):
             ("Υπάρχει και φιλότιμο!", "2026-12-07", "19:30")])
         self.assertEqual(rows[2]["kind"], "theatre")
 
+    def test_plays_kept_up_to_a_year_ahead_films_a_month(self):
+        from venues import rows_from_ai
+        from config import VENUES
+        ai = {"shows": [
+            {"title": "Αντιγόνη", "kind": "theatre", "info": "", "times": [{"date": "2027-07-16", "time": "21:00"}]},
+            {"title": "Συναυλία", "kind": "music", "info": "", "times": [{"date": "2027-12-20", "time": "21:00"}]},
+            {"title": "Ταινία", "kind": "film", "info": "", "times": [{"date": "2027-02-20", "time": "21:00"}]},
+        ]}
+        rows = rows_from_ai({"key": "aefestival"}, ai, today="2026-12-13")
+        self.assertEqual([r["title"] for r in rows], ["Αντιγόνη"])
+        self.assertFalse(any(v.get("months") for v in VENUES), "festivals are read all year")
+
     def test_unknown_kind_becomes_other(self):
         from venues import rows_from_ai
         rows = rows_from_ai({"key": "x"}, {"shows": [{"title": "A", "kind": "opera", "info": "", "times": [

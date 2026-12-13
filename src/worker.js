@@ -852,6 +852,15 @@ async function yearCalendarPage(db) {
   const start = today.slice(0, 8) + "01";
   const { results: events } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
                                                  ORDER BY event_date, published_at LIMIT 300`).bind(today, end).all();
+  // Plays, concerts, festival performances (films only for the next weeks): one row per title + venue + day.
+  const { results: showRows } = await db.prepare("SELECT * FROM shows WHERE date >= ? AND date <= ? ORDER BY date, time")
+    .bind(today, end).all();
+  const shows = [];
+  for (const x of showRows) {
+    const g = shows.find((y) => y.date === x.date && y.title === x.title && y.venue === x.venue);
+    g ? g.times.push(x.time) : shows.push({ ...x, times: [x.time] });
+  }
+  const venueBy = Object.fromEntries(VENUES.map((v) => [v.key, v]));
   // Dates announced in the news (elections, school closures...): one row per date and label.
   const { results: announced } = await db.prepare(`SELECT c.date, c.title, a.url, a.source_name FROM calendar_items c
                                                     JOIN articles a ON a.id = c.article_id
@@ -876,13 +885,14 @@ async function yearCalendarPage(db) {
     const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // Monday first
     const mine = entries.filter((e) => e.date.startsWith(prefix));
     const evs = events.filter((e) => e.event_date.startsWith(prefix));
+    const shs = shows.filter((x) => x.date.startsWith(prefix));
     const cells = Array.from({ length: days }, (_, i) => {
       const d = prefix + pad(i + 1);
       const argia = mine.some((e) => e.date === d && e.kind === "argia");
       const wd = new Date(d + "T12:00:00Z").getUTCDay();
       const off = !argia && wd > 0 && wd < 6 && schoolClosed(d);
-      const has = mine.some((e) => e.date === d && e.date >= today) || evs.some((e) => e.event_date === d);
-      const ev = evs.some((e) => e.event_date === d);
+      const ev = evs.some((e) => e.event_date === d) || shs.some((x) => x.date === d);
+      const has = mine.some((e) => e.date === d && e.date >= today) || ev;
       const dot = !ev && !argia && mine.some((e) => e.date === d && e.kind !== "argia");
       const cls = ["yc-d", argia && "argia", off && "off", (wd === 0 || wd === 6) && "we", d === today && "today", d < today && "past",
         ev && "ev", dot && "gd"].filter(Boolean).join(" ");
@@ -901,6 +911,14 @@ async function yearCalendarPage(db) {
         <span class="cal"><span class="cal-m">${DAYS[new Date(e.event_date + "T12:00:00Z").getUTCDay()].slice(0, 3)}</span><span class="cal-d">${Number(e.event_date.slice(8))}</span></span>
         <span class="row-main"><span class="row-title"><span aria-hidden="true">${eventIcon(e)}</span> ${esc(e.title)}</span>
           <span class="row-sub">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")}</span></span><span class="chev">›</span></a>` })),
+      ...shs.map((g) => {
+        const v = venueBy[g.venue] || { name: g.venue };
+        const [icon, kind] = SHOW_KINDS[g.kind] || SHOW_KINDS.other;
+        return { date: g.date, html: `<a class="row row-link yc-row" id="d-${g.date}" href="${showHref(g.venue, g.title)}">
+        <span class="cal"><span class="cal-m">${DAYS[new Date(g.date + "T12:00:00Z").getUTCDay()].slice(0, 3)}</span><span class="cal-d">${Number(g.date.slice(8))}</span></span>
+        <span class="row-main"><span class="row-title"><span aria-hidden="true">${icon}</span> ${esc(g.title)}</span>
+          <span class="row-sub">${esc(kind)} · ${esc(g.times.join(", "))} · ${esc(v.name)}</span></span><span class="chev">›</span></a>` };
+      }),
     ].sort((a, b) => a.date.localeCompare(b.date));
     // Only the first row of a day keeps the anchor id.
     const seen = new Set();
@@ -919,7 +937,7 @@ async function yearCalendarPage(db) {
   const body = `
     <nav class="chips wrap" aria-label="Μήνες">${months.map(({ y, m }) => `<a class="chip" href="#m-${y}-${pad(m)}">${MONTH_CHIP[m - 1]}${m === 1 ? ` ${y}` : ""}</a>`).join("")}</nav>
     ${namedaysOn(today).length ? `<p class="banner">🎂 Σήμερα γιορτάζουν: ${esc(namedaysOn(today).join(", "))}</p>` : ""}
-    <p class="yc-legend"><span><i class="argia"></i>Αργία</span><span><i class="off"></i>Σχολεία κλειστά</span><span><i class="ev"></i>Εκδήλωση</span><span><i class="gd"></i>Γιορτή, σχολεία, ανακοίνωση</span></p>
+    <p class="yc-legend"><span><i class="argia"></i>Αργία</span><span><i class="off"></i>Σχολεία κλειστά</span><span><i class="ev"></i>Εκδήλωση, θέατρο, σινεμά</span><span><i class="gd"></i>Γιορτή, σχολεία, ανακοίνωση</span></p>
     ${months.map(monthHtml).join("")}
     <p class="note">Αργίες, γιορτές και σχολικές διακοπές με βάση τους γενικούς κανόνες· οι ακριβείς μέρες για τα σχολεία
       επιβεβαιώνονται κάθε χρονιά από το υπουργείο Παιδείας. Ημερομηνίες που ανακοινώνονται (εκλογές, κλειστά σχολεία) μπαίνουν
@@ -1769,6 +1787,8 @@ async function showsPage(db, kind) {
   const body = `
     ${chips}
     ${sections || `<p class="empty">Δεν βρέθηκε πρόγραμμα για τις επόμενες ημέρες.</p>`}
+    <a class="strip strip-teal" href="/imerologio"><span class="strip-icon">📅</span>
+      <span class="strip-text">Παραστάσεις αργότερα<small>Θέατρο, συναυλίες και φεστιβάλ για όλη τη χρονιά στο Ημερολόγιο</small></span><span class="chev">›</span></a>
     <h2 class="section-head">Αίθουσες &amp; χώροι</h2>
     <div class="group">${VENUES.map((v) => `<div class="row"><span class="row-main">
       <span class="row-kicker">${esc(v.type)} · ${esc(v.town)}</span><span class="row-title">${esc(v.name)}</span>
