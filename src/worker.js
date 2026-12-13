@@ -1,8 +1,8 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
-import { EXCURSIONS, MOUNTAIN_INFO } from "./outdoors.js";
+import { EXCURSIONS, FARM_WORDS, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason } from "./outdoors.js";
 import { EMERGENCY, HEALTH } from "./health.js";
-import { PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry } from "./useful.js";
+import { FERRIES, HOLIDAY_HOURS, MARKETS, PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry } from "./useful.js";
 
 const TZ = "Europe/Athens";
 const DAYS = ["Κυριακή", "Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο"];
@@ -16,7 +16,7 @@ const CAT_COLOR = {
   "Κοινωνία": "blue", "Αυτοδιοίκηση & Πολιτική": "indigo", "Οικονομία & Αγροτικά": "green",
   "Πολιτισμός & Τουρισμός": "purple", "Υγεία & Παιδεία": "teal", "Καιρός & Περιβάλλον": "blue",
   "Αθλητικά": "orange", "Εκδηλώσεις": "pink", "Εγγραφές & Voucher": "purple", "Αιτήσεις & Προσλήψεις": "brown",
-  "Έκτακτο": "red", "Διακοπές": "orange", "Αστυνομικά & Ατυχήματα": "gray",
+  "Έκτακτο": "red", "Διακοπές": "orange", "Αστυνομικά & Ατυχήματα": "gray", "Επιδόματα & Προθεσμίες": "teal",
 };
 // Category archive URLs: /kat/<slug>
 const CAT_SLUG = {
@@ -24,8 +24,9 @@ const CAT_SLUG = {
   "Πολιτισμός & Τουρισμός": "politismos-tourismos", "Υγεία & Παιδεία": "ygeia-paideia",
   "Καιρός & Περιβάλλον": "kairos-perivallon", "Αθλητικά": "athlitika", "Εκδηλώσεις": "ekdiloseis",
   "Εγγραφές & Voucher": "eggrafes-voucher", "Αιτήσεις & Προσλήψεις": "aitiseis-proslipseis", "Έκτακτο": "ektakto",
-  "Διακοπές": "diakopes", "Αστυνομικά & Ατυχήματα": "astynomika-atyximata",
+  "Διακοπές": "diakopes", "Αστυνομικά & Ατυχήματα": "astynomika-atyximata", "Επιδόματα & Προθεσμίες": "epidomata-prothesmies",
 };
+const BENEFITS = "Επιδόματα & Προθεσμίες";
 // Old category links (before the merge) keep working.
 const OLD_SLUG = {
   aftodioikisi: "aftodioikisi-politiki", politiki: "aftodioikisi-politiki", oikonomia: "oikonomia-agrotika",
@@ -114,6 +115,7 @@ async function handle(request, env) {
       return town ? html(await townDutiesPage(env.DB, town)) : html(notFoundPage(), 404);
     }
     if (path === "/rss.xml") return await rssFeed(env.DB);
+    if (path === "/ypaithros") return html(await ruralPage(env.DB));
     if (path === "/evdomada") return html(await weekPage(env.DB));
     if (path === "/sinema/t") {
       const page = await showPage(env.DB, url.searchParams.get("v"), url.searchParams.get("t"));
@@ -501,7 +503,7 @@ async function homePage(db) {
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
   // Front page news = announcements of public bodies (municipalities, Region, ΔΕΥΑ, schools...): serious and not under copyright.
-  const latest = articles.results.filter((a) => !alertIds.has(a.id) && indexable(a)).slice(0, 5);
+  const latest = articles.results.filter((a) => !alertIds.has(a.id) && indexable(a) && a.category !== BENEFITS).slice(0, 5);
 
   // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
   const body = `
@@ -511,6 +513,7 @@ async function homePage(db) {
     ${outageStrip(outageCount.results[0]?.n || 0)}
     ${airStrip(common.weather)}
     ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
+    ${ruralStrip(today)}
     <nav class="tiles tiles-4" aria-label="Περισσότερα">
       <a class="tile" href="/nea"><span>📰</span>Ειδήσεις</a>
       ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
@@ -884,19 +887,26 @@ async function eventIcs(db, id) {
 function alertsSwitch(current) {
   return `<nav class="chips seg" aria-label="Έκτακτα">
     <a class="chip" href="/ektakta"${current === "ektakta" ? ' aria-current="page"' : ""}>⚠️ Έκτακτα &amp; σεισμοί</a>
-    <a class="chip" href="/diakopes"${current === "diakopes" ? ' aria-current="page"' : ""}>⚡ Νερό &amp; ρεύμα</a></nav>`;
+    <a class="chip" href="/diakopes"${current === "diakopes" ? ' aria-current="page"' : ""}>⚡ Νερό &amp; ρεύμα</a>
+    <a class="chip" href="/ektakta#epidomata">📋 Επιδόματα</a></nav>`;
 }
 
 async function alertsPage(db) {
   const since24 = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
   const since30 = new Date(Date.now() - 30 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
   const since7 = new Date(Date.now() - 7 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const [active, earlier, quakes] = await Promise.all([
+  const today = todayAthens();
+  const since60 = new Date(Date.now() - 60 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
+  const [active, earlier, quakes, benefits] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category = ? AND published_at >= ?
                 ORDER BY published_at DESC`).bind(ALERT, since24).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category = ? AND published_at >= ? AND published_at < ?
                 ORDER BY published_at DESC LIMIT 20`).bind(ALERT, since30, since24).all(),
     db.prepare("SELECT * FROM quakes WHERE time >= ? ORDER BY time DESC LIMIT 20").bind(since7).all(),
+    // Open deadlines first (nearest on top), then recent announcements without one; past deadlines drop out.
+    db.prepare(`SELECT a.*, d.deadline FROM articles a LEFT JOIN deadlines d ON d.article_id = a.id
+                WHERE a.status = 'published' AND a.category = ? AND a.published_at >= ? AND (d.deadline IS NULL OR d.deadline >= ?)
+                ORDER BY d.deadline IS NULL, d.deadline, a.published_at DESC LIMIT 12`).bind(BENEFITS, since60, today).all(),
   ]);
   const body = `
     ${alertsSwitch("ektakta")}
@@ -911,6 +921,13 @@ async function alertsPage(db) {
       <span class="row-sub">${esc(timeAgo(q.time))} · βάθος ${r0(q.depth || 0)} χλμ.</span></span><span class="chev">↗</span></a>`).join("")
       : `<p class="row muted">Κανένας σεισμός μεγέθους 2,5+ σε απόσταση έως 150 χλμ.</p>`}</div>
     <p class="note">Πηγή: <a href="https://www.seismicportal.eu/" rel="noopener">EMSC</a>. Αυτόματα, αρχικά στοιχεία.</p>
+
+    <h2 class="section-head" id="epidomata">Επιδόματα &amp; προθεσμίες</h2>
+    <div class="group">${benefits.results.map((a) => `<a class="row row-link" href="${storyHref(a)}"${linkAttrs(a)}>
+      <span class="row-main"><span class="row-kicker">${esc(a.source_name)}${a.deadline ? ` · <b class="due${a.deadline <= addDays(today, 3) ? " soon" : ""}">έως ${esc(longDate(a.deadline))}</b>` : ""}</span>
+        <span class="row-title">${esc(a.title)}</span><span class="row-sub">${esc(abstract(a.summary))}</span></span><span class="chev">›</span></a>`).join("")
+      || `<p class="row muted">Καμία ανοιχτή προθεσμία αυτή τη στιγμή.</p>`}</div>
+    <p class="note">Μόνο από ΑΑΔΕ και ΟΠΕΚΑ: πλατφόρμες που ανοίγουν, πληρωμές επιδομάτων, προθεσμίες. <a href="/eidopoiiseis">Ειδοποίηση στο κινητό ›</a></p>
 
     ${earlier.results.length ? `<h2 class="section-head">Προηγούμενα έκτακτα (30 ημέρες)</h2>
       <div class="feed">${earlier.results.map(card).join("")}</div>` : ""}
@@ -971,7 +988,9 @@ async function usefulPage(db) {
     : `<a class="row row-link" href="${safeUrl(it.url)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">${esc(it.label)}</span><span class="row-sub">Επικοινωνία στην ιστοσελίδα</span></span><span class="chev">↗</span></a>`;
   const body = `
     <nav class="chips" aria-label="Ενότητες"><a class="chip" href="#tilefona">Τηλέφωνα</a><a class="chip" href="#kausima">Καύσιμα</a>
-      <a class="chip" href="#ogkodi">Ογκώδη</a><a class="chip" href="#sygkoinonies">Συγκοινωνίες</a></nav>
+      <a class="chip" href="#ogkodi">Ογκώδη</a><a class="chip" href="#sygkoinonies">Συγκοινωνίες</a>
+      <a class="chip" href="#laikes">Λαϊκές</a><a class="chip" href="#ploia">Πλοία</a></nav>
+    ${holidayHours(todayAthens())}
 
     <a class="strip" href="https://asfales.gr" rel="noopener"><span class="strip-icon">🛡️</span>
       <span class="strip-text">Ανακλήσεις τροφίμων &amp; προϊόντων<small>Ειδοποιήσεις ΕΦΕΤ και ποιότητα νερού στο asfales.gr</small></span><span class="chev">›</span></a>
@@ -1004,6 +1023,16 @@ async function usefulPage(db) {
         ? `<a class="row row-link" href="${esc(t.url)}"><span class="row-main"><span class="row-title">${esc(t.label)}</span><span class="row-sub">${esc(t.sub)}</span></span><span class="chev">›</span></a>`
         : `<a class="row row-link" href="${safeUrl(t.url)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">${esc(t.label)}</span><span class="row-sub">${esc(t.sub)}</span></span><span class="chev">↗</span></a>`
       : `<div class="row"><span class="row-main"><span class="row-title">${esc(t.label)}</span><span class="row-sub">${esc(t.sub)}</span></span></div>`).join("")}</div>
+
+    <h2 class="section-head" id="ploia">Πλοία από Ερμιονίδα</h2>
+    <div class="group">${FERRIES.routes.map((r) => `<div class="row"><span class="row-main"><span class="row-title">⛴️ ${esc(r)}</span></span></div>`).join("")}
+      ${FERRIES.links.map((l) => `<a class="row row-link" href="${safeUrl(l.url)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">${esc(l.label)}</span></span><span class="chev">↗</span></a>`).join("")}</div>
+    <p class="note">Εταιρείες: ${esc(FERRIES.operators)}. Τα δρομολόγια αλλάζουν ανά εποχή και με τον καιρό: ελέγξτε πριν ξεκινήσετε.</p>
+
+    <h2 class="section-head" id="laikes">Λαϊκές αγορές</h2>
+    <div class="group">${MARKETS.map((m) => `<div class="row"><span class="row-main"><span class="row-title">🥬 ${esc(m.town)} · ${esc(m.days)}</span>
+      <span class="row-sub">${esc(m.where)} · πρωί</span></span></div>`).join("")}</div>
+    <p class="note">Ξέρετε τη μέρα της λαϊκής σε άλλη πόλη ή χωριό; <a href="/steile">Στείλτε μας τη</a>.</p>
 
     <a class="strip" href="/ekdromes#mouseia"><span class="strip-icon">🏛️</span>
       <span class="strip-text">Μουσεία &amp; αρχαιολογικοί χώροι<small>Μαζί με τις εκδρομές, και πότε η είσοδος είναι ελεύθερη</small></span><span class="chev">›</span></a>`;
@@ -1368,6 +1397,88 @@ async function admin(request, env, url, path) {
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...SECURITY_HEADERS } });
 }
 
+// ---------- Ύπαιθρος ----------
+const plainGreek = (t) => (t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+function huntingStatus(today) {
+  const open = today >= HUNTING.start && today <= HUNTING.rabbitEnd;
+  const main = today >= HUNTING.start && today <= HUNTING.end;
+  const dm = (d) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
+  return { open, main,
+    short: main ? `ανοιχτό έως ${dm(HUNTING.end)}` : open ? `μόνο αγριοκούνελο έως ${dm(HUNTING.rabbitEnd)}` : "κλειστό",
+    line: main ? `Ανοιχτό έως ${longDate(HUNTING.end)}` : open ? `Μόνο αγριοκούνελο, έως ${longDate(HUNTING.rabbitEnd)}`
+      : today < HUNTING.start ? `Ανοίγει ${longDate(HUNTING.start)}` : "Κλειστό· ανοίγει ξανά τον Αύγουστο (με νέα απόφαση)" };
+}
+
+function fireStatus(today) {
+  return fireSeason(today)
+    ? { season: true, line: "Αντιπυρική περίοδος: καμία φωτιά στην ύπαιθρο" }
+    : { season: false, line: "Κάψιμο κλαδεμάτων: επιτρέπεται με προϋποθέσεις" };
+}
+
+function ruralStrip(today) {
+  const h = huntingStatus(today), f = fireStatus(today);
+  return `<a class="strip" href="/ypaithros"><span class="strip-icon">${f.season ? "🔥" : "🌾"}</span>
+    <span class="strip-text">Ύπαιθρος<small>${esc(f.line)} · Κυνήγι ${esc(h.short)}</small></span><span class="chev">›</span></a>`;
+}
+
+async function ruralPage(db) {
+  const today = todayAthens();
+  const since = new Date(Date.now() - 60 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
+  const { results } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND published_at >= ?
+                                        ORDER BY published_at DESC LIMIT 400`).bind(since).all();
+  const official = results.filter(indexable);
+  const words = (a) => plainGreek(`${a.title} ${a.summary}`);
+  const farm = official.filter((a) => FARM_WORDS.test(words(a))).slice(0, 10);
+  const hunt = official.filter((a) => HUNT_WORDS.test(words(a))).slice(0, 5);
+  const h = huntingStatus(today), f = fireStatus(today);
+  const list = (rows, empty) => rows.length ? `<div class="group">${rows.map((a) => `<a class="row row-link" href="${storyHref(a)}"${linkAttrs(a)}>
+      <span class="row-main"><span class="row-kicker">${esc(a.source_name)} · ${esc(timeAgo(a.published_at))}</span><span class="row-title">${esc(a.title)}</span></span><span class="chev">›</span></a>`).join("")}</div>`
+    : `<p class="note">${empty}</p>`;
+  const body = `
+    <nav class="chips" aria-label="Ενότητες"><a class="chip" href="#fotia">Φωτιά &amp; κάψιμο</a><a class="chip" href="#kynigi">Κυνήγι</a><a class="chip" href="#agrotika">Αγροτικά</a></nav>
+
+    <h2 class="section-head" id="fotia">Φωτιά, κάψιμο &amp; ψησταριά</h2>
+    <p class="banner ${f.season ? "warn" : "ok"}">${esc(f.line)}</p>
+    <div class="group prose">${f.season ? `
+      <p>Από 1 Μαΐου έως 31 Οκτωβρίου απαγορεύεται το άναμμα φωτιάς στην ύπαιθρο για οποιονδήποτε λόγο:
+        κάψιμο κλαδεμάτων και χόρτων, σκουπίδια, ψήσιμο σε δάση, χωράφια και ακτές με βλάστηση.</p>
+      <p>Τις μέρες υψηλού κινδύνου απαγορεύονται και εργασίες που βγάζουν σπίθα ή φλόγα (κοπή, συγκόλληση, τροχός) στην ύπαιθρο.
+        Δείτε τον <a href="https://civilprotection.gov.gr/" rel="noopener">χάρτη κινδύνου πυρκαγιάς της ημέρας</a>.</p>` : `
+      <p>Εκτός αντιπυρικής περιόδου (Νοέμβριος–Απρίλιος) το κάψιμο κλαδεμάτων επιτρέπεται με προϋποθέσεις, για παράδειγμα:</p>
+      <ul><li>σωρός μικρότερος από 10 κυβικά μέτρα,</li><li>συνεχής επίβλεψη από υπεύθυνο ενήλικα σε όλη τη διάρκεια.</li></ul>
+      <p>Καλύτερα όχι με αέρα, και ποτέ κοντά σε δάσος. Αν δεν είστε σίγουροι για την περιοχή σας, ρωτήστε την Πυροσβεστική στο <a href="tel:199">199</a>.</p>`}
+      ${clearingSeason(today) ? `<p><b>Καθαρισμός οικοπέδων:</b> πριν από την αντιπυρική περίοδο, με δήλωση στο
+        <a href="https://akatharista.apps.gov.gr/" rel="noopener">Εθνικό Μητρώο</a>. Την ακριβή προθεσμία της χρονιάς την ανακοινώνει ο δήμος σας.</p>` : ""}
+    </div>
+
+    <h2 class="section-head" id="kynigi">Κυνήγι</h2>
+    <p class="banner ${h.main ? "ok" : ""}">Κυνηγετική περίοδος ${esc(HUNTING.season)}: ${esc(h.line)}</p>
+    <div class="group prose">
+      <p>Η περίοδος ξεκινά ${esc(longDate(HUNTING.start))} και τελειώνει ${esc(longDate(HUNTING.end))}· το αγριοκούνελο επιτρέπεται έως
+        ${esc(longDate(HUNTING.rabbitEnd))}. Τα είδη, οι μέρες και ο μέγιστος αριθμός θηραμάτων ανά έξοδο ορίζονται στη ρυθμιστική απόφαση
+        <a href="${safeUrl(HUNTING.url)}" rel="noopener">${esc(HUNTING.decision)}</a>.</p>
+      <p>Πριν βγείτε, ελέγξτε για τοπικές απαγορεύσεις θήρας στην περιοχή σας (ανακοινώνονται από τη Διεύθυνση Δασών).</p>
+    </div>
+    ${list(hunt, "Καμία πρόσφατη ανακοίνωση για το κυνήγι στην Αργολίδα.")}
+
+    <h2 class="section-head" id="agrotika">Αγροτικά: ψεκασμοί, ασθένειες, προθεσμίες</h2>
+    ${list(farm, "Καμία πρόσφατη ανακοίνωση για ψεκασμούς ή καλλιέργειες τις τελευταίες 60 ημέρες.")}
+    <p class="note">Από τις ανακοινώσεις της Περιφέρειας (ΔΑΟΚ Αργολίδας), των δήμων και της ΑΑΔΕ.</p>`;
+  return layout({ title: "Ύπαιθρος", heading: "Ύπαιθρος", sub: "Φωτιά, κυνήγι, αγροτικά", body, path: "/ypaithros", active: "home",
+    description: "Τι ισχύει σήμερα στην Αργολίδα για κάψιμο κλαδεμάτων, ψησταριά, κυνήγι και ψεκασμούς." });
+}
+
+function holidayHours(today) {
+  if (today < HOLIDAY_HOURS.from || today > HOLIDAY_HOURS.to) return "";
+  const days = HOLIDAY_HOURS.days.filter(([d]) => d >= today);
+  if (!days.length) return "";
+  return `<h2 class="section-head">Εορταστικό ωράριο καταστημάτων</h2>
+    <div class="group">${days.map(([d, label, hours]) => `<div class="row"><span class="row-main"><span class="row-title">${esc(longDate(d))}</span>
+      <span class="row-sub">${esc(label)}</span></span><span class="badge-num plain">${esc(hours)}</span></div>`).join("")}</div>
+    <p class="note">Οι Κυριακές που μπορούν να ανοίξουν τα καταστήματα. Το ωράριο των καθημερινών το ορίζει ο εμπορικός σύλλογος κάθε πόλης.</p>`;
+}
+
 // Traffic for the owner (and, as numbers, for sponsors). Counted by countView(); daily totals only.
 async function statsBody(db, days) {
   const from = addDays(todayAthens(), -(days - 1));
@@ -1565,7 +1676,7 @@ async function sitemap(db) {
   const { results: rows } = await db.prepare(`SELECT id, published_at, source, source_name FROM articles WHERE status = 'published'
                                         ORDER BY published_at DESC LIMIT 5000`).all();
   const results = rows.filter(indexable);
-  const fixed = ["/", "/nea", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
+  const fixed = ["/", "/nea", "/ypaithros", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
     ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/steile-ekdilosi", "/eidopoiiseis",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`),
     ...DUTY_TOWNS.map(([n]) => `/efimeries/${slugGr(n)}`), ...WEATHER_ORDER.map((p) => `/kairos/${slugGr(p)}`)];
@@ -1581,6 +1692,7 @@ const PUSH_TOPICS = [
   ["kairos", "🌦️ Καιρός", "Η πρόγνωση της ημέρας, κάθε πρωί στις 7:30."],
   ["diakopes", "⚡ Διακοπές νερού & ρεύματος", "Το πρωί, μόνο τις μέρες που υπάρχουν."],
   ["ekdiloseis", "📅 Εκδηλώσεις, σινεμά & θέατρο", "Τι γίνεται σήμερα, στις 10:00."],
+  ["epidomata", "📋 Επιδόματα & προθεσμίες", "Νέες πλατφόρμες και προθεσμίες ΑΑΔΕ/ΟΠΕΚΑ, στις 12:00."],
   ["nea", "📰 Ειδήσεις", "Τα σημαντικότερα της ημέρας, στις 19:00."],
 ];
 
@@ -1844,7 +1956,7 @@ function storyUrl(a) {
 const OWN_SOURCES = ["emsc", "open-meteo", "reader"];
 // What Google may index: our own items and summaries of public-authority announcements.
 // Summaries of other news sites stay out of search (their reporting, their ranking).
-const OFFICIAL_RE = /^(Δήμος|Π\.Ε\.|ΔΕΥΑ|Δ\/νση|Επιμελητήριο)/;
+const OFFICIAL_RE = /^(Δήμος|Π\.Ε\.|ΔΕΥΑ|Δ\/νση|Επιμελητήριο|ΑΑΔΕ|ΟΠΕΚΑ)/;
 function indexable(a) {
   return OWN_SOURCES.includes(a.source) || OFFICIAL_RE.test(a.source_name || "");
 }

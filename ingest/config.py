@@ -111,6 +111,27 @@ SOURCES = [
         "low_priority": True,
         "only_categories": ["Αιτήσεις & Προσλήψεις"],
     },
+    # National public bodies: only benefits, platforms that open and deadlines for ordinary people.
+    # "national": they never name Argolida, so they skip the Argolida check (see news.py).
+    {
+        "key": "aade",
+        "name": "ΑΑΔΕ",
+        "html_list": {"url": "https://aade.gr/deltia-typoy-anakoinoseis", "base": "https://aade.gr",
+                      "link_re": r"/deltia-typoy-anakoinoseis/deltio-typoy-[\w-]+"},
+        "full_text_in_feed": False,
+        "national": True,
+        "low_priority": True,
+        "only_categories": ["Επιδόματα & Προθεσμίες"],
+    },
+    {
+        "key": "opeka",
+        "name": "ΟΠΕΚΑ",
+        "feed": "https://opeka.gov.gr/feed/",
+        "full_text_in_feed": False,
+        "national": True,
+        "low_priority": True,
+        "only_categories": ["Επιδόματα & Προθεσμίες"],
+    },
     # Official sites (public bodies) through their WordPress API. Only news-type categories:
     # no council invitations, tenders or the mayor's opinion articles.
     {
@@ -317,7 +338,7 @@ WEATHER_PLACES = [
 CATEGORIES = [
     "Κοινωνία", "Αυτοδιοίκηση & Πολιτική", "Οικονομία & Αγροτικά", "Πολιτισμός & Τουρισμός",
     "Υγεία & Παιδεία", "Καιρός & Περιβάλλον", "Αθλητικά", "Εκδηλώσεις", "Εγγραφές & Voucher",
-    "Αιτήσεις & Προσλήψεις", "Έκτακτο", "Διακοπές", "Αστυνομικά & Ατυχήματα",
+    "Αιτήσεις & Προσλήψεις", "Επιδόματα & Προθεσμίες", "Έκτακτο", "Διακοπές", "Αστυνομικά & Ατυχήματα",
 ]
 JOBS_CATEGORY = "Αιτήσεις & Προσλήψεις"
 ALERT_CATEGORY = "Έκτακτο"

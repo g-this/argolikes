@@ -25,7 +25,9 @@ WINDOW_HOURS = 6        # only stories published in the last hours trigger a pus
 CONTACT = "mailto:contact@argolikes.gr"
 ATHENS = ZoneInfo("Europe/Athens")
 # topic -> (from, until) local time; sent once a day, on the first run inside the window
-DAILY = {"kairos": ("07:30", "10:30"), "diakopes": ("07:30", "10:30"), "ekdiloseis": ("10:00", "13:00"), "nea": ("19:00", "22:00")}
+DAILY = {"kairos": ("07:30", "10:30"), "diakopes": ("07:30", "10:30"), "ekdiloseis": ("10:00", "13:00"),
+         "epidomata": ("12:00", "15:00"), "nea": ("19:00", "22:00")}
+BENEFITS_CATEGORY = "Επιδόματα & Προθεσμίες"
 WMO = [(0, "Αίθριος"), (2, "Λίγα σύννεφα"), (3, "Συννεφιά"), (48, "Ομίχλη"), (57, "Ψιχάλες"), (67, "Βροχή"),
        (77, "Χιόνι"), (82, "Μπόρες"), (86, "Χιονόπτωση"), (99, "Καταιγίδα")]
 
@@ -137,6 +139,17 @@ def daily_message(db, topic: str, today: str):
         if shows:
             parts.append(f"{len(shows)} σε σινεμά/θέατρο")
         return f"Σήμερα: {', '.join(parts)}", " · ".join((events + shows)[:3]), "/ekdiloseis"
+    if topic == "epidomata":
+        since = (datetime.fromisoformat(today).replace(tzinfo=ATHENS) - timedelta(days=1)).astimezone(timezone.utc)
+        rows = db.query("/*benefits*/ SELECT a.title, d.deadline FROM articles a LEFT JOIN deadlines d ON d.article_id = a.id "
+                        "WHERE a.status = 'published' AND a.category = ? AND a.fetched_at >= ? ORDER BY a.published_at DESC",
+                        [BENEFITS_CATEGORY, since.strftime("%Y-%m-%dT%H:%M:%SZ")])
+        if not rows:
+            return None
+        def line(r):
+            d = r.get("deadline")
+            return f"{r['title']} (έως {int(d[8:10])}/{int(d[5:7])})" if d else r["title"]
+        return f"Επιδόματα & προθεσμίες: {len(rows)} νέ{'ο' if len(rows) == 1 else 'α'}", " · ".join(line(r) for r in rows[:2]), "/ektakta#epidomata"
     if topic == "nea":
         hidden = [ALERT_CATEGORY, OUTAGE_CATEGORY, *QUIET_CATEGORIES]
         start = datetime.fromisoformat(today).replace(tzinfo=ATHENS).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

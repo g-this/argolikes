@@ -39,6 +39,12 @@ samples.forEach(([t, s, c, mun, place, ev], i) => {
   const eventDate = ev ? new Date(Date.now() + (i + 2) * 86400e3).toISOString().slice(0, 10) : null;
   ins.run(`sample${i}xxxxxxxx`, `https://example.org/${i}`, "sample", "παράδειγμα", iso(i * 2 + 1), iso(0), t, s, c, mun, place, eventDate);
 });
+// fictional benefit with a deadline, and a farming notice from an official source
+ins.run("samplebenefit01", "https://example.org/b1", "aade", "ΑΑΔΕ", iso(3), iso(0), "Άνοιξε η πλατφόρμα για το επίδομα θέρμανσης",
+  "Οι δικαιούχοι υποβάλλουν αίτηση στην πλατφόρμα myΘέρμανση της ΑΑΔΕ. Η προκαταβολή πληρώνεται πριν από τα Χριστούγεννα.", "Επιδόματα & Προθεσμίες", "argolida", null, null);
+sqlite.prepare("INSERT INTO deadlines (article_id, deadline) VALUES (?, ?)").run("samplebenefit01", new Date(Date.now() + 2 * 86400e3).toISOString().slice(0, 10));
+ins.run("samplefarm01", "https://example.org/f1", "ppel-argolida", "Π.Ε. Αργολίδας", iso(5), iso(0), "Οδηγίες για τους ψεκασμούς στα εσπεριδοειδή",
+  "Η ΔΑΟΚ Αργολίδας υπενθυμίζει ποια φάρμακα δεν επιτρέπονται κατά την άνθηση, για την προστασία των μελισσών.", "Οικονομία & Αγροτικά", "argolida", null, null);
 [ // fictional alert + quiet-section examples
   ["Σεισμός 4,6 — 31 χλμ. νοτιοανατολικά του Κρανιδίου", "Σεισμική δόνηση μεγέθους 4,6 καταγράφηκε με επίκεντρο θαλάσσια περιοχή. Τα στοιχεία είναι αρχικά και μπορεί να αναθεωρηθούν.", "Έκτακτο", "Κρανίδι", 0.5],
   ["Κλειστός ο δρόμος προς τη Νέα Επίδαυρο λόγω κατολίσθησης", "Η κυκλοφορία διακόπηκε προσωρινά σε τμήμα του δρόμου. Συνιστάται εναλλακτική διαδρομή.", "Έκτακτο", "Νέα Επίδαυρος", 3],

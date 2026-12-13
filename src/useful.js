@@ -48,7 +48,7 @@ export const PHONES = [
 export const TRANSPORT = [
   { label: "ΚΤΕΛ Αργολίδας — δρομολόγια", sub: "Όλες οι ώρες, ανά αφετηρία και ημέρα", url: "/dromologia" },
   { label: "Σιδηρόδρομος (Κόρινθος)", sub: "Hellenic Train — Προαστιακός προς Αθήνα", url: "https://www.hellenictrain.gr/" },
-  { label: "Πλοία από Ερμιόνη / Πόρτο Χέλι", sub: "Ρωτήστε το λιμενικό για δρομολόγια και αλλαγές λόγω καιρού", url: null },
+  { label: "Πλοία από Ερμιόνη / Πόρτο Χέλι", sub: "Γραμμές και δρομολόγια", url: "/xrisima#ploia" },
 ];
 
 // Archaeological sites & museums. Opening hours change by season, so we link to the official page.
@@ -84,3 +84,30 @@ export function nextFreeEntry(iso) {
   }
   return null;
 }
+
+// Λαϊκές αγορές: only days we could confirm. Others: readers can send them (/steile).
+export const MARKETS = [
+  { town: "Άργος", days: "Τετάρτη & Σάββατο", where: "Κοντά στη Δημοτική Αγορά" },
+  { town: "Ναύπλιο", days: "Τετάρτη & Σάββατο", where: "Οδός 25ης Μαρτίου και Λεωφ. Κύπρου" },
+];
+
+// Εορταστικό ωράριο Χριστουγέννων 2026: Sundays shops may open (national framework, as reported).
+// Weekday hours are set by each local trade association.
+export const HOLIDAY_HOURS = {
+  from: "2026-12-01", to: "2027-01-06",
+  days: [
+    ["2026-12-13", "Κυριακή", "11:00–16:00"], ["2026-12-20", "Κυριακή", "11:00–18:00"],
+    ["2026-12-25", "Χριστούγεννα", "Αργία"], ["2026-12-26", "Σύναξη Θεοτόκου", "Αργία"],
+    ["2026-12-27", "Κυριακή", "11:00–18:00"], ["2027-01-01", "Πρωτοχρονιά", "Αργία"], ["2027-01-06", "Θεοφάνεια", "Αργία"],
+  ],
+};
+
+// Ferries from Ermionida. Timetables change by season and weather, so we link to a live timetable.
+export const FERRIES = {
+  routes: ["Πόρτο Χέλι ↔ Σπέτσες, Ύδρα, Πόρος, Πειραιάς", "Ερμιόνη ↔ Ύδρα, Πόρος, Σπέτσες, Πειραιάς"],
+  operators: "Hellenic Seaways, Magic Sea Ferries και άλλοι",
+  links: [
+    { label: "Δρομολόγια από Πόρτο Χέλι", url: "https://openferry.com/el/destinations/greece/porto-heli" },
+    { label: "Hellenic Seaways", url: "https://www.hellenicseaways.gr/" },
+  ],
+};

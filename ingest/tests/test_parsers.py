@@ -485,6 +485,16 @@ class PushTopics(unittest.TestCase):
         _, calls = self.run_at({"subs": self.SUBS, "news": news[:2]}, 19, 15)
         self.assertEqual(calls, [])
 
+    def test_benefits_at_noon_with_the_nearest_deadline(self):
+        subs = [("https://fcm.googleapis.com/a", "ektakta"), ("https://fcm.googleapis.com/b", "ektakta,epidomata")]
+        rows = {"subs": subs, "benefits": [{"title": "Άνοιξε η πλατφόρμα για το επίδομα θέρμανσης", "deadline": "2026-12-15"},
+                                           {"title": "Πληρωμή επιδόματος παιδιού", "deadline": None}]}
+        db, calls = self.run_at(rows, 12, 10)
+        self.assertEqual(calls, ["https://fcm.googleapis.com/b"])
+        self.assertEqual(db.msgs[0][:4], ("epidomata", "Επιδόματα & προθεσμίες: 2 νέα",
+                                          "Άνοιξε η πλατφόρμα για το επίδομα θέρμανσης (έως 15/12) · Πληρωμή επιδόματος παιδιού",
+                                          "/ektakta#epidomata"))
+
     def test_outages_in_the_morning(self):
         rows = {"subs": self.SUBS, "outages": [{"label": "Άργος"}, {"label": "Άργος"}, {"label": "Κρανίδι"}]}
         db, calls = self.run_at(rows, 7, 45)
@@ -512,6 +522,44 @@ class NewsSitesOnlyEvents(unittest.TestCase):
             self.assertEqual(by_key[k]["only_categories"], ["Εκδηλώσεις", "Έκτακτο"], k)
         self.assertNotIn("gnews-police", by_key)
         self.assertNotIn("only_categories", by_key["argos-gov"])  # official sources keep everything
+
+
+class BenefitsAndDeadlines(unittest.TestCase):
+    AADE_HTML = """<div class="view-content">
+      <h3>11 Δεκ 2026</h3>
+      <div class="views-row"><a href="/deltia-typoy-anakoinoseis/deltio-typoy-11122026">Δελτίο Τύπου 11/12/2026 ΑΑΔΕ–ΔΕΟΣ: Έλεγχοι σε κλινική</a></div>
+      <h3>09 Δεκ 2026</h3>
+      <div class="views-row"><a href="/deltia-typoy-anakoinoseis/deltio-typoy-09122026-1">Δελτίο Τύπου 09/12/2026 Άνοιξε η πλατφόρμα myΘέρμανση για το επίδομα θέρμανσης</a></div>
+      <a href="/deltia-typoy-anakoinoseis?page=1">Σελίδα 2</a>
+      <a href="/deltia-typoy-anakoinoseis/deltio-typoy-09122026-1">Δελτίο Τύπου 09/12/2026 Άνοιξε η πλατφόρμα myΘέρμανση για το επίδομα θέρμανσης</a>
+    </div>"""
+
+    def test_aade_list_gives_titles_links_and_dates(self):
+        from feeds import parse_html_list
+        items = parse_html_list(self.AADE_HTML, "https://aade.gr", r"/deltia-typoy-anakoinoseis/deltio-typoy-[\w-]+")
+        self.assertEqual([i["url"] for i in items], ["https://aade.gr/deltia-typoy-anakoinoseis/deltio-typoy-11122026",
+                                                     "https://aade.gr/deltia-typoy-anakoinoseis/deltio-typoy-09122026-1"])
+        self.assertEqual(items[1]["title"], "Άνοιξε η πλατφόρμα myΘέρμανση για το επίδομα θέρμανσης")  # "Δελτίο Τύπου <date>" removed
+        self.assertEqual(items[1]["published_at"], "2026-12-09T08:00:00Z")
+        self.assertEqual(items[0]["text"], "")
+
+    def test_national_sources_are_official_and_only_benefits(self):
+        import config
+        by_key = {s["key"]: s for s in config.SOURCES}
+        for k in ("aade", "opeka"):
+            self.assertTrue(by_key[k]["national"], k)
+            self.assertEqual(by_key[k]["only_categories"], ["Επιδόματα & Προθεσμίες"], k)
+        self.assertIn("Επιδόματα & Προθεσμίες", config.CATEGORIES)
+
+    def test_deadline_saved_only_when_it_is_a_date(self):
+        from news import save_deadline
+        calls = []
+        class DB:
+            def query(s, sql, params=None): calls.append(params)
+        save_deadline(DB(), "a1", "2026-12-05")
+        save_deadline(DB(), "a2", "")
+        save_deadline(DB(), "a3", "5 Δεκεμβρίου")
+        self.assertEqual(calls, [["a1", "2026-12-05"]])
 
 
 class OwnerAlerts(unittest.TestCase):

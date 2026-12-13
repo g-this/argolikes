@@ -37,6 +37,8 @@ export const SOURCES = [
   { name: "Δ/νση Δευτεροβάθμιας Εκπ. Αργολίδας", url: "https://dide.arg.sch.gr/" },
   { name: "Δ/νση Πρωτοβάθμιας Εκπ. Αργολίδας", url: "https://blogs.sch.gr/dipearg/" },
   { name: "Επιμελητήριο Αργολίδας", url: "https://www.arcci.gr/" },
+  { name: "ΑΑΔΕ", url: "https://aade.gr/deltia-typoy-anakoinoseis" },
+  { name: "ΟΠΕΚΑ", url: "https://opeka.gov.gr/" },
 ];
 
 // Cinemas, theatres, cultural venues (keys match ingest/config.py VENUES).
