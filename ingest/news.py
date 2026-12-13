@@ -62,6 +62,12 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def save_payment(db, article_id: str, pay_date: str):
+    """Pensions & benefits: the day the money is paid, when the AI found one (YYYY-MM-DD)."""
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", pay_date or ""):
+        db.query("INSERT OR REPLACE INTO payments (article_id, pay_date) VALUES (?, ?)", [article_id, pay_date])
+
+
 def save_deadline(db, article_id: str, deadline: str):
     """Benefits & applications: the last day to apply, when the AI found one (YYYY-MM-DD)."""
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", deadline or ""):
@@ -242,6 +248,7 @@ def run(db) -> dict:
                 ai["municipality"], ai["place"] = ARGOLIDA_WIDE, ""
             _store(db, src, item, "published", ai=ai)
             save_deadline(db, item["id"], ai.get("deadline", ""))
+            save_payment(db, item["id"], ai.get("pay_date", ""))
             recent.append({"id": item["id"], "title": ai["title"]})  # later items in this run see it too
             stats["published"] += 1
             continue

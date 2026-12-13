@@ -43,6 +43,7 @@ samples.forEach(([t, s, c, mun, place, ev], i) => {
 ins.run("samplebenefit01", "https://example.org/b1", "aade", "ΑΑΔΕ", iso(3), iso(0), "Άνοιξε η πλατφόρμα για το επίδομα θέρμανσης",
   "Οι δικαιούχοι υποβάλλουν αίτηση στην πλατφόρμα myΘέρμανση της ΑΑΔΕ. Η προκαταβολή πληρώνεται πριν από τα Χριστούγεννα.", "Επιδόματα & Προθεσμίες", "argolida", null, null);
 sqlite.prepare("INSERT INTO deadlines (article_id, deadline) VALUES (?, ?)").run("samplebenefit01", new Date(Date.now() + 2 * 86400e3).toISOString().slice(0, 10));
+sqlite.prepare("INSERT INTO payments (article_id, pay_date) VALUES (?, ?)").run("samplebenefit01", "2027-01-27");
 ins.run("samplefarm01", "https://example.org/f1", "ppel-argolida", "Π.Ε. Αργολίδας", iso(5), iso(0), "Οδηγίες για τους ψεκασμούς στα εσπεριδοειδή",
   "Η ΔΑΟΚ Αργολίδας υπενθυμίζει ποια φάρμακα δεν επιτρέπονται κατά την άνθηση, για την προστασία των μελισσών.", "Οικονομία & Αγροτικά", "argolida", null, null);
 [ // fictional alert + quiet-section examples

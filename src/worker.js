@@ -505,8 +505,12 @@ async function homePage(db) {
       .bind(nowLocal, today, OUTAGE, since).all(),
     loadCommon(db),
     db.prepare("SELECT * FROM shows WHERE date >= ? AND date <= ? ORDER BY date, time").bind(today, addDays(today, 13)).all(),
-    db.prepare(`SELECT a.title, d.deadline FROM deadlines d JOIN articles a ON a.id = d.article_id
-                WHERE a.status = 'published' AND d.deadline >= ? ORDER BY d.deadline LIMIT 5`).bind(today).all(),
+    db.prepare(`SELECT a.title, d.deadline, 'προθεσμία' AS kind FROM deadlines d JOIN articles a ON a.id = d.article_id
+                WHERE a.status = 'published' AND d.deadline >= ?
+                UNION ALL
+                SELECT a.title, p.pay_date AS deadline, 'πληρωμή' AS kind FROM payments p JOIN articles a ON a.id = p.article_id
+                WHERE a.status = 'published' AND p.pay_date >= ?
+                ORDER BY deadline LIMIT 8`).bind(today, today).all(),
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
   // Front page news = announcements of public bodies (municipalities, Region, ΔΕΥΑ, schools...): serious and not under copyright.
@@ -952,12 +956,20 @@ async function benefitsPage(db) {
   const { results } = await db.prepare(`SELECT a.*, d.deadline FROM articles a LEFT JOIN deadlines d ON d.article_id = a.id
                 WHERE a.status = 'published' AND a.category = ? AND a.published_at >= ? AND (d.deadline IS NULL OR d.deadline >= ?)
                 ORDER BY d.deadline IS NULL, d.deadline, a.published_at DESC LIMIT 30`).bind(BENEFITS, since60, today).all();
+  const { results: paid } = await db.prepare(`SELECT a.*, p.pay_date FROM payments p JOIN articles a ON a.id = p.article_id
+                WHERE a.status = 'published' AND p.pay_date >= ? ORDER BY p.pay_date LIMIT 20`).bind(today).all();
   const fixed = upcomingDeadlines(today);
   const due = (date, kind) => `<b class="due${date <= addDays(today, 3) ? " soon" : ""}">${kind === "πληρωμή" ? "" : "έως "}${esc(longDate(date))}</b>`;
   const fixedRow = (d) => `<a class="row row-link" href="${safeUrl(d.url)}" rel="noopener" target="_blank">
       <span class="row-main"><span class="row-kicker">${due(d.date, d.kind)}</span>
         <span class="row-title">${esc(d.title)}</span><span class="row-sub">${esc(d.sub)}</span></span><span class="chev">↗</span></a>`;
-  const payments = fixed.filter((d) => d.kind === "πληρωμή");
+  const autoRow = (a) => `<a class="row row-link" href="${storyHref(a)}"${linkAttrs(a)}>
+      <span class="row-main"><span class="row-kicker">${due(a.pay_date, "πληρωμή")} · ${esc(a.source_name)}</span>
+        <span class="row-title">${esc(a.title)}</span><span class="row-sub">${esc(abstract(a.summary))}</span></span><span class="chev">›</span></a>`;
+  const payments = [
+    ...fixed.filter((d) => d.kind === "πληρωμή").map((d) => ({ date: d.date, html: fixedRow(d) })),
+    ...paid.filter((a) => !sameAsFixed(fixed, a.pay_date, a.title)).map((a) => ({ date: a.pay_date, html: autoRow(a) })),
+  ].sort((x, y) => x.date.localeCompare(y.date));
   const deadlines = fixed.filter((d) => d.kind !== "πληρωμή");
   const body = `
     ${alertsSwitch("epidomata")}
@@ -965,7 +977,7 @@ async function benefitsPage(db) {
       <span class="strip-text">Ειδοποίηση στο κινητό για επιδόματα<small>Κάθε μέρα στις 12:00, μόνο όταν υπάρχει κάτι νέο</small></span><span class="chev">›</span></a>
 
     <h2 class="section-head">💶 Πληρωμές</h2>
-    ${payments.length ? `<div class="group">${payments.map(fixedRow).join("")}</div>` : `<p class="note">Καμία γνωστή πληρωμή τους επόμενους δύο μήνες.</p>`}
+    ${payments.length ? `<div class="group">${payments.map((p) => p.html).join("")}</div>` : `<p class="note">Καμία γνωστή πληρωμή τους επόμενους δύο μήνες.</p>`}
 
     <h2 class="section-head">⏳ Προθεσμίες</h2>
     ${deadlines.length ? `<div class="group">${deadlines.map(fixedRow).join("")}</div>` : `<p class="note">Καμία γνωστή προθεσμία τους επόμενους δύο μήνες.</p>`}
@@ -975,7 +987,7 @@ async function benefitsPage(db) {
       <span class="row-main"><span class="row-kicker">${esc(a.source_name)}${a.deadline ? ` · ${due(a.deadline)}` : ""}</span>
         <span class="row-title">${esc(a.title)}</span><span class="row-sub">${esc(abstract(a.summary))}</span></span><span class="chev">›</span></a>`).join("")
       || `<p class="row muted">Καμία νέα ανακοίνωση τις τελευταίες 60 ημέρες.</p>`}</div>
-    <p class="note">Πληρωμές και προθεσμίες: από τις ανακοινώσεις e-ΕΦΚΑ, ΟΠΕΚΑ, ΔΥΠΑ και ΑΑΔΕ, για τους επόμενους δύο μήνες.
+    <p class="note">Πληρωμές και προθεσμίες: από τις ανακοινώσεις e-ΕΦΚΑ, ΟΠΕΚΑ, ΔΥΠΑ και ΑΑΔΕ· οι νέες ημερομηνίες μπαίνουν αυτόματα μόλις ανακοινωθούν.
       Νέες ανακοινώσεις: ΑΑΔΕ, ΟΠΕΚΑ και σελίδες gov.gr (π.χ. Σπίτι μου, Market Pass). Ελέγχετε πάντα στην επίσημη σελίδα πριν κάνετε αίτηση.</p>`;
   return layout({ title: "Επιδόματα, συντάξεις & προθεσμίες", heading: "Επιδόματα", sub: "Πληρωμές, συντάξεις, προθεσμίες", body,
     path: "/epidomata", active: "alerts",
@@ -1465,9 +1477,16 @@ function ruralStrip(today) {
 // Next deadlines and payments: fixed ΑΑΔΕ calendar plus deadlines found in ΑΑΔΕ/ΟΠΕΚΑ announcements.
 function deadlineItems(today, announced = []) {
   const fixed = upcomingDeadlines(today).map((d) => ({ date: d.date, title: d.title, kind: d.kind, sub: d.sub, url: d.url }));
-  const seen = new Set(fixed.map((d) => d.date + d.title));
-  const more = announced.filter((a) => !seen.has(a.deadline + a.title)).map((a) => ({ date: a.deadline, title: a.title, kind: "προθεσμία" }));
+  const more = announced.filter((a) => !sameAsFixed(fixed, a.deadline, a.title))
+    .map((a) => ({ date: a.deadline, title: a.title, kind: a.kind || "προθεσμία" }));
   return [...fixed, ...more].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// An announcement repeats a fixed calendar entry when it is on the same day and shares its first word
+// ("Συντάξεις", "ΟΠΕΚΑ", "Δώρο"...), so the automatic one is not shown twice.
+function sameAsFixed(fixed, date, title) {
+  const t = plainGreek(title);
+  return fixed.some((f) => f.date === date && t.includes(plainGreek(f.title.split(/[\s:]/)[0])));
 }
 
 function deadlineStrip(today, announced) {
