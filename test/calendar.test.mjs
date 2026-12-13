@@ -59,3 +59,9 @@ test("local feasts of Argolida", () => {
   assert.equal(find(e, "2027-05-03", /Άργος/)?.kind, "topiki");
   assert.equal(find(e, "2027-02-01", /Ναύπλιο/)?.kind, "topiki");
 });
+
+test("open Sundays for shops: 2026 matches the published list, 2027 follows the same rules", () => {
+  const sundays = (y) => calendarEntries(`${y}-01-01`, `${y}-12-31`).filter((e) => e.kind === "magazia").map((e) => e.date);
+  assert.deepEqual(sundays(2026), ["2026-01-18", "2026-01-25", "2026-04-05", "2026-11-29", "2026-12-13", "2026-12-20", "2026-12-27"]);
+  assert.deepEqual(sundays(2027), ["2027-01-17", "2027-01-24", "2027-04-25", "2027-11-28", "2027-12-12", "2027-12-19"]);
+});

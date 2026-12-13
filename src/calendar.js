@@ -20,7 +20,7 @@ export function orthodoxEaster(y) {
 }
 
 // kind: "argia" public holiday · "giorti" feast or remembrance · "topiki" local feast · "sxoleio" school dates
-// · "allo" other.
+// · "magazia" Sunday with shops open · "allo" other.
 // school: true = schools closed that day.
 const FIXED = [
   ["01-01", "argia", "Πρωτοχρονιά · Αγίου Βασιλείου", "Βασίλης, Βασιλική"],
@@ -117,6 +117,22 @@ function yearEntries(y) {
   // Αγίου Γεωργίου is celebrated on Easter Monday when 23/4 falls before Easter.
   const george = `${y}-04-23` < E ? plus(E, 1) : `${y}-04-23`;
   add(george, "giorti", "Αγίου Γεωργίου", "Γιώργος, Γεωργία", george !== `${y}-04-23` ? "Μεταφέρεται μετά το Πάσχα" : "");
+  // Sundays when shops may open (optional for each shop): first two Sundays of the winter sales (which start on
+  // the 2nd Monday of January), Palm Sunday, the Sunday after Black Friday, the two Sundays before Christmas and
+  // the last Sunday of the year unless it is a public holiday. Summer-sales Sundays come from announcements.
+  const shop = (d, why) => add(d, "magazia", "Ανοιχτά τα καταστήματα", "", `${why} · προαιρετικά, συνήθως 11:00–18:00`);
+  let mon = `${y}-01-01`; while (weekday(mon) !== 1) mon = plus(mon, 1);
+  const sales = plus(mon, 7);
+  shop(plus(sales, 6), "1η Κυριακή χειμερινών εκπτώσεων");
+  shop(plus(sales, 13), "2η Κυριακή χειμερινών εκπτώσεων");
+  shop(plus(E, -7), "Κυριακή των Βαΐων");
+  let fri = iso(new Date(Date.UTC(y, 11, 0))); while (weekday(fri) !== 5) fri = plus(fri, -1);
+  shop(plus(fri, 2), "Κυριακή μετά τη Black Friday");
+  let xs = `${y}-12-24`; while (weekday(xs) !== 0) xs = plus(xs, -1);
+  shop(plus(xs, -7), "Πριν από τα Χριστούγεννα");
+  shop(xs, "Πριν από τα Χριστούγεννα");
+  const last = lastSunday(y, 12);
+  if (last !== `${y}-12-25` && last !== `${y}-12-26` && last > xs) shop(last, "Τελευταία Κυριακή της χρονιάς");
   add(lastSunday(y, 3), "allo", "Αλλαγή ώρας: οι δείκτες μία ώρα μπροστά", "", "03:00 → 04:00");
   add(lastSunday(y, 10), "allo", "Αλλαγή ώρας: οι δείκτες μία ώρα πίσω", "", "04:00 → 03:00");
   // Schools (general rules of the Ministry of Education; the exact days are confirmed each year).
@@ -144,7 +160,7 @@ export function schoolClosed(date) {
   return yearEntries(y).some((e) => e.date === date && e.school);
 }
 
-const ORDER = { argia: 0, sxoleio: 1, topiki: 2, giorti: 3, allo: 4 };
+const ORDER = { argia: 0, sxoleio: 1, topiki: 2, magazia: 3, giorti: 4, allo: 5 };
 export function calendarEntries(from, to) {
   const out = [];
   for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) out.push(...yearEntries(y));
