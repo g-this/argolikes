@@ -25,6 +25,14 @@ def gnews(terms: list[str], when: str) -> str:
             + "&hl=el&gl=GR&ceid=GR:el")
 
 
+def gnews_gov(terms: list[str], when: str) -> str:
+    """Google News search limited to official sites (*.gov.gr), any place in Greece."""
+    from urllib.parse import quote
+    q = "(" + " OR ".join(f'"{x}"' if " " in x else x for x in terms) + ")"
+    return ("https://news.google.com/rss/search?q=" + quote(f"site:gov.gr {q} when:{when}")
+            + "&hl=el&gl=GR&ceid=GR:el")
+
+
 # News sources. Only RSS feeds; we never copy their text, only summarise and link.
 SOURCES = [
     {
@@ -119,6 +127,19 @@ SOURCES = [
         "html_list": {"url": "https://aade.gr/deltia-typoy-anakoinoseis", "base": "https://aade.gr",
                       "link_re": r"/deltia-typoy-anakoinoseis/deltio-typoy-[\w-]+"},
         "full_text_in_feed": False,
+        "national": True,
+        "low_priority": True,
+        "only_categories": ["Επιδόματα & Προθεσμίες"],
+    },
+    # Housing and support programmes announced by ministries and ΔΥΠΑ (Σπίτι μου, Market Pass, Ανακαινίζω...),
+    # through Google News limited to *.gov.gr: ministry sites often block GitHub runners or have no RSS.
+    {
+        "key": "gnews-gov-programmes",
+        "name": "Google News (gov.gr)",
+        "feed": gnews_gov(["Σπίτι μου", "Market Pass", "Ανακαινίζω", "επίδομα", "πλατφόρμα", "αιτήσεις",
+                           "πρόγραμμα", "ΔΥΠΑ", "voucher", "ενίσχυση"], "3d"),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
         "national": True,
         "low_priority": True,
         "only_categories": ["Επιδόματα & Προθεσμίες"],
