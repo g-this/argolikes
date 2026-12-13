@@ -53,10 +53,12 @@ SCHEMA = {
         "event_date": {"type": "STRING"},
         "deadline": {"type": "STRING"},
         "pay_date": {"type": "STRING"},
+        "calendar_date": {"type": "STRING"},
+        "calendar_title": {"type": "STRING"},
         "duplicate_of": {"type": "INTEGER"},
     },
     "required": ["is_argolida", "kind", "title", "summary", "category", "municipality", "place", "event_date",
-                 "deadline", "pay_date", "duplicate_of"],
+                 "deadline", "pay_date", "calendar_date", "calendar_title", "duplicate_of"],
 }
 
 _localities = "; ".join(f"{slug}: {', '.join(names)}" for slug, names in LOCALITIES.items())
@@ -111,6 +113,13 @@ You receive one article from another news site. Return JSON only.
 8. event_date: for kind=event the event date as YYYY-MM-DD, otherwise "".
    deadline: for "Επιδόματα & Προθεσμίες", "Εγγραφές & Voucher" and "Αιτήσεις & Προσλήψεις", the last day to
    apply or act as YYYY-MM-DD if the article states it, otherwise "".
+   calendar_date / calendar_title: only when the article ANNOUNCES the date of something that changes
+   everyone's calendar in Greece or in Argolida: elections (βουλευτικές, ευρωεκλογές, αυτοδιοικητικές), an
+   extra public or school holiday, schools closed (nationwide or in Argolida, e.g. as polling stations or for
+   bad weather), the official end of lessons or start of Panhellenic exams. calendar_date = that day as
+   YYYY-MM-DD (the first day if it lasts several days); calendar_title = a short label of at most 6 words in
+   Greek, e.g. "Βουλευτικές εκλογές", "Κλειστά τα σχολεία στο Άργος". Speculation, polls or rumours about a
+   possible date do not count. Otherwise both "".
    pay_date: for "Επιδόματα & Προθεσμίες", the day the money is paid to people (pensions, benefits, δώρο)
    as YYYY-MM-DD if the article states it; if several groups are paid on different days, the first day
    (name every group and day in the summary). Otherwise "".

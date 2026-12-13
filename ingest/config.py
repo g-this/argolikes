@@ -131,6 +131,20 @@ SOURCES = [
         "low_priority": True,
         "only_categories": ["Επιδόματα & Προθεσμίες"],
     },
+    # Dates for the year calendar (elections, school closures, end of lessons): never published as news,
+    # only the date and our own short label go to /imerologio, with a link to the report.
+    {
+        "key": "gnews-calendar",
+        "name": "Google News",
+        "feed": ("https://news.google.com/rss/search?q=" + __import__("urllib.parse").parse.quote(
+            '("ημερομηνία εκλογών" OR "προκήρυξη εκλογών" OR "κλειστά τα σχολεία" OR "λήξη μαθημάτων" '
+            'OR "έκτακτη αργία" OR "πρόγραμμα Πανελλαδικών") when:2d') + "&hl=el&gl=GR&ceid=GR:el"),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "national": True,
+        "low_priority": True,
+        "calendar_only": True,
+    },
     # Housing and support programmes announced by ministries and ΔΥΠΑ (Σπίτι μου, Market Pass, Ανακαινίζω...),
     # through Google News limited to *.gov.gr: ministry sites often block GitHub runners or have no RSS.
     {

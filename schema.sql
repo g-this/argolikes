@@ -134,6 +134,13 @@ CREATE TABLE IF NOT EXISTS deadlines (
   deadline    TEXT NOT NULL
 );
 
+-- Announced dates for the year calendar (elections, school closures...), found by the AI.
+CREATE TABLE IF NOT EXISTS calendar_items (
+  article_id  TEXT PRIMARY KEY,
+  date        TEXT NOT NULL,
+  title       TEXT NOT NULL
+);
+
 -- Payment day (pensions, benefits) found by the AI in e-ΕΦΚΑ/ΟΠΕΚΑ/ΔΥΠΑ announcements.
 CREATE TABLE IF NOT EXISTS payments (
   article_id  TEXT PRIMARY KEY,

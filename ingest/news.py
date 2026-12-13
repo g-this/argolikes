@@ -62,6 +62,13 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def save_calendar(db, article_id: str, date: str, title: str):
+    """Announced dates for the year calendar (elections, school closures...), when the AI found one."""
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date or "") and (title or "").strip():
+        db.query("INSERT OR REPLACE INTO calendar_items (article_id, date, title) VALUES (?, ?, ?)",
+                 [article_id, date, title.strip()[:80]])
+
+
 def save_payment(db, article_id: str, pay_date: str):
     """Pensions & benefits: the day the money is paid, when the AI found one (YYYY-MM-DD)."""
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", pay_date or ""):
@@ -230,6 +237,11 @@ def run(db) -> dict:
 
         if problem:
             _store(db, src, item, "skipped", f"copy_check: {problem}", ai=ai)
+            continue
+        if ai.get("kind") not in SKIP_KINDS:
+            save_calendar(db, item["id"], ai.get("calendar_date", ""), ai.get("calendar_title", ""))
+        if src.get("calendar_only"):
+            _store(db, src, item, "skipped", "calendar_only", ai=ai)  # only feeds the year calendar
         elif not ai["is_argolida"] and not src.get("national"):
             _store(db, src, item, "skipped", "not_argolida", ai=ai)
         elif ai["kind"] in SKIP_KINDS:
