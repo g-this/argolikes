@@ -29,3 +29,9 @@ test("deadlines: upcoming only, nearest first, shown from their start date", () 
   assert.ok(d.some((x) => x.title.startsWith("Τέλη κυκλοφορίας")));
   assert.ok(!upcomingDeadlines("2027-01-05").some((x) => x.title.startsWith("Τέλη κυκλοφορίας")));
 });
+
+test("deadlines window: everything due until the end of the month two months ahead", () => {
+  const d = upcomingDeadlines("2026-12-13").map((x) => x.date);
+  assert.deepEqual(d, ["2026-12-23", "2026-12-31", "2027-01-31", "2027-02-26"]);
+  assert.ok(upcomingDeadlines("2027-02-27").some((x) => x.date === "2027-04-29"));
+});
