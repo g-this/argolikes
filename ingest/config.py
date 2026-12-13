@@ -457,11 +457,12 @@ VENUES = [
     {"key": "cinevalia", "name": "Cine Valia", "town": "Άργος", "url": "https://www.cinevalia.gr/"},
     {"key": "cine-nafplio", "name": "Cine Nafplio", "town": "Ναύπλιο", "url": "https://www.cine-nafplio.gr/"},
     {"key": "fougaro", "name": "Φουγάρο", "town": "Ναύπλιο", "url": "https://fougaro.gr/el/events"},
-    # Ancient Theatre and Little Theatre of Epidaurus: the festival schedule is filled in only for the summer season.
+    # Ancient Theatre and Little Theatre of Epidaurus: read all year, so the summer programme shows up in the
+    # calendar as soon as it is announced (past dates are dropped).
     {"key": "aefestival", "name": "Φεστιβάλ Αθηνών Επιδαύρου", "town": "Επίδαυρος",
-     "url": "https://aefestival.gr/schedule/?lang=el", "months": [5, 6, 7, 8, 9]},
+     "url": "https://aefestival.gr/schedule/?lang=el"},
     {"key": "nafplionfestival", "name": "Φεστιβάλ Ναυπλίου", "town": "Ναύπλιο",
-     "url": "https://www.nafplionfestival.gr/", "months": [5, 6, 7]},
+     "url": "https://www.nafplionfestival.gr/"},
 ]
 
 
