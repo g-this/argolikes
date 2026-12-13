@@ -376,6 +376,8 @@ a.widget { text-decoration: none; }
 .ev-icon { margin-right: 6px; }
 .strip-sand { background: color-mix(in srgb, #c8a24a 18%, var(--card)); }
 .strip-sand .strip-icon { background: #c8a24a; }
+.strip-teal { background: color-mix(in srgb, var(--c-teal) 13%, var(--card)); }
+.strip-teal .strip-icon { background: var(--c-teal); }
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
 .tile { display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: var(--radius); background: var(--card);
   box-shadow: var(--shadow); color: var(--label); font-weight: 600; font-size: 15px; }
