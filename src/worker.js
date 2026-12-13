@@ -536,6 +536,7 @@ async function homePage(db) {
       <a class="tile" href="/xartis"><span>🗺️</span>Χάρτης</a>
       <a class="tile" href="/xrisima"><span>☎️</span>Χρήσιμα</a>
       <a class="tile" href="/odigos"><span>🏪</span>Οδηγός</a>
+      <a class="tile" href="https://asfales.gr" rel="noopener" target="_blank"><span>🛡️</span>Ανακλήσεις</a>
     </nav>
     <h2 class="section-head"><a href="/nea">Ανακοινώσεις ›</a></h2>
     ${latest.length ? `<div class="group headlines">${latest.map(headlineRow).join("")}
@@ -900,7 +901,8 @@ function alertsSwitch(current) {
   return `<nav class="chips seg" aria-label="Έκτακτα">
     <a class="chip" href="/ektakta"${current === "ektakta" ? ' aria-current="page"' : ""}>⚠️ Έκτακτα &amp; σεισμοί</a>
     <a class="chip" href="/diakopes"${current === "diakopes" ? ' aria-current="page"' : ""}>⚡ Νερό &amp; ρεύμα</a>
-    <a class="chip" href="/epidomata"${current === "epidomata" ? ' aria-current="page"' : ""}>📋 Επιδόματα</a></nav>`;
+    <a class="chip" href="/epidomata"${current === "epidomata" ? ' aria-current="page"' : ""}>📋 Επιδόματα</a>
+    <a class="chip" href="https://asfales.gr" rel="noopener" target="_blank">🛡️ Ανακλήσεις ↗</a></nav>`;
 }
 
 async function alertsPage(db) {
