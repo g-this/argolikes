@@ -7,7 +7,7 @@ import requests
 import originality
 from config import MAX_NEW_ARTICLES_PER_RUN, SOURCES, _norm, find_locality, mentions_argolida
 from feeds import fetch_article_text, fetch_feed
-from summarize import MODEL, RateLimited, summarize
+from summarize import ARGOLIDA_WIDE, MODEL, RateLimited, summarize
 
 MAX_AGE_DAYS = 3
 MIN_TEXT_CHARS = 150
@@ -60,6 +60,12 @@ def next_quota_reset(now: datetime) -> str:
 
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def save_deadline(db, article_id: str, deadline: str):
+    """Benefits & applications: the last day to apply, when the AI found one (YYYY-MM-DD)."""
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", deadline or ""):
+        db.query("INSERT OR REPLACE INTO deadlines (article_id, deadline) VALUES (?, ?)", [article_id, deadline])
 
 
 def _store(db, src: dict, item: dict, status: str, reason: str | None = None, ai: dict | None = None):
@@ -138,7 +144,7 @@ def run(db) -> dict:
         if reason := skip_without_ai(item["title"]):
             _store(db, src, item, "skipped", reason)
             continue
-        if src.get("municipality") or mentions_argolida(f"{item['title']} {item['text']} {' '.join(item['categories'])}"):
+        if src.get("municipality") or src.get("national") or mentions_argolida(f"{item['title']} {item['text']} {' '.join(item['categories'])}"):
             relevant.append((src, item))
         else:
             _store(db, src, item, "skipped", "prefilter_not_argolida")
@@ -218,7 +224,7 @@ def run(db) -> dict:
 
         if problem:
             _store(db, src, item, "skipped", f"copy_check: {problem}", ai=ai)
-        elif not ai["is_argolida"]:
+        elif not ai["is_argolida"] and not src.get("national"):
             _store(db, src, item, "skipped", "not_argolida", ai=ai)
         elif ai["kind"] in SKIP_KINDS:
             _store(db, src, item, "skipped", f"kind_{ai['kind']}", ai=ai)
@@ -232,7 +238,10 @@ def run(db) -> dict:
                 ai["category"] = "Εκδηλώσεις"
             else:
                 ai["event_date"] = ""
+            if src.get("national"):
+                ai["municipality"], ai["place"] = ARGOLIDA_WIDE, ""
             _store(db, src, item, "published", ai=ai)
+            save_deadline(db, item["id"], ai.get("deadline", ""))
             recent.append({"id": item["id"], "title": ai["title"]})  # later items in this run see it too
             stats["published"] += 1
             continue

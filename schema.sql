@@ -128,6 +128,12 @@ CREATE TABLE IF NOT EXISTS event_submissions (
   status        TEXT NOT NULL DEFAULT 'new' -- 'new' | 'published' | 'rejected'
 );
 
+-- Benefits & applications: the last day to apply, when the article states one (YYYY-MM-DD).
+CREATE TABLE IF NOT EXISTS deadlines (
+  article_id  TEXT PRIMARY KEY,
+  deadline    TEXT NOT NULL
+);
+
 -- "Στείλτε μας είδηση" form. Read with: npx wrangler d1 execute argolida-news --remote --file=dev/tips.sql
 CREATE TABLE IF NOT EXISTS tips (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

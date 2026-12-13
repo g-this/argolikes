@@ -110,3 +110,26 @@ export const EXCURSIONS = [
     phone: "2754360028",
   },
 ];
+
+// ---------- Ύπαιθρος: κυνήγι, φωτιά, αγροτικά ----------
+// Hunting season: from the yearly ΥΠΕΝ decision (new one every August; update these dates then).
+export const HUNTING = {
+  season: "2026–2027", start: "2026-08-20", end: "2027-02-28", rabbitEnd: "2027-03-10",
+  decision: "ΥΠΕΝ/ΔΔΔ/88483/2815 – ΦΕΚ Β΄ 4804/03.08.2026",
+  url: "https://www.odigostoupoliti.eu/kynigetiki-periodos-2026-2027-posa-kai-poia-thiramata-epitrepontai-gia-kathe-kynigo/",
+};
+
+// Fire season (αντιπυρική περίοδος): 1 May – 31 October every year.
+export function fireSeason(today) {
+  const md = today.slice(5);
+  return md >= "05-01" && md <= "10-31";
+}
+// Plot clearing reminder (καθαρισμός οικοπέδων): spring, before the fire season.
+export function clearingSeason(today) {
+  const md = today.slice(5);
+  return md >= "03-01" && md <= "06-15";
+}
+
+// Words that mark a farming notice (spraying, pests, burning) or a hunting notice in official announcements.
+export const FARM_WORDS = /ψεκασ|δακοκτον|ακριδ|μελισσ|φυτοπροστ|αλευρωδ|κλαδεμ|καυση|καψιμο|οπεκεπε|ενιαια αιτηση|ελαιοπαραγ|καλλιεργητ/;
+export const HUNT_WORDS = /θηρα|κυνηγ/;

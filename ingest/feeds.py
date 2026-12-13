@@ -120,6 +120,34 @@ def parse_strapi(data: dict, link: str) -> list[dict]:
     return items
 
 
+GR_DATE_IN_TITLE = re.compile(r"^\s*Δελτίο\s+Τύπου\s+(\d{1,2})/(\d{1,2})/(\d{4})\s*")
+DATE_IN_SLUG = re.compile(r"(\d{2})(\d{2})(\d{4})(?:-\d+)?$")
+
+
+def parse_html_list(html: str, base: str, link_re: str) -> list[dict]:
+    """A plain list of announcement links (e.g. ΑΑΔΕ press releases, which have no RSS).
+    Title = the link text without its "Δελτίο Τύπου dd/mm/yyyy" prefix; date from that prefix or the URL slug.
+    The text is fetched later from the page itself."""
+    soup = BeautifulSoup(html, "html.parser")
+    items, seen = [], set()
+    for a in soup.find_all("a", href=True):
+        href = a["href"].split("#")[0]
+        if not re.fullmatch(link_re, href.replace(base, "")) or href in seen:
+            continue
+        title = a.get_text(" ", strip=True)
+        if not title:
+            continue
+        seen.add(href)
+        m = GR_DATE_IN_TITLE.match(title) or DATE_IN_SLUG.search(href)
+        when = f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}T08:00:00Z" if m else None
+        if not when:
+            continue
+        url = href if href.startswith("http") else base + href
+        items.append({"source_name": None, "id": article_id(url), "url": url,
+                      "title": GR_DATE_IN_TITLE.sub("", title).strip(), "published_at": when, "categories": [], "text": ""})
+    return items
+
+
 WP_FIELDS = "_fields=id,date_gmt,link,title,content"
 
 
@@ -140,6 +168,9 @@ def fetch_feed(source: dict, deep: bool = False) -> list[dict]:
         for url in source["strapi_api"]:
             items += parse_strapi(http_get(url).json(), source["strapi_link"])
         return list({i["id"]: i for i in items}.values())  # a page can sit in several categories
+    if source.get("html_list"):
+        h = source["html_list"]
+        return parse_html_list(http_get(h["url"]).text, h["base"], h["link_re"])
     if source.get("wp_api"):
         items = []
         for url in source["wp_api"]:
@@ -151,7 +182,7 @@ def fetch_feed(source: dict, deep: bool = False) -> list[dict]:
 def fetch_article_text(url: str) -> str:
     """Main text of an article page: the content block with the most paragraph text."""
     soup = BeautifulSoup(http_get(url).text, "html.parser")
-    candidates = soup.select(".entry-content, .td-post-content, .post-content, .post-body, article")
+    candidates = soup.select(".entry-content, .td-post-content, .post-content, .post-body, .field--name-body, article")
     best = max(candidates, key=lambda el: len(el.get_text(" ", strip=True)), default=None)
     if best is None:
         best = soup

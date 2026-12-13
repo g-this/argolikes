@@ -623,3 +623,8 @@ ul.todo li { margin: 2px 0; }
   text-decoration: none; border-top: 1px solid var(--sep, rgba(60,60,67,.12)); }
 .form select { font: inherit; font-size: 16px; font-weight: 400; color: var(--label); background: var(--fill);
   border: 0; border-radius: 10px; padding: 11px 12px; width: 100%; }
+
+/* fix-32: benefits & deadlines */
+.due { font-weight: 700; color: var(--c-teal, #30b0c7); }
+.due.soon { color: var(--red, #ff3b30); }
+.banner.warn { background: color-mix(in srgb, var(--orange, #ff9500) 16%, var(--card)); font-weight: 600; }
