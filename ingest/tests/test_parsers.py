@@ -561,6 +561,28 @@ class BenefitsAndDeadlines(unittest.TestCase):
         save_deadline(DB(), "a3", "5 Δεκεμβρίου")
         self.assertEqual(calls, [["a1", "2026-12-05"]])
 
+    def test_payment_date_saved_only_when_it_is_a_date(self):
+        from news import save_payment
+        calls = []
+        class DB:
+            def query(s, sql, params=None): calls.append((sql, params))
+        save_payment(DB(), "p1", "2027-01-27")
+        save_payment(DB(), "p2", "")
+        self.assertEqual(len(calls), 1)
+        self.assertIn("payments", calls[0][0])
+        self.assertEqual(calls[0][1], ["p1", "2027-01-27"])
+
+    def test_ai_returns_payment_date_and_gov_feed_covers_payments(self):
+        from urllib.parse import unquote
+        from config import SOURCES
+        from summarize import SCHEMA, INSTRUCTIONS as PROMPT
+        self.assertIn("pay_date", SCHEMA["properties"])
+        self.assertIn("pay_date", SCHEMA["required"])
+        self.assertIn("e-ΕΦΚΑ", PROMPT)
+        q = unquote(next(s for s in SOURCES if s["key"] == "gnews-gov-programmes")["feed"])
+        for w in ("συντάξεων", "πληρωμή"):
+            self.assertIn(w, q)
+
 
 class OwnerAlerts(unittest.TestCase):
     def test_failure_alert_schedule(self):

@@ -52,10 +52,11 @@ SCHEMA = {
         "place": {"type": "STRING"},
         "event_date": {"type": "STRING"},
         "deadline": {"type": "STRING"},
+        "pay_date": {"type": "STRING"},
         "duplicate_of": {"type": "INTEGER"},
     },
     "required": ["is_argolida", "kind", "title", "summary", "category", "municipality", "place", "event_date",
-                 "deadline", "duplicate_of"],
+                 "deadline", "pay_date", "duplicate_of"],
 }
 
 _localities = "; ".join(f"{slug}: {', '.join(names)}" for slug, names in LOCALITIES.items())
@@ -97,8 +98,8 @@ You receive one article from another news site. Return JSON only.
    - "Αστυνομικά & Ατυχήματα" for arrests, thefts, police operations, road crashes, work accidents,
      drownings, falls and similar incidents.
    - "Επιδόματα & Προθεσμίες" for NATIONWIDE benefits and obligations of ordinary people, announced by
-     ΑΑΔΕ, ΟΠΕΚΑ or gov.gr: a platform that opens for applications (e.g. επίδομα θέρμανσης, myΘέρμανση),
-     a benefit payment date (επίδομα παιδιού Α21, στέγασης), a deadline for citizens (tax return,
+     ΑΑΔΕ, ΟΠΕΚΑ, e-ΕΦΚΑ, ΔΥΠΑ or gov.gr: a platform that opens for applications (e.g. επίδομα θέρμανσης, myΘέρμανση),
+     a benefit or pension payment date (επίδομα παιδιού Α21, στέγασης, συντάξεις, δώρο Χριστουγέννων ανέργων), a deadline for citizens (tax return,
      ΕΝΦΙΑ instalment, rent refund). Name the platform, who is eligible, the deadline. Press releases about
      audits, arrests, fraud, international cooperation or internal matters are kind=other.
    - "Αιτήσεις & Προσλήψεις" for jobs and hiring: municipal and public-sector hiring, ΑΣΕΠ, ΔΥΠΑ
@@ -110,6 +111,9 @@ You receive one article from another news site. Return JSON only.
 8. event_date: for kind=event the event date as YYYY-MM-DD, otherwise "".
    deadline: for "Επιδόματα & Προθεσμίες", "Εγγραφές & Voucher" and "Αιτήσεις & Προσλήψεις", the last day to
    apply or act as YYYY-MM-DD if the article states it, otherwise "".
+   pay_date: for "Επιδόματα & Προθεσμίες", the day the money is paid to people (pensions, benefits, δώρο)
+   as YYYY-MM-DD if the article states it; if several groups are paid on different days, the first day
+   (name every group and day in the summary). Otherwise "".
 9. duplicate_of: you may receive a numbered list of stories ALREADY PUBLISHED on our site.
    If this article covers the same event or the same topic as one of them, return that number;
    otherwise 0. Count as the same: the same incident reported by another outlet (e.g. one fire,

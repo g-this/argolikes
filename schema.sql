@@ -134,6 +134,12 @@ CREATE TABLE IF NOT EXISTS deadlines (
   deadline    TEXT NOT NULL
 );
 
+-- Payment day (pensions, benefits) found by the AI in e-ΕΦΚΑ/ΟΠΕΚΑ/ΔΥΠΑ announcements.
+CREATE TABLE IF NOT EXISTS payments (
+  article_id  TEXT PRIMARY KEY,
+  pay_date    TEXT NOT NULL
+);
+
 -- "Στείλτε μας είδηση" form. Read with: npx wrangler d1 execute argolida-news --remote --file=dev/tips.sql
 CREATE TABLE IF NOT EXISTS tips (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
