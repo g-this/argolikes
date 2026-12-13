@@ -1,8 +1,8 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
-import { EXCURSIONS, FARM_WORDS, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason } from "./outdoors.js";
+import { EXCURSIONS, FARM_WORDS, GAME, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason, gameToday } from "./outdoors.js";
 import { EMERGENCY, HEALTH } from "./health.js";
-import { FERRIES, HOLIDAY_HOURS, MARKETS, PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry } from "./useful.js";
+import { FERRIES, HOLIDAY_HOURS, MARKETS, PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry, upcomingDeadlines } from "./useful.js";
 
 const TZ = "Europe/Athens";
 const DAYS = ["Κυριακή", "Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο"];
@@ -490,7 +490,7 @@ async function homePage(db) {
   const hiddenMarks = hidden.map(() => "?").join(",");
   const nowLocal = nowAthensIso();
   const since = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const [articles, events, alerts, nameday, outageCount, common, shows] = await Promise.all([
+  const [articles, events, alerts, nameday, outageCount, common, shows, announced] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks}) AND event_date IS NULL
                 ORDER BY published_at DESC LIMIT 40`).bind(...hidden).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
@@ -504,6 +504,8 @@ async function homePage(db) {
       .bind(nowLocal, today, OUTAGE, since).all(),
     loadCommon(db),
     db.prepare("SELECT * FROM shows WHERE date >= ? AND date <= ? ORDER BY date, time").bind(today, addDays(today, 13)).all(),
+    db.prepare(`SELECT a.title, d.deadline FROM deadlines d JOIN articles a ON a.id = d.article_id
+                WHERE a.status = 'published' AND d.deadline >= ? ORDER BY d.deadline LIMIT 5`).bind(today).all(),
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
   // Front page news = announcements of public bodies (municipalities, Region, ΔΕΥΑ, schools...): serious and not under copyright.
@@ -514,10 +516,11 @@ async function homePage(db) {
     ${weatherBar(common.weather)}
     ${alertBanner(alerts.results, true)}
     ${pharmacyStrip(common.pharmacies)}
+    ${ruralStrip(today)}
+    ${deadlineStrip(today, announced.results)}
     ${outageStrip(outageCount.results[0]?.n || 0)}
     ${airStrip(common.weather)}
     ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
-    ${ruralStrip(today)}
     <nav class="tiles tiles-4" aria-label="Περισσότερα">
       <a class="tile" href="/nea"><span>📰</span>Ειδήσεις</a>
       ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
@@ -927,6 +930,9 @@ async function alertsPage(db) {
     <p class="note">Πηγή: <a href="https://www.seismicportal.eu/" rel="noopener">EMSC</a>. Αυτόματα, αρχικά στοιχεία.</p>
 
     <h2 class="section-head" id="epidomata">Επιδόματα &amp; προθεσμίες</h2>
+    ${upcomingDeadlines(today).length ? `<div class="group">${upcomingDeadlines(today).map((d) => `<a class="row row-link" href="${safeUrl(d.url)}" rel="noopener" target="_blank">
+      <span class="row-main"><span class="row-kicker"><b class="due${d.date <= addDays(today, 3) ? " soon" : ""}">${d.kind === "πληρωμή" ? "" : "έως "}${esc(longDate(d.date))}</b> · ${esc(d.kind)}</span>
+        <span class="row-title">${esc(d.title)}</span><span class="row-sub">${esc(d.sub)}</span></span><span class="chev">↗</span></a>`).join("")}</div>` : ""}
     <div class="group">${benefits.results.map((a) => `<a class="row row-link" href="${storyHref(a)}"${linkAttrs(a)}>
       <span class="row-main"><span class="row-kicker">${esc(a.source_name)}${a.deadline ? ` · <b class="due${a.deadline <= addDays(today, 3) ? " soon" : ""}">έως ${esc(longDate(a.deadline))}</b>` : ""}</span>
         <span class="row-title">${esc(a.title)}</span><span class="row-sub">${esc(abstract(a.summary))}</span></span><span class="chev">›</span></a>`).join("")
@@ -1404,13 +1410,14 @@ async function admin(request, env, url, path) {
 // ---------- Ύπαιθρος ----------
 const plainGreek = (t) => (t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+const dm = (d) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
+
+// Αργολίδα is mainland: the 1–10/3 rabbit extension applies only on islands, so the season ends on HUNTING.end.
 function huntingStatus(today) {
-  const open = today >= HUNTING.start && today <= HUNTING.rabbitEnd;
   const main = today >= HUNTING.start && today <= HUNTING.end;
-  const dm = (d) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
-  return { open, main,
-    short: main ? `ανοιχτό έως ${dm(HUNTING.end)}` : open ? `μόνο αγριοκούνελο έως ${dm(HUNTING.rabbitEnd)}` : "κλειστό",
-    line: main ? `Ανοιχτό έως ${longDate(HUNTING.end)}` : open ? `Μόνο αγριοκούνελο, έως ${longDate(HUNTING.rabbitEnd)}`
+  return { open: main, main,
+    short: main ? `ανοιχτό έως ${dm(HUNTING.end)}` : "κλειστό",
+    line: main ? `Ανοιχτό έως ${longDate(HUNTING.end)}`
       : today < HUNTING.start ? `Ανοίγει ${longDate(HUNTING.start)}` : "Κλειστό· ανοίγει ξανά τον Αύγουστο (με νέα απόφαση)" };
 }
 
@@ -1422,8 +1429,26 @@ function fireStatus(today) {
 
 function ruralStrip(today) {
   const h = huntingStatus(today), f = fireStatus(today);
-  return `<a class="strip" href="/ypaithros"><span class="strip-icon">${f.season ? "🔥" : "🌾"}</span>
-    <span class="strip-text">Ύπαιθρος<small>${esc(f.line)} · Κυνήγι ${esc(h.short)}</small></span><span class="chev">›</span></a>`;
+  const game = h.main ? gameToday(today).map((g) => g.name) : [];
+  const gameLine = game.length ? `Θήραμα σήμερα: ${game.slice(0, 4).join(", ")}${game.length > 4 ? ` +${game.length - 4}` : ""}` : `Κυνήγι ${h.short}`;
+  return `<a class="strip strip-sand" href="/ypaithros"><span class="strip-icon">${f.season ? "🔥" : "🌾"}</span>
+    <span class="strip-text">Ύπαιθρος<small>${esc(f.line)}</small><small>${esc(gameLine)}</small></span><span class="chev">›</span></a>`;
+}
+
+// Next deadlines and payments: fixed ΑΑΔΕ calendar plus deadlines found in ΑΑΔΕ/ΟΠΕΚΑ announcements.
+function deadlineItems(today, announced = []) {
+  const fixed = upcomingDeadlines(today).map((d) => ({ date: d.date, title: d.title, kind: d.kind, sub: d.sub, url: d.url }));
+  const seen = new Set(fixed.map((d) => d.date + d.title));
+  const more = announced.filter((a) => !seen.has(a.deadline + a.title)).map((a) => ({ date: a.deadline, title: a.title, kind: "προθεσμία" }));
+  return [...fixed, ...more].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function deadlineStrip(today, announced) {
+  const items = deadlineItems(today, announced);
+  if (!items.length) return "";
+  const line = (d) => `${d.title}: ${d.kind === "πληρωμή" && !d.title.startsWith("Τέλη") ? "" : "έως "}${dm(d.date)}`;
+  return `<a class="strip strip-teal" href="/ektakta#epidomata"><span class="strip-icon">📅</span>
+    <span class="strip-text">Προθεσμίες &amp; πληρωμές${items.slice(0, 2).map((d) => `<small>${esc(line(d))}</small>`).join("")}</span><span class="chev">›</span></a>`;
 }
 
 async function ruralPage(db) {
@@ -1458,10 +1483,19 @@ async function ruralPage(db) {
 
     <h2 class="section-head" id="kynigi">Κυνήγι</h2>
     <p class="banner ${h.main ? "ok" : ""}">Κυνηγετική περίοδος ${esc(HUNTING.season)}: ${esc(h.line)}</p>
+    ${h.main ? `<h3 class="sub-head">Επιτρέπεται σήμερα</h3>
+    <div class="group">${GAME.map((g) => {
+      const ok = gameToday(today).includes(g);
+      const when = `${dm(g.from)} – ${dm(g.to)}${g.days === "wss" ? " · Τετ, Σάβ, Κυρ" : ""}`;
+      return `<div class="row${ok ? "" : " muted"}"><span class="row-main">
+        <span class="row-title">${ok ? "✅" : "⛔"} ${esc(g.name)}</span>
+        <span class="row-sub">${esc(when)}${g.limit ? ` · έως ${esc(g.limit)} ανά έξοδο` : ""}${g.note ? ` · ${esc(g.note)}` : ""}</span></span></div>`;
+    }).join("")}</div>` : ""}
     <div class="group prose">
-      <p>Η περίοδος ξεκινά ${esc(longDate(HUNTING.start))} και τελειώνει ${esc(longDate(HUNTING.end))}· το αγριοκούνελο επιτρέπεται έως
-        ${esc(longDate(HUNTING.rabbitEnd))}. Τα είδη, οι μέρες και ο μέγιστος αριθμός θηραμάτων ανά έξοδο ορίζονται στη ρυθμιστική απόφαση
-        <a href="${safeUrl(HUNTING.url)}" rel="noopener">${esc(HUNTING.decision)}</a>.</p>
+      <p>Η περίοδος ξεκινά ${esc(longDate(HUNTING.start))} και τελειώνει ${esc(longDate(HUNTING.end))}. Η παράταση για αγριοκούνελο έως
+        ${esc(longDate(HUNTING.rabbitEnd))} ισχύει μόνο σε νησιά, χωρίς σκύλο. Από 15/9 οι σκύλοι δίωξης επιτρέπονται μόνο Τετάρτη, Σάββατο και Κυριακή.
+        Για ορτύκι, σιταρήθρα, πάπιες και τρυγόνι η ημερήσια δήλωση κάρπωσης (εφαρμογή ή SMS) είναι υποχρεωτική.
+        Όλα τα είδη και οι εξαιρέσεις: ρυθμιστική απόφαση <a href="${safeUrl(HUNTING.url)}" rel="noopener">${esc(HUNTING.decision)}</a>.</p>
       <p>Πριν βγείτε, ελέγξτε για τοπικές απαγορεύσεις θήρας στην περιοχή σας (ανακοινώνονται από τη Διεύθυνση Δασών).</p>
     </div>
     ${list(hunt, "Καμία πρόσφατη ανακοίνωση για το κυνήγι στην Αργολίδα.")}

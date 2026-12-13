@@ -152,6 +152,34 @@ export const HUNTING = {
   url: "https://www.odigostoupoliti.eu/kynigetiki-periodos-2026-2027-posa-kai-poia-thiramata-epitrepontai-gia-kathe-kynigo/",
 };
 
+// Game species for the mainland (Αργολίδα), from the Πίνακας Θηρεύσιμων Ειδών of the same decision.
+// days "wss" = only Wednesday, Saturday, Sunday. limit = per hunter per outing ("" = no limit).
+// The 20/8–14/9 period applies only in the bird passage zones (ζώνες διάβασης), so it is left out here.
+export const GAME = [
+  { name: "Λαγός", from: "2026-09-15", to: "2027-01-10", days: "wss", limit: "1" },
+  { name: "Αγριόχοιρος", from: "2026-09-15", to: "2027-02-28", days: "wss", limit: "", note: "ομάδες έως 10 κυνηγών" },
+  { name: "Αγριοκούνελο", from: "2026-09-15", to: "2027-02-28", limit: "" },
+  { name: "Αλεπού", from: "2026-09-15", to: "2027-02-28", limit: "", note: "από 21/1 χωρίς σκύλο" },
+  { name: "Μπεκάτσα", from: "2026-09-15", to: "2027-02-28", limit: "10", note: "όχι καρτέρι" },
+  { name: "Τσίχλες & κότσυφας", from: "2026-09-15", to: "2027-02-28", limit: "25 συνολικά" },
+  { name: "Φάσσα & αγριοπερίστερο", from: "2026-09-15", to: "2027-02-20", limit: "" },
+  { name: "Ορτύκι", from: "2026-09-15", to: "2027-02-20", limit: "12", note: "δήλωση κάρπωσης" },
+  { name: "Σιταρήθρα", from: "2026-09-15", to: "2027-02-10", limit: "10", note: "δήλωση κάρπωσης" },
+  { name: "Πάπιες & φαλαρίδα", from: "2026-09-15", to: "2027-02-10", limit: "12 συνολικά", note: "δήλωση κάρπωσης" },
+  { name: "Μπεκατσίνι & καλημάνα", from: "2026-09-15", to: "2027-02-10", limit: "10", note: "δήλωση κάρπωσης" },
+  { name: "Φασιανός", from: "2026-09-15", to: "2026-12-31", days: "wss", limit: "1" },
+  { name: "Πετροπέρδικα", from: "2026-10-01", to: "2026-12-15", days: "wss", limit: "2", note: "μόνο Ζήρεια, Γαλαξίδι, Φαλακρό" },
+  { name: "Τρυγόνι", from: "2026-09-15", to: "2026-10-30", limit: "4", note: "έως να γεμίσει το εθνικό όριο" },
+  { name: "Ψαρόνι, καρακάξα, κάργια, κουρούνα", from: "2026-09-15", to: "2027-02-28", limit: "" },
+];
+
+// Species that can be hunted on this date (Athens date "YYYY-MM-DD").
+export function gameToday(today) {
+  const [y, m, d] = today.split("-").map(Number);
+  const wss = [0, 3, 6].includes(new Date(Date.UTC(y, m - 1, d)).getUTCDay());
+  return GAME.filter((g) => today >= g.from && today <= g.to && (g.days !== "wss" || wss));
+}
+
 // Fire season (αντιπυρική περίοδος): 1 May – 31 October every year.
 export function fireSeason(today) {
   const md = today.slice(5);

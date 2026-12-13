@@ -111,3 +111,28 @@ export const FERRIES = {
     { label: "Hellenic Seaways", url: "https://www.hellenicseaways.gr/" },
   ],
 };
+
+// ---------- Προθεσμίες & πληρωμές (σταθερό ημερολόγιο) ----------
+// Known dates from ΑΑΔΕ decisions; each shows once it falls before the end of the month two months ahead
+// (from 13/12: everything until end of February) and drops out after its date. Announcements without a fixed
+// calendar (new platforms, ΟΠΕΚΑ payments) come from the ingest into the deadlines table.
+export const DEADLINES = [
+  { date: "2026-12-23", kind: "πληρωμή", title: "Επίδομα θέρμανσης: προκαταβολή",
+    sub: "Πίστωση στους δικαιούχους που έκαναν αίτηση στο myΘέρμανση", url: "https://www.aade.gr/" },
+  { date: "2026-12-31", kind: "πληρωμή", title: "Τέλη κυκλοφορίας 2027",
+    sub: "Πληρωμή μέσω myCAR· από Ιανουάριο πρόστιμο", url: "https://www.aade.gr/teli-kykloforias-horis-kodikoys-taxisnet" },
+  { date: "2027-01-31", kind: "δήλωση", title: "Δήλωση Ε9",
+    sub: "Για ακίνητα που αποκτήσατε ή μεταβιβάσατε το 2026", url: "https://www.aade.gr/" },
+  { date: "2027-02-26", kind: "πληρωμή", title: "ΕΝΦΙΑ 2026: τελευταία δόση",
+    sub: "Για όσους πληρώνουν σε 12 δόσεις", url: "https://www.aade.gr/" },
+  { date: "2027-04-29", kind: "δήλωση", title: "Επίδομα θέρμανσης: καταχώριση αποδείξεων",
+    sub: "Καυσόξυλα, πέλετ και λοιπά καύσιμα (όχι πετρέλαιο και ρεύμα)", url: "https://www.aade.gr/" },
+  { date: "2027-05-28", kind: "πληρωμή", title: "Επίδομα θέρμανσης: κύρια πληρωμή",
+    sub: "Με βάση τις αγορές της περιόδου", url: "https://www.aade.gr/" },
+];
+
+export function upcomingDeadlines(today) {
+  const [y, m] = today.split("-").map(Number);
+  const horizon = new Date(Date.UTC(y, m + 2, 0)).toISOString().slice(0, 10); // last day of month m+2
+  return DEADLINES.filter((d) => d.date >= today && d.date <= horizon).sort((a, b) => a.date.localeCompare(b.date));
+}
