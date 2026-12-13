@@ -489,5 +489,9 @@ MOUNTAINS = [
      "lat": 38.00608, "lon": 22.19678, "elevation": 1700},
     {"key": "vytina", "name": "Βυτίνα", "area": "Αρκαδία", "lat": 37.6667, "lon": 22.1967, "elevation": 1000},
     {"key": "dimitsana", "name": "Δημητσάνα", "area": "Αρκαδία", "lat": 37.5961, "lon": 22.0405, "elevation": 950},
+    # High mountains without a ski centre: weather at a mid-slope height, not at the summit.
+    {"key": "taygetos", "name": "Ταΰγετος", "area": "Λακωνία/Μεσσηνία", "lat": 36.95389, "lon": 22.35222, "elevation": 1600},
+    {"key": "parnonas", "name": "Πάρνωνας", "area": "Αρκαδία/Λακωνία", "lat": 37.106, "lon": 22.73, "elevation": 1400},
+    {"key": "erymanthos", "name": "Ερύμανθος", "area": "Αχαΐα/Ηλεία", "lat": 37.988197, "lon": 21.83422, "elevation": 1700},
 ]
 MOUNTAIN_SEASON = (11, 12, 1, 2, 3, 4)  # November–April

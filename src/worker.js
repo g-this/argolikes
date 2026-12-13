@@ -200,23 +200,27 @@ async function mountainsPage(db) {
         <span></span><span class="muted">${r0(x.min)}°</span><b>${r0(x.max)}°</b></div>`;
     }).join("");
     const maps = `https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lon}`;
-    return `<h2 class="section-head">${esc(m.name)}</h2>
+    return `<h2 class="section-head" id="v-${m.key}">${esc(m.name)}</h2>
       <div class="group">
-        <div class="row"><span class="row-main"><span class="row-kicker">${esc(m.place)} · ${esc(m.distance)}</span>
+        <div class="row"><span class="row-main"><span class="row-kicker">${esc([m.place, m.distance].filter(Boolean).join(" · "))}</span>
           ${snow ? `<span class="row-title">${esc(snow)}</span>` : `<span class="row-title">Τα στοιχεία χιονιού ενημερώνονται σύντομα</span>`}
           ${coming ? `<span class="row-sub">${esc(coming)}</span>` : ""}${now ? `<span class="row-sub">${esc(now)}</span>` : ""}</span></div>
         ${days ? `<div class="wx-days">${days}</div>` : ""}
         <ul class="todo">${m.todo.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+        ${(m.cams || []).map((c) => `<a class="row row-link" href="${safeUrl(c.url)}" rel="noopener" target="_blank">
+          <span class="row-main"><span class="row-title">📹 Live κάμερα · ${esc(c.label)}</span></span><span class="chev">↗</span></a>`).join("")}
         <a class="row row-link" href="${esc(maps)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">Οδηγίες στον χάρτη</span></span><span class="chev">↗</span></a>
       </div>`;
   }).join("");
   const body = `
-    <p class="banner">Χιόνι και καιρός στα κοντινά χιονοδρομικά, στο υψόμετρο της βάσης τους. Πριν ξεκινήσετε, ελέγξτε αν λειτουργεί το κέντρο και αν χρειάζονται αλυσίδες.</p>
+    <p class="banner">Χιόνι και καιρός στα βουνά της Πελοποννήσου. Πριν ξεκινήσετε, ελέγξτε αν λειτουργεί το κέντρο και αν χρειάζονται αλυσίδες.</p>
+    <nav class="chips wrap" aria-label="Βουνά">${MOUNTAIN_INFO.map((m) => `<a class="chip" href="#v-${m.key}">${esc(m.name.replace("Χιονοδρομικό Κέντρο ", ""))}${m.cams?.length ? " 📹" : ""}</a>`).join("")}</nav>
     ${cards}
     <p class="note">Χιόνι &amp; πρόγνωση: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (μοντέλο, όχι μέτρηση στο κέντρο), ανανέωση κάθε ώρα.
+      Κάμερες: <a href="https://www.snowreport.gr/" rel="noopener">snowreport.gr</a>, meteology.gr, Windy· ανοίγουν στη σελίδα του παρόχου.
       Οδικές συνθήκες και αλυσίδες: ανακοινώσεις της Αστυνομίας, που δείχνουμε στις ειδήσεις. <a href="/ekdromes">Περισσότερες εκδρομές ›</a></p>`;
   return layout({ title: "Βουνό & χιόνι", heading: "Βουνό & χιόνι", sub: "Χιονοδρομικά Πελοποννήσου", body, path: "/vouna", active: "events",
-    description: "Χιόνι, καιρός και τι να κάνετε στα χιονοδρομικά Μαινάλου, Καλαβρύτων και Ζήρειας και στα ορεινά χωριά της Πελοποννήσου." });
+    description: "Χιόνι, καιρός και live κάμερες στα χιονοδρομικά Μαινάλου, Καλαβρύτων και Ζήρειας και στα βουνά της Πελοποννήσου." });
 }
 
 function excursionsPage() {
