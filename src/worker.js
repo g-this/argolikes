@@ -1,5 +1,6 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
+import { calendarEntries, schoolClosed } from "./calendar.js";
 import { EXCURSIONS, FARM_WORDS, GAME, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason, gameToday } from "./outdoors.js";
 import { EMERGENCY, HEALTH } from "./health.js";
 import { FERRIES, HOLIDAY_HOURS, MARKETS, PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry, upcomingDeadlines } from "./useful.js";
@@ -145,6 +146,7 @@ async function handle(request, env) {
       if (request.method === "POST") return html(await submitLead(request, env));
       return html(leadForm());
     }
+    if (path === "/imerologio") return html(await yearCalendarPage(env.DB));
     if (path === "/ekdiloseis") return html(await eventsPage(env.DB, MUN_BY_SLUG[url.searchParams.get("dimos")] || null));
     if (path === "/ektakta") return html(await alertsPage(env.DB));
     if (path === "/epidomata") return html(await benefitsPage(env.DB));
@@ -824,6 +826,8 @@ async function eventsPage(db, mun) {
   }).join("");
   const items = [["all", "/ekdiloseis", "Όλοι οι δήμοι"], ...MUNICIPALITIES.map((m) => [m.slug, `/ekdiloseis?dimos=${m.slug}`, m.short])];
   const body = `
+    <a class="strip strip-teal" href="/imerologio"><span class="strip-icon">📅</span>
+      <span class="strip-text">Ημερολόγιο χρονιάς<small>Αργίες, γιορτές, πότε κλείνουν και ανοίγουν τα σχολεία</small></span><span class="chev">›</span></a>
     <a class="strip strip-pink" href="/sinema"><span class="strip-icon">🎬</span>
       <span class="strip-text">Σινεμά &amp; θέατρο<small>Ταινίες και παραστάσεις σε Άργος, Ναύπλιο, Επίδαυρο</small></span><span class="chev">›</span></a>
     <a class="strip" href="/ekdromes"><span class="strip-icon">🧭</span>
@@ -836,6 +840,73 @@ async function eventsPage(db, mun) {
     <a class="more-link" href="/kat/ekdiloseis">Παλαιότερες εκδηλώσεις ›</a>`;
   return layout({ title: "Εκδηλώσεις", heading: "Εκδηλώσεις", sub: "Τι γίνεται στην Αργολίδα", body,
     path: mun ? `/ekdiloseis?dimos=${mun.slug}` : "/ekdiloseis", active: "events" });
+}
+
+// ---------- Ημερολόγιο χρονιάς ----------
+// Twelve months from the current one: public holidays, feasts with namedays, school dates and our events.
+const CAL_ICON = { argia: "🔴", sxoleio: "🎒", giorti: "⛪", allo: "🕐" };
+async function yearCalendarPage(db) {
+  const today = todayAthens();
+  const [y0, m0] = today.split("-").map(Number);
+  const end = new Date(Date.UTC(y0 + 1, m0 - 1, 0)).toISOString().slice(0, 10); // last day of the 12th month
+  const start = today.slice(0, 8) + "01";
+  const { results: events } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
+                                                 ORDER BY event_date, published_at LIMIT 300`).bind(today, end).all();
+  const entries = calendarEntries(start, end);
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const dt = new Date(Date.UTC(y0, m0 - 1 + i, 1));
+    return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1 };
+  });
+  const pad = (n) => String(n).padStart(2, "0");
+  const MONTH_NAME = ["Ιανουάριος", "Φεβρουάριος", "Μάρτιος", "Απρίλιος", "Μάιος", "Ιούνιος", "Ιούλιος", "Αύγουστος",
+    "Σεπτέμβριος", "Οκτώβριος", "Νοέμβριος", "Δεκέμβριος"];
+  const MONTH_CHIP = ["Ιαν", "Φεβ", "Μάρ", "Απρ", "Μάι", "Ιούν", "Ιούλ", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
+  const monthHtml = ({ y, m }) => {
+    const prefix = `${y}-${pad(m)}-`;
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // Monday first
+    const mine = entries.filter((e) => e.date.startsWith(prefix));
+    const evs = events.filter((e) => e.event_date.startsWith(prefix));
+    const cells = Array.from({ length: days }, (_, i) => {
+      const d = prefix + pad(i + 1);
+      const argia = mine.some((e) => e.date === d && e.kind === "argia");
+      const wd = new Date(d + "T12:00:00Z").getUTCDay();
+      const off = !argia && wd > 0 && wd < 6 && schoolClosed(d);
+      const has = mine.some((e) => e.date === d && e.date >= today) || evs.some((e) => e.event_date === d);
+      const cls = ["yc-d", argia && "argia", off && "off", (wd === 0 || wd === 6) && "we", d === today && "today", d < today && "past",
+        evs.some((e) => e.event_date === d) && "ev"].filter(Boolean).join(" ");
+      const inner = `${i + 1}`;
+      return has ? `<a class="${cls}" href="#d-${d}">${inner}</a>` : `<span class="${cls}">${inner}</span>`;
+    });
+    const rows = [
+      ...mine.filter((e) => e.date >= today).map((e) => ({ date: e.date, html: `<div class="row yc-row ${e.kind}" id="d-${e.date}">
+        <span class="cal"><span class="cal-m">${DAYS[new Date(e.date + "T12:00:00Z").getUTCDay()].slice(0, 3)}</span><span class="cal-d">${Number(e.date.slice(8))}</span></span>
+        <span class="row-main"><span class="row-title"><span aria-hidden="true">${CAL_ICON[e.kind]}</span> ${esc(e.title)}</span>
+          ${e.names ? `<span class="row-sub">Γιορτάζουν: ${esc(e.names)}</span>` : ""}${e.sub ? `<span class="row-sub">${esc(e.sub)}</span>` : ""}</span></div>` })),
+      ...evs.map((e) => ({ date: e.event_date, html: `<a class="row row-link yc-row" id="d-${e.event_date}" href="${storyHref(e)}"${linkAttrs(e)}>
+        <span class="cal"><span class="cal-m">${DAYS[new Date(e.event_date + "T12:00:00Z").getUTCDay()].slice(0, 3)}</span><span class="cal-d">${Number(e.event_date.slice(8))}</span></span>
+        <span class="row-main"><span class="row-title"><span aria-hidden="true">${eventIcon(e)}</span> ${esc(e.title)}</span>
+          <span class="row-sub">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")}</span></span><span class="chev">›</span></a>` })),
+    ].sort((a, b) => a.date.localeCompare(b.date));
+    // Only the first row of a day keeps the anchor id.
+    const seen = new Set();
+    const list = rows.map((r) => seen.has(r.date) ? r.html.replace(` id="d-${r.date}"`, "") : (seen.add(r.date), r.html)).join("");
+    return `<section class="yc-month" id="m-${y}-${pad(m)}">
+      <h2 class="section-head">${MONTH_NAME[m - 1]} ${y}</h2>
+      <div class="yc-grid" aria-hidden="true">${["Δ", "Τ", "Τ", "Π", "Π", "Σ", "Κ"].map((x) => `<span class="yc-h">${x}</span>`).join("")}
+        ${"<span></span>".repeat(lead)}${cells.join("")}</div>
+      ${list ? `<div class="group">${list}</div>` : ""}
+    </section>`;
+  };
+  const body = `
+    <nav class="chips wrap" aria-label="Μήνες">${months.map(({ y, m }) => `<a class="chip" href="#m-${y}-${pad(m)}">${MONTH_CHIP[m - 1]}${m === 1 ? ` ${y}` : ""}</a>`).join("")}</nav>
+    <p class="yc-legend"><span><i class="argia"></i>Αργία</span><span><i class="off"></i>Σχολεία κλειστά</span><span><i class="ev"></i>Εκδήλωση</span></p>
+    ${months.map(monthHtml).join("")}
+    <p class="note">Αργίες, γιορτές και σχολικές διακοπές με βάση τους γενικούς κανόνες· οι ακριβείς μέρες για τα σχολεία
+      επιβεβαιώνονται κάθε χρονιά από το υπουργείο Παιδείας. Εκδηλώσεις: όσες έχουμε δημοσιεύσει. <a href="/ekdiloseis">Όλες οι εκδηλώσεις ›</a></p>`;
+  return layout({ title: "Ημερολόγιο: αργίες, γιορτές, σχολεία", heading: "Ημερολόγιο", sub: "Αργίες, γιορτές, σχολεία, εκδηλώσεις", body,
+    path: "/imerologio", active: "events",
+    description: "Όλη η χρονιά: αργίες, γιορτές και ποιοι γιορτάζουν, πότε κλείνουν και ανοίγουν τα σχολεία, εκδηλώσεις στην Αργολίδα." });
 }
 
 // Icon from the event's own words (works for old events too, no AI needed). First match wins.
@@ -1762,7 +1833,7 @@ async function sitemap(db) {
   const { results: rows } = await db.prepare(`SELECT id, published_at, source, source_name FROM articles WHERE status = 'published'
                                         ORDER BY published_at DESC LIMIT 5000`).all();
   const results = rows.filter(indexable);
-  const fixed = ["/", "/nea", "/epidomata", "/ypaithros", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
+  const fixed = ["/", "/nea", "/imerologio", "/epidomata", "/ypaithros", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
     ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/steile-ekdilosi", "/eidopoiiseis",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`),
     ...DUTY_TOWNS.map(([n]) => `/efimeries/${slugGr(n)}`), ...WEATHER_ORDER.map((p) => `/kairos/${slugGr(p)}`)];
@@ -2318,7 +2389,7 @@ function eventsCalendar(events, today, shows = [], names = "") {
       <span class="ev-icon" aria-hidden="true">${icon}</span><span class="ev-t">${esc(g.title)}</span>
       <span class="ev-w">${esc(g.times.join(", "))} · ${esc(v.name)}</span></a>`;
   };
-  return `<h2 class="section-head"><a href="/ekdiloseis">Ημερολόγιο ›</a></h2>
+  return `<h2 class="section-head"><a href="/imerologio">Ημερολόγιο ›</a></h2>
   <div class="ev-box">
   ${head}
   <div class="ev-cal" role="tablist" aria-label="Εκδηλώσεις, σινεμά και θέατρο των επόμενων δύο εβδομάδων">

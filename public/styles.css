@@ -630,3 +630,24 @@ ul.todo li { margin: 2px 0; }
 .due { font-weight: 700; color: var(--c-teal, #30b0c7); }
 .due.soon { color: var(--red, #ff3b30); }
 .banner.warn { background: color-mix(in srgb, var(--orange, #ff9500) 16%, var(--card)); font-weight: 600; }
+
+/* Ημερολόγιο χρονιάς */
+.yc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 10px; margin-bottom: 10px;
+  border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); text-align: center; }
+.yc-h { font-size: 11px; font-weight: 700; color: var(--label-2); }
+.yc-d { display: grid; place-items: center; height: 34px; border-radius: 9px; font-size: 15px; color: var(--label); text-decoration: none; position: relative; }
+.yc-d.we { color: var(--label-2); }
+.yc-d.past { opacity: .35; }
+.yc-d.off { background: color-mix(in srgb, #ffcc00 22%, transparent); }
+.yc-d.argia { background: var(--red); color: #fff; font-weight: 700; }
+.yc-d.today { outline: 2px solid var(--label); outline-offset: -2px; font-weight: 700; }
+.yc-d.ev::after { content: ""; position: absolute; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--c-pink); }
+.yc-d.argia.ev::after { background: #fff; }
+.yc-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 4px 10px; font-size: 13px; color: var(--label-2); }
+.yc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.yc-legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.yc-legend i.argia { background: var(--red); }
+.yc-legend i.off { background: color-mix(in srgb, #ffcc00 40%, transparent); }
+.yc-legend i.ev { width: 8px; height: 8px; border-radius: 50%; background: var(--c-pink); }
+.yc-row.argia .row-title { color: var(--red); }
+.yc-row { scroll-margin-top: 80px; }
