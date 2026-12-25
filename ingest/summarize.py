@@ -121,7 +121,10 @@ You receive one article from another news site. Return JSON only.
 6. municipality: the municipality the story is about. Localities per municipality: {_localities}.
    Use "{ARGOLIDA_WIDE}" if it concerns the whole regional unit or several municipalities.
 7. place: the town/village (in Greek, proper case), or "" if none.
-8. event_date: for kind=event the event date as YYYY-MM-DD, otherwise "".
+8. event_date: for kind=event the event date as YYYY-MM-DD, otherwise "". Events announced months ahead
+   (a summer concert, a festival programme, a tour stop) count too: give their own date, however far ahead;
+   if the year is not written, it is the next time that date comes. A tour stop counts only for its date in
+   Argolida; if the article gives no date for the Argolida stop, kind=other.
    deadline: for "Επιδόματα & Προθεσμίες", "Εγγραφές & Voucher" and "Αιτήσεις & Προσλήψεις", the last day to
    apply or act as YYYY-MM-DD if the article states it, otherwise "".
    calendar_date / calendar_title: only when the article ANNOUNCES the date of something that changes

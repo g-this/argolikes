@@ -865,7 +865,7 @@ async function yearCalendarPage(db) {
   const start = today.slice(0, 8) + "01";
   const { results: events } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
                                                  ORDER BY event_date, published_at LIMIT 300`).bind(today, end).all();
-  // Plays, concerts, festival performances (films only for the next weeks): one row per title + venue + day.
+  // Plays, films, concerts, festival performances up to a year ahead: one row per title + venue + day.
   const { results: showRows } = await db.prepare("SELECT * FROM shows WHERE date >= ? AND date <= ? ORDER BY date, time")
     .bind(today, end).all();
   const shows = [];
