@@ -18,10 +18,16 @@ GNEWS_PLACES = ["Αργολίδα", "Αργολίδας", "Άργος", "Ναύ�
                 "Αχλαδόκαμπος", "Μυκήνες", "Ασίνη"]
 
 
-def gnews(terms: list[str], when: str) -> str:
+# Roads into Argolida are named after its towns in the genitive ("Κορίνθου – Άργους") or by the Moreas
+# tunnels and junctions near it.
+ROAD_PLACES = GNEWS_PLACES + ["Άργους", "Ναυπλίου", "Αρτεμίσιο", "Αρτεμισίου", "Στέρνα", "Νεμέα", "Λυρκεία"]
+
+
+def gnews(terms: list[str], when: str, sites: list[str] | None = None, places: list[str] | None = None) -> str:
     from urllib.parse import quote
     q = lambda xs: "(" + " OR ".join(f'"{x}"' if " " in x else x for x in xs) + ")"
-    return ("https://news.google.com/rss/search?q=" + quote(f"{q(GNEWS_PLACES)} {q(terms)} when:{when}")
+    site = (" (" + " OR ".join(f"site:{s}" for s in sites) + ")") if sites else ""
+    return ("https://news.google.com/rss/search?q=" + quote(f"{q(places or GNEWS_PLACES)} {q(terms)}{site} when:{when}")
             + "&hl=el&gl=GR&ceid=GR:el")
 
 
@@ -130,6 +136,44 @@ SOURCES = [
         "national": True,
         "low_priority": True,
         "only_categories": ["Επιδόματα & Προθεσμίες"],
+    },
+    # Official sources through Google News, always limited to Argolida places (their own sites have no
+    # usable feed or block the runners). Facts only, written neutrally; the AI still checks Argolida.
+    {
+        "key": "gnews-astynomia",
+        "name": "Ελληνική Αστυνομία",
+        "feed": gnews(["συνελήφθη", "συνελήφθησαν", "σύλληψη", "τροχαίο", "ληστεία", "κλοπή", "ανακοίνωση"], "3d",
+                      sites=["astynomia.gr"]),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "only_categories": ["Αστυνομικά & Ατυχήματα", "Έκτακτο"],
+    },
+    {
+        "key": "gnews-fire",
+        "name": "Πυροσβεστική",
+        "feed": gnews(["πυρκαγιά", "πυρκαγιές", "φωτιά"], "2d", sites=["fireservice.gr", "civilprotection.gov.gr"]),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "only_categories": ["Έκτακτο", "Αστυνομικά & Ατυχήματα"],
+    },
+    {
+        "key": "gnews-sea",
+        "name": "Google News",
+        "feed": gnews(["απαγορευτικό απόπλου", "Λιμενικό", "Λιμεναρχείο", "διάσωση"], "2d"),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "low_priority": True,
+        "only_categories": ["Έκτακτο", "Αστυνομικά & Ατυχήματα"],
+    },
+    {
+        "key": "gnews-roads",
+        "name": "Google News",
+        "feed": gnews(["κυκλοφοριακές ρυθμίσεις", "διακοπή κυκλοφορίας", "κλειστός δρόμος", "κατολίσθηση", "Μορέας"],
+                      "3d", places=ROAD_PLACES),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "low_priority": True,
+        "only_categories": ["Έκτακτο", "Κοινωνία", "Αστυνομικά & Ατυχήματα"],
     },
     # Dates for the year calendar (elections, school closures, end of lessons): never published as news,
     # only the date and our own short label go to /imerologio, with a link to the report.

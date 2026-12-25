@@ -1155,7 +1155,14 @@ async function weekPage(db) {
 // ---------- Χρήσιμα ----------
 async function usefulPage(db) {
   const today = todayAthens();
-  const { results: fuel } = await db.prepare("SELECT * FROM fuel ORDER BY date DESC LIMIT 8").all();
+  const since36 = new Date(Date.now() - 36 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
+  const [{ results: fuel }, { results: seaBan }] = await Promise.all([
+    db.prepare("SELECT * FROM fuel ORDER BY date DESC LIMIT 8").all(),
+    // Sailing ban for ships from Argolida, from the last 36 hours (alerts written by the ingest).
+    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category = ? AND published_at >= ?
+                AND (title LIKE '%απαγορευτικ%' OR summary LIKE '%απαγορευτικ%') ORDER BY published_at DESC LIMIT 1`)
+      .bind(ALERT, since36).all(),
+  ]);
   const f = fuel[0], prev = fuel.find((x) => x.date <= addDays(f?.date || today, -7)) || fuel[fuel.length - 1];
   const euro = (v) => (v == null ? "—" : `${v.toFixed(3).replace(".", ",")} €`);
   const trend = (a, b) => (a == null || b == null ? "" : a > b + 0.004 ? ' <span class="up">▲</span>' : a < b - 0.004 ? ' <span class="down">▼</span>' : "");
@@ -1203,6 +1210,9 @@ async function usefulPage(db) {
       : `<div class="row"><span class="row-main"><span class="row-title">${esc(t.label)}</span><span class="row-sub">${esc(t.sub)}</span></span></div>`).join("")}</div>
 
     <h2 class="section-head" id="ploia">Πλοία από Ερμιονίδα</h2>
+    ${seaBan[0] ? `<a class="alert" href="${storyHref(seaBan[0])}"${linkAttrs(seaBan[0])}><span class="alert-icon">!</span>
+      <span class="alert-body"><span class="alert-kicker">Απαγορευτικό απόπλου · ${esc(timeAgo(seaBan[0].published_at))}</span>
+      <span class="alert-title">${esc(seaBan[0].title)}</span><span class="alert-sum">${esc(abstract(seaBan[0].summary))}</span></span></a>` : ""}
     <div class="group">${FERRIES.routes.map((r) => `<div class="row"><span class="row-main"><span class="row-title">⛴️ ${esc(r)}</span></span></div>`).join("")}
       ${FERRIES.links.map((l) => `<a class="row row-link" href="${safeUrl(l.url)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">${esc(l.label)}</span></span><span class="chev">↗</span></a>`).join("")}</div>
     <p class="note">Εταιρείες: ${esc(FERRIES.operators)}. Τα δρομολόγια αλλάζουν ανά εποχή και με τον καιρό: ελέγξτε πριν ξεκινήσετε.</p>

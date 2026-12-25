@@ -67,6 +67,10 @@ INSTRUCTIONS = f"""You write for a local Greek news site about the regional unit
 You receive one article from another news site. Return JSON only.
 
 1. is_argolida: true only if the article is mainly about Argolida (its towns, villages, people, institutions).
+   Also true for a απαγορευτικό απόπλου (sailing ban) that stops ships at the ports of Argolida (Ναύπλιο,
+   Ερμιόνη, Πόρτο Χέλι, Κοιλάδα) or the Argosaronic ferries to Ermionida, and for closures, works or traffic
+   arrangements on roads leading into Argolida (Κορίνθου – Άργους, Άργους – Τριπόλεως, the Moreas motorway
+   between Κόρινθος and Τρίπολη at Νεμέα, Αρτεμίσιο, Στέρνα). Other parts of the Peloponnese: false.
 2. kind: news | event (an upcoming event, festival, performance, meeting open to the public) |
    opinion (opinion piece, column, "άρθρο του ...", political party or politician statement or attack,
    wishes/greetings, a speech, anything without a concrete new fact that affects people) |
@@ -89,6 +93,9 @@ You receive one article from another news site. Return JSON only.
      schools closed or opening late in Argolida (snow, storm, heat, damage) — name which schools/areas and when.
      Also for such events outside Argolida (e.g. a strong earthquake near Athens) if the article
      says they were felt in or affect Argolida.
+   - Also "Έκτακτο": a sailing ban (απαγορευτικό απόπλου) for ships from Argolida (name the ports), and a road
+     into Argolida closed now. Planned roadworks or traffic arrangements on those roads: "Κοινωνία", with the
+     dates, hours and the detour.
    - Also "Έκτακτο": a 112 message sent for an area of Argolida, and a fire-risk forecast that puts
      Argolida in category 4 (πολύ υψηλός κίνδυνος) or 5 (κατάσταση συναγερμού). Lower fire-risk
      categories, or forecasts that do not name Argolida, are kind=other.
