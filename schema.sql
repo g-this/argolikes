@@ -306,6 +306,13 @@ CREATE TABLE IF NOT EXISTS mountains (
   updated  TEXT NOT NULL
 );
 
+-- Snow reported by the ski centres (snowreport.gr), read by Gemini from the page text.
+CREATE TABLE IF NOT EXISTS snow_reports (
+  key      TEXT PRIMARY KEY,
+  data     TEXT NOT NULL,
+  updated  TEXT NOT NULL
+);
+
 -- fix-31: news sites now give only events, alerts (and, since fix-35, police & accident stories); hide their other stories already published,
 -- and the police reports from Google News. Reversible: status back to 'published'.
 UPDATE articles SET status = 'skipped', skip_reason = 'news_site_not_event'

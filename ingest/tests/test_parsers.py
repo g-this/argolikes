@@ -1072,6 +1072,34 @@ class PoliceNews(unittest.TestCase):
         block = block[:block.index(";")]
         self.assertIn("'Αστυνομικά & Ατυχήματα'", block)
 
+class MountainsReported(unittest.TestCase):
+    def test_past_snowfall_is_counted_and_only_future_days_shown(self):
+        from mountains import summarise
+        api = {"current": {"temperature_2m": -2, "weather_code": 3, "is_day": 1, "wind_speed_10m": 10},
+               "hourly": {"time": ["2026-12-25T10:00"], "snow_depth": [0.0]},
+               "daily": {"time": ["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"],
+                         "snowfall_sum": [12.0, 3.5, 0.0, 0.0, 1.0], "temperature_2m_min": [-5, -6, -4, -3, -2],
+                         "temperature_2m_max": [0, -1, 1, 2, 3]}}
+        s = summarise(api, "2026-12-25T10:30")
+        self.assertEqual(s["snowfall_past_cm"], 15.5)
+        self.assertEqual([d["date"] for d in s["days"]], ["2026-12-25", "2026-12-26"])
+        self.assertEqual(s["snowfall_3d_cm"], 1.0)
+
+    def test_snow_report_rows_map_to_our_mountains(self):
+        from mountains import report_rows
+        ai = {"centres": [
+            {"centre": "Ziria", "snow_base_cm": 10, "snow_top_cm": 20, "lifts": "", "status": "Not enough snow",
+             "last_snowfall": "13/12/26", "updated": "25/12/2026 09:36"},
+            {"centre": "Kalavrita (Helmos)", "snow_base_cm": None, "snow_top_cm": None, "lifts": "Styga, Thetis",
+             "status": "", "last_snowfall": "", "updated": "25/12/2026 09:36"},
+            {"centre": "Parnassos", "snow_base_cm": 50, "snow_top_cm": 90, "lifts": "", "status": "", "last_snowfall": "",
+             "updated": ""},
+        ]}
+        rows = report_rows(ai)
+        self.assertEqual(set(rows), {"ziria", "kalavryta"})
+        self.assertEqual(rows["ziria"]["snow_top_cm"], 20)
+        self.assertEqual(rows["kalavryta"]["lifts"], "Styga, Thetis")
+
 
 class Malformed(unittest.TestCase):
     def test_text_without_spaces_is_rejected(self):
