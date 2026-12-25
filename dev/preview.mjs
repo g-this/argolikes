@@ -82,9 +82,13 @@ const w = sqlite.prepare("INSERT INTO weather VALUES (?,?,?,?,?,?,?)");
   .forEach((r) => w.run(...r, iso(0)));
 // Mountains (sample values).
 const mt = sqlite.prepare("INSERT INTO mountains (key, data, updated) VALUES (?,?,?)");
-[["mainalo", 35, 7.5, -1.4], ["kalavryta", 80, 12.0, -3.5], ["ziria", 12, 2.0, 0.6], ["vytina", 0, 0.4, 3.2], ["dimitsana", 0, 0, 4.1]].forEach(([k, cm, fall, t]) => mt.run(k, JSON.stringify({
+[["mainalo", 0, 7.5, -1.4], ["kalavryta", 0, 12.0, -3.5], ["ziria", 12, 2.0, 0.6], ["vytina", 0, 0.4, 3.2], ["dimitsana", 0, 0, 4.1]].forEach(([k, cm, fall, t]) => mt.run(k, JSON.stringify({
   temp: t, code: 73, is_day: 1, wind_bft: 3, snow_cm: cm, snowfall_3d_cm: fall,
   days: [0, 1, 2, 3].map((i) => ({ date: iso(-i * 24).slice(0, 10), min: t - 4, max: t + 3, snow: i === 1 ? fall : 0 })) }), iso(0)));
+sqlite.prepare("INSERT INTO snow_reports (key, data, updated) VALUES (?,?,?)").run("kalavryta", JSON.stringify({ snow_base_cm: null, snow_top_cm: null,
+  lifts: "Styga, Thetis", status: "", last_snowfall: "", updated: "25/12/2026 09:36", source: "https://snowreport.gr/snowreporten.html" }), iso(0));
+sqlite.prepare("INSERT INTO snow_reports (key, data, updated) VALUES (?,?,?)").run("ziria", JSON.stringify({ snow_base_cm: 10, snow_top_cm: 20,
+  lifts: "", status: "Not enough", last_snowfall: "13/12/26", updated: "25/12/2026 09:36", source: "https://snowreport.gr/snowreporten.html" }), iso(0));
 // KTEL timetables (sample rows).
 const tt = sqlite.prepare("INSERT INTO timetables (page_id,idx,page_title,link,modified,origin,destination,via,days,times,notes,valid_from,valid_to,fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
 [[1, 0, "Ναύπλιο", "Τολό", "Άρια, Ασίνη", "weekdays", ["07:00", "10:30", "14:30", "16:30", "18:30", "20:30"], ""],
