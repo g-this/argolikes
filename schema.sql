@@ -306,9 +306,9 @@ CREATE TABLE IF NOT EXISTS mountains (
   updated  TEXT NOT NULL
 );
 
--- fix-31: news sites now give only events and alerts; hide their other stories already published,
+-- fix-31: news sites now give only events, alerts (and, since fix-35, police & accident stories); hide their other stories already published,
 -- and the police reports from Google News. Reversible: status back to 'published'.
 UPDATE articles SET status = 'skipped', skip_reason = 'news_site_not_event'
   WHERE status = 'published'
     AND source IN ('argolika', 'anagnostis', 'argolikeseidhseis', 'argolida24', 'argolidaplanet', 'argonafplia', 'gnews-police')
-    AND (category IS NULL OR category NOT IN ('Εκδηλώσεις', 'Έκτακτο'));
+    AND (category IS NULL OR category NOT IN ('Εκδηλώσεις', 'Έκτακτο', 'Αστυνομικά & Ατυχήματα'));
