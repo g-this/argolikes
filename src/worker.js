@@ -188,12 +188,23 @@ function mountainSeason(d = new Date()) {
 }
 
 async function mountainsPage(db) {
-  const { results } = await db.prepare("SELECT * FROM mountains").all();
+  const [{ results }, { results: reports }] = await Promise.all([
+    db.prepare("SELECT * FROM mountains").all(), db.prepare("SELECT * FROM snow_reports").all()]);
   const live = Object.fromEntries(results.map((r) => [r.key, { ...safeJson(r.data), updated: r.updated }]));
+  const reported = Object.fromEntries(reports.map((r) => [r.key, safeJson(r.data)]));
+  const cm = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
   const today = todayAthens();
   const cards = MOUNTAIN_INFO.map((m) => {
-    const w = live[m.key];
-    const snow = w ? (w.snow_cm > 0 ? `❄️ ${w.snow_cm} εκ. χιόνι` : "Χωρίς χιόνι στο έδαφος") : "";
+    const w = live[m.key], rep = reported[m.key];
+    // Reported by the ski centre first; the model's snow depth is often 0 on real slopes, so a 0 is never
+    // shown as "no snow": we show last week's snowfall instead and point to the camera.
+    const repSnow = rep && (rep.snow_base_cm != null || rep.snow_top_cm != null)
+      ? `❄️ Χιόνι ${[rep.snow_base_cm != null && `βάση ${rep.snow_base_cm} εκ.`, rep.snow_top_cm != null && `κορυφή ${rep.snow_top_cm} εκ.`].filter(Boolean).join(" · ")}` : "";
+    const repLine = rep ? [rep.lifts && `🚡 Λειτουργούν: ${rep.lifts}`, rep.status && rep.status, rep.last_snowfall && `τελευταία χιονόπτωση ${rep.last_snowfall}`]
+      .filter(Boolean).join(" · ") : "";
+    const snow = repSnow || (rep?.lifts ? "❄️ Έχει χιόνι · λειτουργούν αναβατήρες" : "") || (w ? (w.snow_cm > 0 ? `❄️ ${w.snow_cm} εκ. χιόνι (εκτίμηση)`
+      : w.snowfall_past_cm >= 1 ? `🌨️ Έπεσαν ${cm(w.snowfall_past_cm)} εκ. χιόνι την τελευταία εβδομάδα`
+      : m.cams?.length ? "Δείτε την κάμερα για το χιόνι" : "Δεν έχει χιονίσει την τελευταία εβδομάδα") : "");
     const coming = w && w.snowfall_3d_cm >= 1 ? `🌨️ ${String(w.snowfall_3d_cm).replace(".", ",")} εκ. χιονόπτωση έως μεθαύριο` : "";
     const now = w && w.temp != null ? `${weatherOf(w.code, w.is_day ?? 1)[1]} ${r0(w.temp)}°${w.wind_bft != null ? ` · 🌬️ ${w.wind_bft} Bf` : ""}` : "";
     const days = (w?.days || []).map((x, i) => {
@@ -207,6 +218,8 @@ async function mountainsPage(db) {
       <div class="group">
         <div class="row"><span class="row-main"><span class="row-kicker">${esc([m.place, m.distance].filter(Boolean).join(" · "))}</span>
           ${snow ? `<span class="row-title">${esc(snow)}</span>` : `<span class="row-title">Τα στοιχεία χιονιού ενημερώνονται σύντομα</span>`}
+          ${repLine ? `<span class="row-sub">${esc(repLine)}</span>` : ""}
+          ${rep ? `<span class="row-sub">Αναφορά: <a href="${safeUrl(rep.source)}" rel="noopener" target="_blank">snowreport.gr</a>${rep.updated ? ` · ${esc(rep.updated)}` : ""}</span>` : ""}
           ${coming ? `<span class="row-sub">${esc(coming)}</span>` : ""}${now ? `<span class="row-sub">${esc(now)}</span>` : ""}</span></div>
         ${days ? `<div class="wx-days">${days}</div>` : ""}
         <ul class="todo">${m.todo.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
