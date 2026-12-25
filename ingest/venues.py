@@ -45,6 +45,30 @@ Page text:
 {text}"""
 
 
+# Bump when the prompt or the parsing changes, so every venue is read again at once.
+EXTRACT_VERSION = "2"
+
+
+def fix_year(d: str, today: str, limit: str) -> str:
+    """Pages give "26/12" without a year and the model sometimes picks the wrong one: move a date that falls
+    before today (by more than a week) a year on when that lands in the next 90 days, and one more than 400 days ahead a year back."""
+    y = int(d[:4])
+    t = datetime.fromisoformat(today)
+    soon = (t + timedelta(days=90)).date().isoformat()
+    week_ago = (t - timedelta(days=7)).date().isoformat()
+    if d < week_ago and today <= f"{y + 1}{d[4:]}" <= soon:  # only near dates: past events on a page stay past
+        return f"{y + 1}{d[4:]}"
+    far = (datetime.fromisoformat(today) + timedelta(days=400)).date().isoformat()  # clearly a wrong year
+    if d > far and f"{y - 1}{d[4:]}" >= today:
+        return f"{y - 1}{d[4:]}"
+    return d
+
+
+def keep_old_programme(new_rows: int, old_future: int) -> bool:
+    """A page that had a programme and now gives nothing is more likely a misread than an empty cinema."""
+    return new_rows == 0 and old_future > 0
+
+
 def rows_from_ai(venue: dict, ai: dict, today: str) -> list[dict]:
     limit = (datetime.fromisoformat(today) + timedelta(days=366)).date().isoformat()  # everything: up to a year
     rows = []
@@ -57,6 +81,7 @@ def rows_from_ai(venue: dict, ai: dict, today: str) -> list[dict]:
             d, tm = (t.get("date") or "").strip(), (t.get("time") or "").strip()
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) or not re.fullmatch(r"\d{2}:\d{2}", tm):
                 continue
+            d = fix_year(d, today, limit)
             if not today <= d <= limit:
                 continue
             rows.append({"venue": venue["key"], "title": title, "kind": kind,
@@ -87,7 +112,7 @@ def run(db) -> int:
         except Exception as e:
             print(f"[venues] {v['key']}: {e}")
             continue
-        digest = hashlib.sha1(text.encode()).hexdigest()
+        digest = hashlib.sha1((EXTRACT_VERSION + text).encode()).hexdigest()
         seen = json.loads(db.get_meta(f"venue:{v['key']}") or "{}")
         fresh = seen.get("at") and now - datetime.fromisoformat(seen["at"]) < timedelta(hours=MAX_AGE_HOURS)
         if seen.get("hash") == digest and fresh:
@@ -100,6 +125,11 @@ def run(db) -> int:
             break
         except Exception as e:
             print(f"[venues] {v['key']}: AI failed: {e}")
+            continue
+        old = db.query("SELECT COUNT(*) AS n FROM shows WHERE venue = ? AND date >= ?", [v["key"], today])
+        old_future = (old[0]["n"] if old else 0) or 0
+        if keep_old_programme(len(rows), old_future):
+            print(f"[venues] {v['key']}: nothing read from a changed page; keeping {old_future} we have, retry next run")
             continue
         db.query("DELETE FROM shows WHERE venue = ?", [v["key"]])
         for r in rows:
