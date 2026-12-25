@@ -789,6 +789,22 @@ class Venues(unittest.TestCase):
             ("Υπάρχει και φιλότιμο!", "2026-12-07", "19:30")])
         self.assertEqual(rows[2]["kind"], "theatre")
 
+    def test_wrong_year_from_the_model_is_corrected(self):
+        from venues import rows_from_ai
+        ai = {"shows": [{"title": "Σουέλ", "kind": "film", "info": "", "times": [
+            {"date": "2025-12-26", "time": "19:00"},   # last year's date for an upcoming screening
+            {"date": "2026-12-29", "time": "19:00"},
+            {"date": "2027-01-02", "time": "19:00"},
+            {"date": "2026-01-02", "time": "19:00"}]}]}   # January without the new year
+        rows = rows_from_ai({"key": "cinevalia"}, ai, today="2026-12-25")
+        self.assertEqual([r["date"] for r in rows], ["2026-12-26", "2026-12-29", "2027-01-02", "2027-01-02"])
+
+    def test_nothing_found_keeps_the_programme_we_have(self):
+        from venues import keep_old_programme
+        self.assertTrue(keep_old_programme(new_rows=0, old_future=34))
+        self.assertFalse(keep_old_programme(new_rows=0, old_future=0))
+        self.assertFalse(keep_old_programme(new_rows=5, old_future=34))
+
     def test_everything_kept_up_to_a_year_ahead_films_too(self):
         from venues import rows_from_ai
         from config import VENUES
