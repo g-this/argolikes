@@ -1101,6 +1101,30 @@ class MountainsReported(unittest.TestCase):
         self.assertEqual(rows["kalavryta"]["lifts"], "Styga, Thetis")
 
 
+class OfficialNewsSources(unittest.TestCase):
+    def _q(self, key):
+        from urllib.parse import unquote
+        from config import SOURCES
+        src = next(s for s in SOURCES if s["key"] == key)
+        return src, unquote(src["feed"])
+
+    def test_police_fire_sea_and_road_sources_stay_in_argolida(self):
+        for key, must in [("gnews-astynomia", "site:astynomia.gr"), ("gnews-fire", "site:fireservice.gr"),
+                          ("gnews-sea", "απαγορευτικό απόπλου"), ("gnews-roads", "κυκλοφοριακές ρυθμίσεις")]:
+            src, q = self._q(key)
+            self.assertIn(must, q, key)
+            self.assertIn("Αργολίδα", q, key)          # always limited to Argolida places
+            self.assertFalse(src.get("national"), key)  # the AI still checks it is about Argolida
+        _, roads = self._q("gnews-roads")
+        for road in ("Άργους", "Αρτεμίσιο"):              # roads that lead into Argolida
+            self.assertIn(road, roads)
+
+    def test_prompt_covers_sailing_bans_and_roads_into_argolida(self):
+        from summarize import INSTRUCTIONS
+        self.assertIn("απαγορευτικό απόπλου", INSTRUCTIONS)
+        self.assertIn("roads leading into Argolida", INSTRUCTIONS)
+
+
 class Malformed(unittest.TestCase):
     def test_text_without_spaces_is_rejected(self):
         from originality import check
