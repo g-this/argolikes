@@ -175,6 +175,18 @@ SOURCES = [
         "low_priority": True,
         "only_categories": ["Έκτακτο", "Κοινωνία", "Αστυνομικά & Ατυχήματα"],
     },
+    # Concerts, plays and festivals announced months ahead (summer tours, presales, posters): they go to
+    # the calendar on their own date, however far ahead.
+    {
+        "key": "gnews-events-ahead",
+        "name": "Google News",
+        "feed": gnews(["συναυλία", "συναυλίες", "παράσταση", "φεστιβάλ", "περιοδεία", "προπώληση", "εισιτήρια",
+                       "καλοκαιρινή", "summer tour"], "14d"),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "low_priority": True,
+        "only_categories": ["Εκδηλώσεις"],
+    },
     # Dates for the year calendar (elections, school closures, end of lessons): never published as news,
     # only the date and our own short label go to /imerologio, with a link to the report.
     {

@@ -1125,6 +1125,17 @@ class OfficialNewsSources(unittest.TestCase):
         self.assertIn("roads leading into Argolida", INSTRUCTIONS)
 
 
+class EventsAhead(unittest.TestCase):
+    def test_search_for_announced_concerts_and_plays_months_ahead(self):
+        from urllib.parse import unquote
+        from config import SOURCES
+        src = next(s for s in SOURCES if s["key"] == "gnews-events-ahead")
+        q = unquote(src["feed"])
+        for w in ("συναυλία", "προπώληση", "Αργολίδα", "when:14d"):
+            self.assertIn(w, q)
+        self.assertEqual(src["only_categories"], ["Εκδηλώσεις"])
+
+
 class Malformed(unittest.TestCase):
     def test_text_without_spaces_is_rejected(self):
         from originality import check
