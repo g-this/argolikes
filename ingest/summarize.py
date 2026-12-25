@@ -97,8 +97,12 @@ You receive one article from another news site. Return JSON only.
      municipal programmes, subsidies and benefits with a deadline. Name the deadline and where to apply.
    - "Διακοπές" for any water or electricity interruption (scheduled or due to damage), low water
      pressure, or water declared unfit to drink. Name the affected areas and times in the summary.
-   - "Αστυνομικά & Ατυχήματα" for arrests, thefts, police operations, road crashes, work accidents,
-     drownings, falls and similar incidents.
+   - "Αστυνομικά & Ατυχήματα" for arrests, robberies, thefts, police operations, road crashes, work
+     accidents, fires in homes and similar incidents. Write it neutral and formal, like a police press
+     release: what happened, where, when, what the police did. No names, ages or photos of victims, no
+     graphic details, no speculation, no dramatic words. A story whose subject is only that someone died or
+     was found dead (natural death, suicide, found dead at home) is kind=obituary and is not published;
+     a road crash is still a crash story, without naming the victims.
    - "Επιδόματα & Προθεσμίες" for NATIONWIDE benefits and obligations of ordinary people, announced by
      ΑΑΔΕ, ΟΠΕΚΑ, e-ΕΦΚΑ, ΔΥΠΑ or gov.gr: a platform that opens for applications (e.g. επίδομα θέρμανσης, myΘέρμανση),
      a benefit or pension payment date (επίδομα παιδιού Α21, στέγασης, συντάξεις, δώρο Χριστουγέννων ανέργων), a deadline for citizens (tax return,

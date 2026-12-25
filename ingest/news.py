@@ -24,7 +24,9 @@ SKIP_KINDS = ("advertisement", "other", "opinion", "obituary")
 OPINION_RE = re.compile(r"^\s*(άρθρο (του|της)|γράφει (ο|η)|άποψη|σχόλιο|ευχές|μήνυμα (του|της)|συνέντευξη)", re.I)
 # Council/committee meeting notices and agendas from the municipalities: no news value on their own.
 BOARD_RE = re.compile(r"(πρόσκληση (για |σε )?(τακτική |έκτακτη |ειδική )?συνεδρίαση|πίνακας συζητηθέντων|ημερήσια διάταξη)", re.I)
-OBITUARY_RE = re.compile(r"(απεβίωσε|κηδεία|κηδεύεται|έφυγε από τη ζωή|πένθος|συλλυπητήρια|σαράντα ημέρες|μνημόσυνο|εξόδιος)", re.I)
+# Death notices, and news that is only about a death (found dead, suicide): never published.
+OBITUARY_RE = re.compile(r"(απεβίωσε|κηδεία|κηδεύεται|έφυγε από τη ζωή|πένθος|συλλυπητήρια|σαράντα ημέρες|μνημόσυνο|εξόδιος"
+                         r"|βρέθηκε νεκρ|βρέθηκαν νεκρ|εντοπίστηκε νεκρ|αυτοκτον|αυτοχειρ)", re.I)
 
 
 def skip_without_ai(title: str) -> str | None:

@@ -515,11 +515,11 @@ class Cleanup(unittest.TestCase):
 
 
 class NewsSitesOnlyEvents(unittest.TestCase):
-    def test_news_sites_give_only_events_and_alerts_and_no_police_feed(self):
+    def test_news_sites_give_only_events_alerts_and_police_and_no_police_feed(self):
         import config
         by_key = {s["key"]: s for s in config.SOURCES}
         for k in ("argolika", "anagnostis", "argolikeseidhseis", "argolida24", "argolidaplanet", "argonafplia"):
-            self.assertEqual(by_key[k]["only_categories"], ["Εκδηλώσεις", "Έκτακτο"], k)
+            self.assertEqual(by_key[k]["only_categories"], ["Εκδηλώσεις", "Έκτακτο", "Αστυνομικά & Ατυχήματα"], k)
         self.assertNotIn("gnews-police", by_key)
         self.assertNotIn("only_categories", by_key["argos-gov"])  # official sources keep everything
 
@@ -1043,6 +1043,34 @@ class Mountains(unittest.TestCase):
         self.assertEqual(s["days"][0], {"date": "2026-12-08", "min": -4, "max": 1, "snow": 2.1})
         self.assertEqual(len(s["days"]), 4)
 
+
+class PoliceNews(unittest.TestCase):
+    def test_news_sites_give_police_and_accident_stories(self):
+        from config import SOURCES
+        sites = [s for s in SOURCES if s["key"] in ("argolika", "anagnostis", "argolikeseidhseis", "argolida24",
+                                                     "argolidaplanet", "argonafplia")]
+        self.assertEqual(len(sites), 6)
+        for s in sites:
+            self.assertIn("Αστυνομικά & Ατυχήματα", s["only_categories"])
+
+    def test_bare_deaths_are_skipped_but_crashes_and_robberies_are_not(self):
+        from news import skip_without_ai
+        self.assertEqual(skip_without_ai("Βρέθηκε νεκρός ηλικιωμένος στο σπίτι του στο Άργος"), "prefilter_obituary")
+        self.assertEqual(skip_without_ai("Αυτοκτονία 45χρονου στο Ναύπλιο"), "prefilter_obituary")
+        self.assertIsNone(skip_without_ai("Ληστεία σε σούπερ μάρκετ στο Άργος"))
+        self.assertIsNone(skip_without_ai("Τροχαίο στην εθνική οδό Άργους – Ναυπλίου"))
+
+    def test_prompt_keeps_police_news_neutral_and_skips_bare_deaths(self):
+        from summarize import INSTRUCTIONS
+        self.assertIn("only that someone died", INSTRUCTIONS)
+        self.assertIn("neutral", INSTRUCTIONS)
+
+    def test_deploy_migration_no_longer_hides_police_stories(self):
+        from pathlib import Path
+        sql = (Path(__file__).resolve().parents[2] / "schema.sql").read_text(encoding="utf-8")
+        block = sql[sql.index("skip_reason = 'news_site_not_event'"):]
+        block = block[:block.index(";")]
+        self.assertIn("'Αστυνομικά & Ατυχήματα'", block)
 
 class MountainsReported(unittest.TestCase):
     def test_past_snowfall_is_counted_and_only_future_days_shown(self):
