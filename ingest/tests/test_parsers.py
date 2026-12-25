@@ -789,7 +789,7 @@ class Venues(unittest.TestCase):
             ("Υπάρχει και φιλότιμο!", "2026-12-07", "19:30")])
         self.assertEqual(rows[2]["kind"], "theatre")
 
-    def test_plays_kept_up_to_a_year_ahead_films_a_month(self):
+    def test_everything_kept_up_to_a_year_ahead_films_too(self):
         from venues import rows_from_ai
         from config import VENUES
         ai = {"shows": [
@@ -798,7 +798,7 @@ class Venues(unittest.TestCase):
             {"title": "Ταινία", "kind": "film", "info": "", "times": [{"date": "2027-02-20", "time": "21:00"}]},
         ]}
         rows = rows_from_ai({"key": "aefestival"}, ai, today="2026-12-13")
-        self.assertEqual([r["title"] for r in rows], ["Αντιγόνη"])
+        self.assertEqual([r["title"] for r in rows], ["Αντιγόνη", "Ταινία"])  # 20/12/2027 is past a year
         self.assertFalse(any(v.get("months") for v in VENUES), "festivals are read all year")
 
     def test_unknown_kind_becomes_other(self):

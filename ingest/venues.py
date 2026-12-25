@@ -33,9 +33,9 @@ SCHEMA = {
 
 def prompt(venue: dict, text: str, today: str) -> str:
     return f"""Below is the text of the programme page of "{venue['name']}" ({venue['town']}, Greece). Today is {today}.
-List every film screening, theatre play, concert, children's show, exhibition or workshop with its dates and times:
-films for the next 30 days, everything else (plays, concerts, festival performances...) as far ahead as the page
-announces, up to 12 months. Return JSON only.
+List every film screening, theatre play, concert, children's show, exhibition or workshop with its dates and times,
+as far ahead as the page announces, up to 12 months. Only dates the page states; nothing without a date.
+Return JSON only.
 - title: the title exactly as written (Greek if given).
 - kind: film | theatre | music | kids (children's shows/films for kids) | exhibition | workshop | other.
 - info: at most 6 words of facts such as genre, duration or language (e.g. "Κωμωδία, 1ω38, μεταγλωττισμένη"). No description.
@@ -46,9 +46,7 @@ Page text:
 
 
 def rows_from_ai(venue: dict, ai: dict, today: str) -> list[dict]:
-    start = datetime.fromisoformat(today)
-    limits = {"film": (start + timedelta(days=31)).date().isoformat(),  # cinemas change programme weekly
-              "other": (start + timedelta(days=366)).date().isoformat()}  # plays and festivals: up to a year
+    limit = (datetime.fromisoformat(today) + timedelta(days=366)).date().isoformat()  # everything: up to a year
     rows = []
     for s in ai.get("shows", []):
         title = (s.get("title") or "").strip()[:150]
@@ -59,7 +57,7 @@ def rows_from_ai(venue: dict, ai: dict, today: str) -> list[dict]:
             d, tm = (t.get("date") or "").strip(), (t.get("time") or "").strip()
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) or not re.fullmatch(r"\d{2}:\d{2}", tm):
                 continue
-            if not today <= d <= limits["film" if kind == "film" else "other"]:
+            if not today <= d <= limit:
                 continue
             rows.append({"venue": venue["key"], "title": title, "kind": kind,
                          "info": (s.get("info") or "").strip()[:60], "date": d, "time": tm})
