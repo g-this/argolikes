@@ -742,7 +742,7 @@ function termsPage() {
       <p><b>Υπεύθυνος επεξεργασίας</b> είναι ο πάροχος παραπάνω. Για ό,τι αφορά τα δεδομένα σας γράψτε στο
       <a href="mailto:${esc(SITE.contactEmail)}">${esc(SITE.contactEmail)}</a>.</p>
       <p>Δεν χρησιμοποιούμε cookies ούτε διαφημιστικούς ιχνηλάτες. Μετράμε μόνο συνολικά νούμερα ανά ημέρα
-      (πόσες φορές άνοιξε κάθε σελίδα, από ποιο site ήρθαν οι επισκέπτες, κινητό ή υπολογιστής), χωρίς cookies,
+      (πόσες φορές άνοιξε κάθε σελίδα, από ποιο site ήρθαν οι επισκέπτες, κινητό ή υπολογιστής, και πόσες φορές πατήθηκαν σύνδεσμοι προς άλλα sites ή προς επιχειρήσεις του οδηγού), χωρίς cookies,
       χωρίς διεύθυνση IP και χωρίς τρόπο να αναγνωριστεί κάποιος. Στη συσκευή σας
       (και μόνο εκεί) κρατάμε τις επιλογές σας: φωτεινό/σκούρο θέμα, περιοχή καιρού, θέματα ειδοποιήσεων και, αν πατήσετε «📍 Η περιοχή μου»,
       την κατά προσέγγιση θέση σας. Η θέση δεν στέλνεται σε εμάς.</p>
@@ -1305,9 +1305,9 @@ async function guidePage(db, params) {
         <span class="row-title">${esc(b.name)}</span>
         ${b.description ? `<span class="row-sub">${esc(b.description)}</span>` : ""}
         ${b.address ? `<span class="row-sub">${esc(b.address)}</span>` : ""}
-        ${b.website ? `<a class="row-action" href="${safeUrl(b.website)}" rel="noopener nofollow" target="_blank">Ιστοσελίδα ↗</a>` : ""}
+        ${b.website ? `<a class="row-action" href="${safeUrl(b.website)}" data-biz="${b.id}:web" rel="noopener nofollow" target="_blank">Ιστοσελίδα ↗</a>` : ""}
       </span>
-      ${b.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(b.phone)}" aria-label="Κλήση">${ICON.phone}</a></span>` : ""}
+      ${b.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(b.phone)}" data-biz="${b.id}:tel" aria-label="Κλήση">${ICON.phone}</a></span>` : ""}
     </div>`).join("") : `<p class="row muted">Δεν υπάρχουν ακόμη επιχειρήσεις εδώ.</p>`}</div>
     <p class="note">Οι καταχωρίσεις είναι επί πληρωμή και ελέγχονται πριν δημοσιευτούν. Τα στοιχεία τα δίνουν οι ίδιες οι επιχειρήσεις.</p>`;
   return layout({ title: "Οδηγός επιχειρήσεων", heading: "Οδηγός επιχειρήσεων", sub: "Τοπικές επιχειρήσεις", body, path: "/odigos", active: "home" });
@@ -1706,14 +1706,18 @@ function holidayHours(today) {
 async function statsBody(db, days) {
   const from = addDays(todayAthens(), -(days - 1));
   const q = (sql, ...a) => db.prepare(sql).bind(...a).all().then((r) => r.results);
-  const [daily, pages, refs, devices, topics] = await Promise.all([
+  const [daily, pages, refs, devices, topics, outs, bizc, bizn] = await Promise.all([
     q(`SELECT day, SUM(CASE WHEN kind = 'entry' THEN views END) AS visits, SUM(CASE WHEN kind = 'page' THEN views END) AS views
        FROM page_stats WHERE day >= ? AND kind IN ('entry', 'page') GROUP BY day ORDER BY day DESC`, from),
     q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'page' GROUP BY key ORDER BY n DESC LIMIT 25", from),
     q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'ref' GROUP BY key ORDER BY n DESC LIMIT 15", from),
     q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'device' GROUP BY key ORDER BY n DESC", from),
     q(`SELECT COALESCE(t.topics, 'ektakta') AS topics FROM push_subs s LEFT JOIN push_topics t ON t.endpoint = s.endpoint`),
+    q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'out' GROUP BY key ORDER BY n DESC LIMIT 25", from),
+    q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'biz' GROUP BY key ORDER BY n DESC LIMIT 50", from),
+    q("SELECT id, name FROM businesses"),
   ]);
+  const bizName = Object.fromEntries(bizn.map((b) => [b.id, b.name]));
   const total = (rows, k) => rows.reduce((n, r) => n + (r[k] || 0), 0);
   const visits = total(daily, "visits"), views = total(daily, "views");
   const max = Math.max(1, ...daily.map((d) => d.views || 0));
@@ -1732,6 +1736,8 @@ async function statsBody(db, days) {
     <p class="note">Επισκέψεις / προβολές σελίδων. Επίσκεψη = άνοιγμα του site από έξω (Google, Facebook, απευθείας).</p>
     <h2 class="section-head">Σελίδες</h2><div class="group">${list(pages)}</div>
     <h2 class="section-head">Από πού έρχονται</h2><div class="group">${list(refs)}</div>
+    <h2 class="section-head">Κλικ σε εξωτερικούς συνδέσμους (ανά ιστότοπο)</h2><div class="group">${list(outs, (k) => (k === "tel" ? "Κλήσεις (tel:)" : k === "mailto" ? "Email (mailto:)" : k))}</div>
+    <h2 class="section-head">Κλικ σε επιχειρήσεις (οδηγός)</h2><div class="group">${list(bizc, (k) => { const [id, what] = k.split(":"); return `${bizName[id] || "#" + id} · ${what === "tel" ? "κλήση" : "ιστοσελίδα"}`; })}</div>
     <h2 class="section-head">Συσκευές</h2><div class="group">${list(devices, (k) => (k === "mobile" ? "Κινητό" : "Υπολογιστής"))}</div>
     <h2 class="section-head">Ειδοποιήσεις ανά θέμα</h2><div class="group">${list(perTopic)}</div>
     <p class="note">Χωρίς cookies και χωρίς προσωπικά δεδομένα: μόνο συνολικά νούμερα ανά ημέρα. Τα bots δεν μετράνε.</p>`;
@@ -2002,6 +2008,24 @@ async function api(request, env, path) {
                   : { title: "argolikes.gr", body: "Νέα ενημέρωση για την Αργολίδα", url: "/" });
   }
   if (request.method !== "POST") return json({ error: "method" }, 405);
+  if (path === "/api/click") {  // link-click counter (daily totals only), see the script in layout()
+    const ua = request.headers.get("user-agent") || "";
+    if (BOT_RE.test(ua) || request.headers.get("dnt") === "1" || request.headers.get("sec-gpc") === "1") return new Response(null, { status: 204 });
+    const text = await request.text();
+    let b = {};
+    try { b = text.length <= 200 ? JSON.parse(text) : {}; } catch { /* ignore */ }
+    const k = String(b.k || "");
+    const ok = (b.t === "out" && /^[a-z0-9][a-z0-9.-]{0,59}$/i.test(k)) || (b.t === "biz" && /^\d{1,6}:(web|tel)$/.test(k));
+    if (!ok) return new Response(null, { status: 204 });
+    const day = todayAthens();
+    const known = await env.DB.prepare("SELECT 1 FROM page_stats WHERE day = ? AND kind = ? AND key = ?").bind(day, b.t, k).first();
+    if (!known) {  // a day never holds more than 400 distinct click targets, so the table cannot be flooded with made-up keys
+      const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM page_stats WHERE day = ? AND kind = ?").bind(day, b.t).first();
+      if ((n?.n || 0) >= 400) return new Response(null, { status: 204 });
+    }
+    await env.DB.prepare("INSERT INTO page_stats (day, kind, key, views) VALUES (?, ?, ?, 1) ON CONFLICT (day, kind, key) DO UPDATE SET views = views + 1").bind(day, b.t, k).run();
+    return new Response(null, { status: 204 });
+  }
   if (path === "/api/push/latest") {  // the service worker asks which notification to show
     let endpoint = "";
     try { endpoint = String((await request.json()).endpoint || ""); } catch { /* bad body */ }
@@ -2621,6 +2645,18 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
   if(/iPhone|iPad|iPod/.test(navigator.userAgent)){document.getElementById("a2hs-how").textContent="Στο Safari πατήστε Κοινή χρήση ⬆️ και μετά «Προσθήκη στην οθόνη Αφετηρίας».";box.hidden=false}
   addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e;go.hidden=false;box.hidden=false});
   go.onclick=function(){if(ev){ev.prompt();ev.userChoice.finally(close)}};
+}catch(e){}})();
+</script>
+<script>
+(function(){try{
+  // Counts clicks on links that leave the site (by destination site) and on business links; no cookies, no personal data.
+  function P(t,k){if(navigator.doNotTrack==="1")return;navigator.sendBeacon("/api/click",new Blob([JSON.stringify({t:t,k:k})],{type:"application/json"}))}
+  document.addEventListener("click",function(e){
+    var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;
+    var b=a.getAttribute("data-biz");if(b)return P("biz",b);
+    if(a.protocol==="tel:"||a.protocol==="mailto:")return P("out",a.protocol.slice(0,-1));
+    if((a.protocol==="http:"||a.protocol==="https:")&&a.hostname!==location.hostname)P("out",a.hostname.replace(/^www\./,""));
+  },true);
 }catch(e){}})();
 </script>
 </body>
