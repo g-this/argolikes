@@ -664,3 +664,8 @@ ul.todo li { margin: 2px 0; }
 .edit-biz summary { list-style: none; display: inline-block; cursor: pointer; }
 .edit-biz summary::-webkit-details-marker { display: none; }
 .edit-biz .form { margin-top: 8px; }
+.hour-chart { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; align-items: end; height: 150px; padding: 12px 10px 6px; }
+.hour-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
+.hour-bar { width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--accent, #0a84ff); }
+.hour-n { font-size: 9px; color: var(--label-2); line-height: 1.2; }
+.hour-k { font-size: 10px; color: var(--label-2); height: 13px; overflow: visible; white-space: nowrap; }
