@@ -673,3 +673,4 @@ ul.todo li { margin: 2px 0; }
 .strip-red .strip-icon { background: #e5533d; }
 .search-form { display: flex; gap: 8px; margin: 4px 0 16px; }
 .search-form input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sep, #ccc); background: var(--card); color: var(--label); }
+.row-icon { font-size: 22px; width: 30px; flex: none; text-align: center; margin-right: 10px; }
