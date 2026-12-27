@@ -1,5 +1,6 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
+import { BOT_RE, looksHuman, refPage } from "./visits.js";
 import { calendarEntries, namedaysOn, schoolClosed } from "./calendar.js";
 import { EXCURSIONS, FARM_WORDS, GAME, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason, gameToday } from "./outdoors.js";
 import { EMERGENCY, HEALTH } from "./health.js";
@@ -75,13 +76,12 @@ async function startIngest(env) {
   return r.status;
 }
 
-const BOT_RE = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|curl|wget|python|headless|lighthouse|monitor/i;
 
 async function countView(db, request) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const ua = request.headers.get("user-agent") || "";
-  if (!db || BOT_RE.test(ua) || path.startsWith("/admin")) return;
+  if (!db || !looksHuman(request.headers) || path.startsWith("/admin")) return;
   const day = todayAthens();
   let ref = "";
   try { ref = new URL(request.headers.get("referer") || "").hostname.replace(/^www\./, ""); } catch { /* none */ }
@@ -90,6 +90,8 @@ async function countView(db, request) {
   if (!internal) {  // a visit that starts here
     rows.push(["entry", "all"], ["device", /Mobi|Android|iPhone|iPad/i.test(ua) ? "mobile" : "desktop"],
       ["ref", ref ? ref.slice(0, 80) : "(απευθείας)"]);
+    const page = refPage(request.headers.get("referer") || "", url.hostname);
+    if (page) rows.push(["refpage", page]);
   }
   const sql = "INSERT INTO page_stats (day, kind, key, views) VALUES (?, ?, ?, 1) ON CONFLICT (day, kind, key) DO UPDATE SET views = views + 1";
   await Promise.all(rows.map(([kind, key]) => db.prepare(sql).bind(day, kind, key).run()));
@@ -1723,7 +1725,7 @@ function holidayHours(today) {
 async function statsBody(db, days) {
   const from = addDays(todayAthens(), -(days - 1));
   const q = (sql, ...a) => db.prepare(sql).bind(...a).all().then((r) => r.results);
-  const [daily, pages, refs, devices, topics, outs, bizc, bizn] = await Promise.all([
+  const [daily, pages, refs, devices, topics, outs, bizc, bizn, refPages] = await Promise.all([
     q(`SELECT day, SUM(CASE WHEN kind = 'entry' THEN views END) AS visits, SUM(CASE WHEN kind = 'page' THEN views END) AS views
        FROM page_stats WHERE day >= ? AND kind IN ('entry', 'page') GROUP BY day ORDER BY day DESC`, from),
     q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'page' GROUP BY key ORDER BY n DESC LIMIT 25", from),
@@ -1733,6 +1735,7 @@ async function statsBody(db, days) {
     q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'out' GROUP BY key ORDER BY n DESC LIMIT 25", from),
     q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'biz' GROUP BY key ORDER BY n DESC LIMIT 50", from),
     q("SELECT id, name FROM businesses"),
+    q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'refpage' GROUP BY key ORDER BY n DESC LIMIT 20", from),
   ]);
   const bizName = Object.fromEntries(bizn.map((b) => [b.id, b.name]));
   const total = (rows, k) => rows.reduce((n, r) => n + (r[k] || 0), 0);
@@ -1753,11 +1756,14 @@ async function statsBody(db, days) {
     <p class="note">Επισκέψεις / προβολές σελίδων. Επίσκεψη = άνοιγμα του site από έξω (Google, Facebook, απευθείας).</p>
     <h2 class="section-head">Σελίδες</h2><div class="group">${list(pages)}</div>
     <h2 class="section-head">Από πού έρχονται</h2><div class="group">${list(refs)}</div>
+    <h2 class="section-head">Από ποια σελίδα άλλου site</h2><div class="group">${list(refPages)}</div>
+    <p class="note">Όταν το άλλο site στέλνει και τη σελίδα (π.χ. μια ανάρτηση ή ένα άρθρο). Το Google και τα περισσότερα στέλνουν μόνο το όνομά τους.</p>
     <h2 class="section-head">Κλικ σε εξωτερικούς συνδέσμους (ανά ιστότοπο)</h2><div class="group">${list(outs, (k) => (k === "tel" ? "Κλήσεις (tel:)" : k === "mailto" ? "Email (mailto:)" : k))}</div>
     <h2 class="section-head">Κλικ σε επιχειρήσεις (οδηγός)</h2><div class="group">${list(bizc, (k) => { const [id, what] = k.split(":"); return `${bizName[id] || "#" + id} · ${what === "tel" ? "κλήση" : what === "map" ? "χάρτης" : "ιστοσελίδα"}`; })}</div>
     <h2 class="section-head">Συσκευές</h2><div class="group">${list(devices, (k) => (k === "mobile" ? "Κινητό" : "Υπολογιστής"))}</div>
     <h2 class="section-head">Ειδοποιήσεις ανά θέμα</h2><div class="group">${list(perTopic)}</div>
-    <p class="note">Χωρίς cookies και χωρίς προσωπικά δεδομένα: μόνο συνολικά νούμερα ανά ημέρα. Τα bots δεν μετράνε.</p>`;
+    <p class="note">Χωρίς cookies και χωρίς προσωπικά δεδομένα: μόνο συνολικά νούμερα ανά ημέρα. Τα bots δεν μετράνε:
+      από 27/12 μετράει μόνο ό,τι ανοίγει σελίδα όπως browser (γλώσσα, αίτημα σελίδας), οπότε οι αριθμοί πριν είναι πιο φουσκωμένοι.</p>`;
 }
 
 // ---------- Σινεμά & Θέατρο ----------
