@@ -4,6 +4,7 @@ import { BOT_RE, looksHuman, refPage } from "./visits.js";
 import { CAMS, suggestions } from "./today.js";
 import { hoursText, openState, parseHours } from "./business.js";
 import { dayType, nextDepartures } from "./bus.js";
+import { CENTER, MIN_MAG, coastAlerts } from "./quakewatch.js";
 import { ISSUE_CATS, POST_KINDS, cleanPost, fold as foldText, matches, snippet } from "./community.js";
 import { calendarEntries, namedaysOn, schoolClosed } from "./calendar.js";
 import { EXCURSIONS, FARM_WORDS, GAME, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason, gameToday } from "./outdoors.js";
@@ -64,9 +65,39 @@ export default {
 
   // Cloudflare cron (wrangler.jsonc "triggers"): start the ingest job on GitHub.
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(startIngest(env));
+    if (event.cron === "* * * * *") ctx.waitUntil(quakeWatch(env));
+    else ctx.waitUntil(startIngest(env));
   },
 };
+
+// Every minute: strong shallow quake near Argolida -> precautionary coast alert (Έκτακτο) and an immediate push run.
+async function quakeWatch(env) {
+  const since = new Date(Date.now() - 30 * 60e3).toISOString().slice(0, 19);
+  const r = await fetch(`https://www.seismicportal.eu/fdsnws/event/1/query?format=json&minmag=${MIN_MAG}&starttime=${since}`
+    + `&lat=${CENTER[0]}&lon=${CENTER[1]}&maxradius=2.8&limit=20`, { headers: { "User-Agent": "argolikes.gr quake watch" } });
+  if (r.status === 204) return;  // no events
+  if (!r.ok) { console.log(`quakewatch: EMSC ${r.status}`); return; }
+  const { results: [m] } = await env.DB.prepare("SELECT value FROM meta WHERE key = 'coast_alert_ids'").all();
+  const sent = new Set(safeJson(m?.value) || []);
+  const alerts = coastAlerts((await r.json()).features, sent);
+  if (!alerts.length) return;
+  const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  for (const a of alerts) {
+    await env.DB.prepare(`INSERT OR IGNORE INTO articles (id, url, source, source_name, published_at, fetched_at, status, title, summary, category, municipality)
+      VALUES (?, ?, 'emsc', 'EMSC', ?, ?, 'published', ?, ?, ?, 'argolida')`)
+      .bind(a.id, `https://www.seismicportal.eu/eventdetails.html?unid=${encodeURIComponent(a.unid)}`, now, now, a.title, a.summary, ALERT).run();
+    sent.add(a.id);
+  }
+  await env.DB.prepare("INSERT INTO meta (key, value) VALUES ('coast_alert_ids', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .bind(JSON.stringify([...sent].slice(-50))).run();
+  if (env.GH_DISPATCH_TOKEN) {
+    const g = await fetch("https://api.github.com/repos/g-this/argolikes/actions/workflows/alert-push.yml/dispatches", {
+      method: "POST", body: JSON.stringify({ ref: "main" }),
+      headers: { Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": "argolikes.gr-quakewatch",
+        "X-GitHub-Api-Version": "2022-11-28", "content-type": "application/json" } });
+    if (g.status !== 204) console.log(`quakewatch: GitHub answered ${g.status}`);
+  }
+}
 
 async function startIngest(env) {
   if (!env.GH_DISPATCH_TOKEN) { console.log("ingest: GH_DISPATCH_TOKEN not set"); return 0; }
@@ -1114,6 +1145,22 @@ async function alertsPage(db) {
     <a class="strip strip-teal" id="epidomata" href="/epidomata"><span class="strip-icon">📋</span>
       <span class="strip-text">Επιδόματα, συντάξεις &amp; προθεσμίες<small>Πληρωμές, πλατφόρμες που ανοίγουν, προθεσμίες</small></span><span class="chev">›</span></a>
 
+    <h2 class="section-head" id="seismos-tsounami">Σεισμός &amp; τσουνάμι: ειδοποιήσεις στο κινητό</h2>
+    <div class="group prose">
+      <p><b>Android — προειδοποίηση δευτερόλεπτα πριν το κούνημα:</b> Ρυθμίσεις → <i>Ασφάλεια &amp; έκτακτη ανάγκη</i> → <i>Ειδοποιήσεις σεισμού</i> → Ενεργό
+        (σε κάποια κινητά: Ρυθμίσεις → Τοποθεσία → Ειδοποιήσεις σεισμού· ή γράψτε «σεισμ» στην αναζήτηση των Ρυθμίσεων). Θέλει ανοιχτή την τοποθεσία.
+        Είναι το Android Earthquake Alerts της Google, που λειτουργεί στην Ελλάδα από το 2021.</p>
+      <p><b>Μηνύματα 112 (και για τσουνάμι), σε Android και iPhone:</b> στις Ρυθμίσεις → <i>Ειδοποιήσεις</i> (iPhone: στο κάτω μέρος, «Ειδοποιήσεις έκτακτης ανάγκης»)
+        κρατήστε ενεργές όλες τις ειδοποιήσεις έκτακτης ανάγκης. Η επίσημη προειδοποίηση για τσουνάμι έρχεται από την Πολιτική Προστασία με το 112.</p>
+      <p><b>argolikes.gr:</b> με τις <a href="/eidopoiiseis">ειδοποιήσεις</a> ενεργές, ελέγχουμε κάθε λεπτό τον κατάλογο σεισμών του EMSC και για σεισμό 6+ κοντά στην Αργολίδα
+        στέλνουμε προληπτικό μήνυμα για όσους είναι στην ακτή. Δεν αντικαθιστά το 112.</p>
+    </div>
+    <div class="group prose">
+      <p><b>Στον σεισμό:</b> Σκύψε – Κάλυψε – Κρατήσου, μακριά από τζάμια. Έξω, μακριά από κτίρια, κολόνες και καλώδια.</p>
+      <p><b>Στην ακτή:</b> αν νιώσετε δυνατό ή παρατεταμένο σεισμό ή δείτε τη θάλασσα να αποτραβιέται απότομα, απομακρυνθείτε αμέσως προς ψηλότερο σημείο ή προς τα μέσα,
+        χωρίς να περιμένετε μήνυμα. Μην επιστρέψετε πριν το επιτρέψουν οι αρχές: τα κύματα μπορεί να έρθουν ξανά.</p>
+    </div>
+
     ${earlier.results.length ? `<h2 class="section-head">Προηγούμενα έκτακτα (30 ημέρες)</h2>
       <div class="feed">${earlier.results.map(card).join("")}</div>` : ""}
 
@@ -1490,6 +1537,10 @@ async function englishPage(db) {
     <div class="group" lang="en">${[["Emergency (all services)", "112"], ["Ambulance", "166"], ["Police", "100"], ["Fire brigade", "199"],
       ["Coast guard", "108"], ["Tourist police Nafplio", "2752098728"]].map(([l, n]) => `<a class="row row-link" href="tel:${n}">
       <span class="row-main"><span class="row-title">${l}</span></span><span class="badge-num">${n.length > 5 ? fmtPhone(n) : n}</span></a>`).join("")}</div>
+    <h2 class="section-head" lang="en">Earthquakes &amp; tsunami</h2>
+    <div class="group prose" lang="en"><p><b>Android:</b> Settings → Safety &amp; emergency → Earthquake alerts (location on) gives a few seconds' warning before shaking.
+      Keep <b>emergency alerts</b> on (Android and iPhone): official tsunami warnings come from Civil Protection via 112.
+      In an earthquake: drop, cover, hold on. At the shore, after strong shaking or if the sea suddenly pulls back, move to higher ground at once — don't wait for a message.</p></div>
     <h2 class="section-head" lang="en">Hospitals &amp; health centres</h2>
     <p class="banner" lang="en">For emergencies call <a href="tel:166"><b>166</b></a>. General duty is shared between the Argos and Nafplio
       units of the General Hospital of Argolida — call before you go.</p>
