@@ -671,3 +671,5 @@ ul.todo li { margin: 2px 0; }
 .hour-k { font-size: 10px; color: var(--label-2); height: 13px; overflow: visible; white-space: nowrap; }
 .strip-red { background: color-mix(in srgb, #e5533d 16%, var(--card)); }
 .strip-red .strip-icon { background: #e5533d; }
+.search-form { display: flex; gap: 8px; margin: 4px 0 16px; }
+.search-form input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sep, #ccc); background: var(--card); color: var(--label); }
