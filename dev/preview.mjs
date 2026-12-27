@@ -55,6 +55,7 @@ ins.run("samplefarm01", "https://example.org/f1", "ppel-argolida", "Π.Ε. Αρ�
 ].forEach(([t, s, c, place, h], i) =>
   ins.run(`extra${i}xxxxxxxxx`, `https://example.org/x${i}`, "sample", "παράδειγμα", iso(h), iso(0), t, s, c, "argolida", place, null));
 sqlite.prepare("INSERT INTO meta VALUES (?, ?)").run(`nameday:${today}`, "Διογένης, Σάββας, Σάβας, Σαββούλα");
+sqlite.prepare("INSERT INTO fire_risk VALUES (?, ?, ?, 1, ?)").run(today, 4, "https://civilprotection.gov.gr/xartis", today);
 const [yy, mm, dd] = today.split("-");
 const po = sqlite.prepare("INSERT INTO power_outages VALUES (?,?,?,?,?,?,?,?,?,?)");
 [["1", "08:00", "14:30", "nafplieon", "ΝΑΥΠΛΙΕΩΝ", "Πρόνοια: οδοί Παραδείγματος 1–40", "Εργασίες βελτίωσης δικτύου"],

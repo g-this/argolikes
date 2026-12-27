@@ -13,6 +13,9 @@ from config import HTTP_TIMEOUT, USER_AGENT, WEATHER_PLACES
 URL = "https://api.open-meteo.com/v1/forecast"
 MARINE_URL = "https://marine-api.open-meteo.com/v1/marine"
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+# Pollen (grains/m³, CAMS Europe): level from which we call it "high", and the name shown.
+POLLEN = {"olive_pollen": (200, "ελιάς"), "grass_pollen": (50, "αγρωστωδών"), "birch_pollen": (100, "σημύδας"),
+          "alder_pollen": (100, "σκλήθρου"), "mugwort_pollen": (50, "αρτεμισίας"), "ragweed_pollen": (50, "αμβροσίας")}
 FROST_PLACE = "Άργος"     # the Argolid plain (citrus groves)
 FROST_AT = 0.0            # °C: a forecast low at or below this makes a frost alert
 PARAMS = {
@@ -20,7 +23,7 @@ PARAMS = {
                "wind_direction_10m,relative_humidity_2m",
     "hourly": "temperature_2m,weather_code,precipitation_probability,is_day",
     "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,"
-             "sunrise,sunset",
+             "sunrise,sunset,uv_index_max",
     "timezone": "Europe/Athens", "forecast_days": 6, "wind_speed_unit": "kmh",
 }
 
@@ -39,11 +42,13 @@ def summarise(d: dict) -> dict:
              for i in range(start, min(start + 12, len(hourly["time"])))]
     days = [{"date": daily["time"][i], "code": daily["weather_code"][i], "max": daily["temperature_2m_max"][i],
              "min": daily["temperature_2m_min"][i], "pop": daily["precipitation_probability_max"][i],
-             "bft": beaufort(daily["wind_speed_10m_max"][i] or 0)} for i in range(len(daily["time"]))]
+             "bft": beaufort(daily["wind_speed_10m_max"][i] or 0),
+             "uv": (daily.get("uv_index_max") or [None] * len(daily["time"]))[i]} for i in range(len(daily["time"]))]
     return {
         "feels": cur["apparent_temperature"], "precip": cur["precipitation"], "is_day": cur["is_day"],
         "wind_bft": beaufort(cur["wind_speed_10m"] or 0), "wind_dir": cur["wind_direction_10m"],
         "humidity": cur["relative_humidity_2m"], "pop_today": days[0]["pop"] if days else None,
+        "uv_today": days[0]["uv"] if days else None,
         "hours": hours, "days": days[:6],
         "sunrise": (daily.get("sunrise") or [""])[0][11:16], "sunset": (daily.get("sunset") or [""])[0][11:16],
     }
@@ -53,6 +58,11 @@ def _get(url: str, params: dict) -> dict:
     r = requests.get(url, params=params, headers={"User-Agent": USER_AGENT}, timeout=HTTP_TIMEOUT)
     r.raise_for_status()
     return r.json()
+
+
+def pollen_high(c: dict) -> list[str]:
+    """Names of the pollens at a high level in an air-quality answer."""
+    return [name for key, (high, name) in POLLEN.items() if (c.get(key) or 0) >= high]
 
 
 def extras(p: dict) -> dict:
@@ -66,8 +76,10 @@ def extras(p: dict) -> dict:
         except Exception as e:
             print(f"[weather] sea {p['place']}: {e}")
     try:
-        c = _get(AIR_URL, {"latitude": p["lat"], "longitude": p["lon"], "current": "european_aqi,pm10,dust"})["current"]
-        out["air"] = {"aqi": c.get("european_aqi"), "pm10": c.get("pm10"), "dust": c.get("dust")}
+        c = _get(AIR_URL, {"latitude": p["lat"], "longitude": p["lon"],
+                                "current": "european_aqi,pm10,dust," + ",".join(POLLEN)})["current"]
+        out["air"] = {"aqi": c.get("european_aqi"), "pm10": c.get("pm10"), "dust": c.get("dust"),
+                      "pollen": pollen_high(c)}
     except Exception as e:
         print(f"[weather] air {p['place']}: {e}")
     return out

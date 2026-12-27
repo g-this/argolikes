@@ -669,3 +669,5 @@ ul.todo li { margin: 2px 0; }
 .hour-bar { width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--accent, #0a84ff); }
 .hour-n { font-size: 9px; color: var(--label-2); line-height: 1.2; }
 .hour-k { font-size: 10px; color: var(--label-2); height: 13px; overflow: visible; white-space: nowrap; }
+.strip-red { background: color-mix(in srgb, #e5533d 16%, var(--card)); }
+.strip-red .strip-icon { background: #e5533d; }

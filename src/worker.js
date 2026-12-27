@@ -486,16 +486,17 @@ function dutyDayAthens() {
 }
 
 async function loadCommon(db) {
-  const [pharmacies, weather, detail] = await Promise.all([
+  const [pharmacies, weather, detail, fire] = await Promise.all([
     db.prepare("SELECT * FROM pharmacies WHERE date = ? ORDER BY municipality, area, name").bind(dutyDayAthens()).all(),
     db.prepare("SELECT * FROM weather").all(),
     db.prepare("SELECT place, data FROM weather_detail").all(),
+    db.prepare("SELECT day, level, image FROM fire_risk WHERE day >= ? ORDER BY day LIMIT 2").bind(todayAthens()).all(),
   ]);
   const details = Object.fromEntries(detail.results.map((r) => [r.place, safeJson(r.data)]));
   const pos = (p) => (WEATHER_ORDER.indexOf(p) + 1) || 99;
   const rows = weather.results.map((w) => ({ ...w, d: details[w.place] || null }))
     .sort((a, b) => pos(a.place) - pos(b.place));
-  return { pharmacies: pharmacies.results, weather: rows };
+  return { pharmacies: pharmacies.results, weather: rows, fire: fire.results };
 }
 
 function safeJson(s) {
@@ -542,6 +543,7 @@ async function homePage(db) {
     ${ruralStrip(today)}
     ${deadlineStrip(today, announced.results)}
     ${outageStrip(outageCount.results[0]?.n || 0)}
+    ${fireStrip(common.fire)}
     ${airStrip(common.weather)}
     ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
     <nav class="tiles tiles-4" aria-label="Περισσότερα">
@@ -2326,19 +2328,47 @@ function airLabel(a) {
 // High dust or poor air anywhere in Argolida -> one line on the front page.
 function airStrip(weather) {
   const bad = weather.filter((w) => w.d?.air && (w.d.air.aqi > 60 || w.d.air.dust >= 100));
-  if (!bad.length) return "";
+  if (!bad.length) {
+    const pollen = [...new Set(weather.flatMap((w) => w.d?.air?.pollen || []))];
+    return pollen.length ? `<a class="strip strip-sand" href="/kairos"><span class="strip-icon">🌼</span>
+      <span class="strip-text">Υψηλή γύρη ${esc(pollen.join(", "))} σήμερα<small>Αλλεργικοί: λιγότερη ώρα έξω και κλειστά παράθυρα το μεσημέρι</small></span>
+      <span class="chev">›</span></a>` : "";
+  }
   const dust = bad.some((w) => w.d.air.dust >= 100);
   return `<a class="strip strip-sand" href="/kairos"><span class="strip-icon">🌫️</span>
     <span class="strip-text">${dust ? "Αυξημένη αφρικανική σκόνη" : "Κακή ποιότητα αέρα"} σήμερα<small>${esc(bad.map((w) => w.place).join(", "))} · ευπαθείς ομάδες: λιγότερη έκθεση έξω</small></span>
     <span class="chev">›</span></a>`;
 }
 
+// Civil Protection fire risk (category 1-5) for today/tomorrow: a front-page line from category 3.
+const FIRE_LABELS = ["", "Χαμηλός", "Μέτριος", "Υψηλός", "Πολύ υψηλός", "Κατάσταση συναγερμού"];
+function fireDay(day) {
+  const t = todayAthens();
+  return day === t ? "σήμερα" : day === addDays(t, 1) ? "αύριο" : day.split("-").reverse().slice(0, 2).join("/");
+}
+function fireStrip(fire) {
+  const top = (fire || []).filter((f) => f.level >= 3).sort((a, b) => b.level - a.level)[0];
+  if (!top) return "";
+  return `<a class="strip strip-red" href="/kairos#fotia"><span class="strip-icon">🔥</span>
+    <span class="strip-text">${FIRE_LABELS[top.level]} κίνδυνος πυρκαγιάς ${fireDay(top.day)}<small>Κατηγορία ${top.level}/5 · απαγορεύεται κάθε καύση · πυρκαγιά: 199</small></span>
+    <span class="chev">›</span></a>`;
+}
+function fireSection(fire) {
+  if (!fire?.length) return "";
+  return `<h2 class="section-head" id="fotia">Κίνδυνος πυρκαγιάς</h2><div class="group">${fire.map((f) => `<a class="row row-link" href="${esc(f.image)}" rel="noopener">
+    <span class="row-main"><span class="row-title">${fireDay(f.day)[0].toUpperCase() + fireDay(f.day).slice(1)}: ${FIRE_LABELS[f.level]}</span>
+    <span class="row-sub">Κατηγορία ${f.level}/5 · χάρτης Πολιτικής Προστασίας</span></span><span class="badge-num plain">🔥 ${f.level}</span></a>`).join("")}</div>`;
+}
+
+// UV index bands (WHO).
+const uvLabel = (u) => u < 3 ? "χαμηλός" : u < 6 ? "μέτριος" : u < 8 ? "υψηλός" : u < 11 ? "πολύ υψηλός" : "ακραίος";
+
 const WIND_DIR = ["Β", "ΒΑ", "Α", "ΝΑ", "Ν", "ΝΔ", "Δ", "ΒΔ"];
 const r0 = (n) => Math.round(n);
 
 
 async function weatherPage(db, wanted, ownPage = false) {
-  const { weather } = await loadCommon(db);
+  const { weather, fire } = await loadCommon(db);
   const chosen = weather.some((w) => w.place === wanted) ? wanted : weather[0]?.place;
   const towns = weather.map((w) => {
     const d = w.d || {};
@@ -2351,6 +2381,8 @@ async function weatherPage(db, wanted, ownPage = false) {
       d.sunrise && ["Ανατολή / Δύση", `${d.sunrise} / ${d.sunset}`],
       d.sea?.temp != null && ["Θάλασσα", `${r0(d.sea.temp)}°${d.sea.wave != null ? ` · κύμα ${d.sea.wave.toFixed(1).replace(".", ",")} μ.` : ""}`],
       d.air?.aqi != null && ["Ποιότητα αέρα", `${airLabel(d.air)}${d.air.dust >= 50 ? " · σκόνη" : ""}`],
+      d.uv_today != null && ["UV σήμερα", `${r0(d.uv_today)} · ${uvLabel(d.uv_today)}`],
+      d.air?.pollen?.length && ["Γύρη", `Υψηλή: ${d.air.pollen.join(", ")}`],
     ].filter(Boolean);
     const seat = MUNICIPALITIES.some((m) => m.town === w.place);  // anchor once per municipality
     return `<section class="wx" data-place="${esc(w.place)}"${seat ? ` id="${esc(w.municipality)}"` : ""}${w.place === chosen ? "" : " hidden"}>
@@ -2373,7 +2405,7 @@ async function weatherPage(db, wanted, ownPage = false) {
   const picker = weather.length ? `<label class="wx-pick">Περιοχή
       <select id="wx-place">${weather.map((w) => `<option${w.place === chosen ? " selected" : ""}>${esc(w.place)}</option>`).join("")}</select></label>
     <button type="button" class="wb-locate" id="wx-locate">📍 Η περιοχή μου</button>` : "";
-  const body = `${picker}${towns || `<p class="empty">Δεν υπάρχουν ακόμη στοιχεία καιρού.</p>`}
+  const body = `${picker}${towns || `<p class="empty">Δεν υπάρχουν ακόμη στοιχεία καιρού.</p>`}${fireSection(fire)}
     <script>(function(){${WX_CLIENT}
       var sel=document.getElementById("wx-place");if(!sel)return;
       function show(p,save){var ok=false;document.querySelectorAll("section.wx").forEach(function(s){var on=s.dataset.place===p;s.hidden=!on;ok=ok||on});
