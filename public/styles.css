@@ -660,3 +660,7 @@ ul.todo li { margin: 2px 0; }
 .yc-names li { padding: 3px 0; }
 .yc-names li b { display: inline-block; min-width: 24px; color: var(--label); }
 .yc-names li.today { color: var(--label); font-weight: 600; }
+.edit-biz { margin: 6px 0; }
+.edit-biz summary { list-style: none; display: inline-block; cursor: pointer; }
+.edit-biz summary::-webkit-details-marker { display: none; }
+.edit-biz .form { margin-top: 8px; }
