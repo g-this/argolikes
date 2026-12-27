@@ -361,3 +361,35 @@ CREATE TABLE IF NOT EXISTS community_posts (
   ip_hash          TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_community ON community_posts(kind, status, created_at DESC);
+
+-- Business guide extras (own tables: the guide's businesses table is never altered).
+CREATE TABLE IF NOT EXISTS business_hours (
+  business_id  INTEGER PRIMARY KEY,
+  text         TEXT NOT NULL            -- as typed in the admin, e.g. "Δε-Πα 09:00-14:30, 17:30-21:00; Κυ κλειστά"
+);
+CREATE TABLE IF NOT EXISTS offers (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id  INTEGER NOT NULL,
+  title        TEXT NOT NULL,
+  details      TEXT,
+  code         TEXT,
+  ends         TEXT NOT NULL,           -- YYYY-MM-DD, last day shown
+  created_at   TEXT NOT NULL
+);
+-- Paid promotion of an event: first in the calendar and in the daily notification until `until`.
+CREATE TABLE IF NOT EXISTS featured_events (
+  article_id   TEXT PRIMARY KEY,
+  until        TEXT NOT NULL,
+  created_at   TEXT NOT NULL
+);
+-- Paid job ads from local businesses, shown on /douleies next to public-sector posts.
+CREATE TABLE IF NOT EXISTS job_ads (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  employer     TEXT NOT NULL,
+  title        TEXT NOT NULL,
+  details      TEXT,
+  place        TEXT,
+  contact      TEXT NOT NULL,           -- shown publicly (the employer's choice)
+  ends         TEXT NOT NULL,
+  created_at   TEXT NOT NULL
+);

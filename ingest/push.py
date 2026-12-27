@@ -128,8 +128,10 @@ def daily_message(db, topic: str, today: str):
         places = list(dict.fromkeys(r["label"] for r in rows))
         return f"Σήμερα: {len(rows)} διακοπές νερού ή ρεύματος", " · ".join(places), "/diakopes"
     if topic == "ekdiloseis":
-        events = [r["title"] for r in db.query("/*events*/ SELECT title FROM articles WHERE status = 'published' AND event_date = ? "
-                                               "ORDER BY published_at", [today])]
+        # Paid featured events first (see featured_events).
+        events = [r["title"] for r in db.query("/*events*/ SELECT a.title FROM articles a LEFT JOIN featured_events f "
+                                               "ON f.article_id = a.id AND f.until >= ? WHERE a.status = 'published' "
+                                               "AND a.event_date = ? ORDER BY f.article_id IS NULL, a.published_at", [today, today])]
         shows = list(dict.fromkeys(r["title"] for r in db.query("/*shows*/ SELECT title FROM shows WHERE date = ? ORDER BY time", [today])))
         if not events and not shows:
             return None

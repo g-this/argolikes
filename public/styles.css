@@ -674,3 +674,10 @@ ul.todo li { margin: 2px 0; }
 .search-form { display: flex; gap: 8px; margin: 4px 0 16px; }
 .search-form input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sep, #ccc); background: var(--card); color: var(--label); }
 .row-icon { font-size: 22px; width: 30px; flex: none; text-align: center; margin-right: 10px; }
+@media print { .topbar, .tabbar, .foot, .no-print, nav.chips { display: none !important; } body { background: #fff; } }
+.open-now { color: #1f9d55; font-weight: 600; }
+.closed-now { color: var(--label-2); }
+.offer { display: block; margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, #f5a623 14%, var(--card)); font-size: 14px; }
+.offer b { color: var(--label); }
+.offer code { font-weight: 700; letter-spacing: .05em; }
+.feat { color: #f5a623; }
