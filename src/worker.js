@@ -583,12 +583,12 @@ async function homePage(db) {
     ${ruralStrip(today)}
     ${deadlineStrip(today, announced.results)}
     ${outageStrip(outageCount.results[0]?.n || 0)}
-    <a class="strip" id="next-bus" href="/dromologia" hidden><span class="strip-icon">🚌</span><span class="strip-text"></span><span class="chev">›</span></a>
+    <a class="strip" id="next-bus" href="/dromologia"><span class="strip-icon">🚌</span><span class="strip-text">Επόμενο λεωφορείο ΚΤΕΛ<small>Διαλέξτε τη διαδρομή σας και θα βλέπετε εδώ σε πόσα λεπτά περνάει</small></span><span class="chev">›</span></a>
     <script>(function(){try{var r=JSON.parse(localStorage.getItem("busRoute")||"null");if(!r||!r.apo)return;
       fetch("/api/next-bus?apo="+encodeURIComponent(r.apo)+"&pros="+encodeURIComponent(r.pros||"")).then(function(x){return x.json()}).then(function(d){
         var a=document.getElementById("next-bus"),t=a.querySelector(".strip-text");a.href="/dromologia?apo="+encodeURIComponent(r.apo)+(r.pros?"&pros="+encodeURIComponent(r.pros):"");
         function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-        t.innerHTML=d.length?"Επόμενο λεωφορείο "+esc(d[0].origin)+" → "+esc(d[0].destination)+": "+d[0].time+"<small>σε "+d[0].minutes+"′"+(d[1]?" · μετά "+d[1].time:"")+"</small>":"Δεν υπάρχει άλλο λεωφορείο σήμερα<small>"+esc(r.apo)+(r.pros?" → "+esc(r.pros):"")+"</small>";a.hidden=false})}catch(e){}})()</script>
+        t.innerHTML=d.length?"Επόμενο λεωφορείο "+esc(d[0].origin)+" → "+esc(d[0].destination)+": "+d[0].time+"<small>σε "+d[0].minutes+"′"+(d[1]?" · μετά "+d[1].time:"")+"</small>":"Δεν υπάρχει άλλο λεωφορείο σήμερα<small>"+esc(r.apo)+(r.pros?" → "+esc(r.pros):"")+"</small>"})}catch(e){}})()</script>
     ${fireStrip(common.fire)}
     ${airStrip(common.weather)}
     ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
