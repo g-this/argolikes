@@ -2,6 +2,7 @@
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
 import { BOT_RE, looksHuman, refPage } from "./visits.js";
 import { CAMS, suggestions } from "./today.js";
+import { hoursText, openState, parseHours } from "./business.js";
 import { ISSUE_CATS, POST_KINDS, cleanPost, fold as foldText, matches, snippet } from "./community.js";
 import { calendarEntries, namedaysOn, schoolClosed } from "./calendar.js";
 import { EXCURSIONS, FARM_WORDS, GAME, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason, gameToday } from "./outdoors.js";
@@ -176,6 +177,7 @@ async function handle(request, env) {
       return html(await postsPage(env.DB, kinds, url.searchParams.get("neo") === "1"));
     }
     if (path === "/simera") return html(await todayPage(env.DB));
+    if (path === "/douleies") return html(await jobsPage(env.DB));
     if (path === "/anazitisi") return html(await searchPage(env.DB, url.searchParams.get("q") || ""));
     if (path === "/steile") {
       if (request.method === "POST") return html(await submitTip(request, env));
@@ -522,8 +524,8 @@ async function homePage(db) {
   const [articles, events, alerts, nameday, outageCount, common, shows, announced] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks}) AND event_date IS NULL
                 ORDER BY published_at DESC LIMIT 40`).bind(...hidden).all(),
-    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
-                ORDER BY event_date, published_at LIMIT 80`).bind(today, addDays(today, 13)).all(),
+    db.prepare(`SELECT *, (SELECT 1 FROM featured_events f WHERE f.article_id = articles.id AND f.until >= ?) AS featured FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
+                ORDER BY event_date, featured DESC, published_at LIMIT 80`).bind(today, today, addDays(today, 13)).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category = ? AND published_at >= ?
                 ORDER BY published_at DESC LIMIT 3`).bind(ALERT, since).all(),
     db.prepare("SELECT value FROM meta WHERE key = ?").bind(`nameday:${today}`).all(),
@@ -566,6 +568,7 @@ async function homePage(db) {
       <a class="tile" href="/xartis"><span>🗺️</span>Χάρτης</a>
       <a class="tile" href="/xrisima"><span>☎️</span>Χρήσιμα</a>
       <a class="tile" href="/odigos"><span>🏪</span>Οδηγός</a>
+      <a class="tile" href="/douleies"><span>💼</span>Δουλειές</a>
       <a class="tile" href="https://asfales.gr" rel="noopener" target="_blank"><span>🛡️</span>Ανακλήσεις</a>
     </nav>
     <h2 class="section-head"><a href="/nea">Ανακοινώσεις ›</a></h2>
@@ -842,9 +845,9 @@ function addDays(iso, n) {
 
 async function eventsPage(db, mun) {
   const today = todayAthens();
-  const { results } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ?
-                                        ${mun ? "AND municipality = ?" : ""} ORDER BY event_date, published_at LIMIT 100`)
-    .bind(...(mun ? [today, mun.slug] : [today])).all();
+  const { results } = await db.prepare(`SELECT *, (SELECT 1 FROM featured_events f WHERE f.article_id = articles.id AND f.until >= ?) AS featured FROM articles WHERE status = 'published' AND event_date >= ?
+                                        ${mun ? "AND municipality = ?" : ""} ORDER BY event_date, featured DESC, published_at LIMIT 100`)
+    .bind(...(mun ? [today, today, mun.slug] : [today, today])).all();
   const tomorrow = addDays(today, 1), week = addDays(today, 7);
   const groups = [["Σήμερα", (d) => d === today], ["Αύριο", (d) => d === tomorrow],
     ["Επόμενες 7 ημέρες", (d) => d > tomorrow && d <= week], ["Αργότερα", (d) => d > week]];
@@ -1005,8 +1008,8 @@ function eventRow(e) {
   return `<div class="row ev-row">
     <span class="cal"><span class="cal-m">${MONTHS_SHORT[m - 1]}</span><span class="cal-d">${d}</span></span>
     <span class="row-main">
-      <a class="row-title story-link" href="${storyHref(e)}"${linkAttrs(e)}><span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span>${esc(e.title)}</a>
-      <span class="row-sub">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")} · ${esc(e.source_name)}</span>
+      <a class="row-title story-link" href="${storyHref(e)}"${linkAttrs(e)}><span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span>${e.featured ? `<span class="feat" title="Προβεβλημένη">★</span> ` : ""}${esc(e.title)}</a>
+      <span class="row-sub">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")} · ${esc(e.source_name)}${e.featured ? " · Προβεβλημένη" : ""}</span>
       <a class="row-action" href="/ics/${encodeURIComponent(e.id)}">＋ Στο ημερολόγιο</a>
     </span>
   </div>`;
@@ -1304,14 +1307,26 @@ async function guidePage(db, params) {
   const cat = BUSINESS_CATS.includes(params.get("k")) ? params.get("k") : null;
   const mun = MUN_BY_SLUG[params.get("dimos")] || null;
   const where = ["approved = 1", cat && "category = ?", mun && "municipality = ?"].filter(Boolean).join(" AND ");
-  const { results } = await db.prepare(`SELECT * FROM businesses WHERE ${where} ORDER BY featured DESC, name LIMIT 200`)
-    .bind(...[cat, mun?.slug].filter(Boolean)).all();
+  const today = todayAthens(), now = nowAthensIso().slice(11, 16);
+  const [{ results: all }, { results: hoursRows }, { results: offerRows }] = await Promise.all([
+    db.prepare(`SELECT * FROM businesses WHERE ${where} ORDER BY featured DESC, name LIMIT 200`).bind(...[cat, mun?.slug].filter(Boolean)).all(),
+    db.prepare("SELECT * FROM business_hours").all(),
+    db.prepare("SELECT * FROM offers WHERE ends >= ? ORDER BY ends").bind(today).all()]);
+  const holiday = calendarEntries(today, today).some((e) => e.kind === "argia");
+  const hoursOf = Object.fromEntries(hoursRows.map((h) => [h.business_id, parseHours(h.text)]).filter(([, h]) => h));
+  const stateOf = (b) => hoursOf[b.id] ? openState(hoursOf[b.id], today, now, holiday) : null;
+  const show = params.get("anoixta") === "1" ? "now" : params.get("kyriaki") === "1" ? "sunday" : params.get("prosfores") === "1" ? "offers" : null;
+  const results = all.filter((b) => show === "now" ? stateOf(b)?.open : show === "sunday" ? hoursOf[b.id]?.[0]?.length
+    : show === "offers" ? offerRows.some((o) => o.business_id === b.id) : true);
   const q = (k, v) => { const u = new URLSearchParams(params); v ? u.set(k, v) : u.delete(k); const s = u.toString(); return `/odigos${s ? `?${s}` : ""}`; };
   const body = `
     <a class="strip strip-green" href="/odigos/epikoinonia"><span class="strip-icon">＋</span>
       <span class="strip-text">Θέλετε την επιχείρησή σας εδώ;<small>Καταχώριση επί πληρωμή — επικοινωνήστε μαζί μας</small></span><span class="chev">›</span></a>
     <nav class="chips" aria-label="Κατηγορία"><a class="chip" href="${q("k", null)}"${!cat ? ' aria-current="page"' : ""}>Όλες</a>
       ${BUSINESS_CATS.map((c) => `<a class="chip" href="${q("k", c)}"${c === cat ? ' aria-current="page"' : ""}>${esc(c)}</a>`).join("")}</nav>
+    <nav class="chips" aria-label="Φίλτρα">${[["anoixta", "🟢 Ανοιχτά τώρα"], ["kyriaki", "Ανοιχτά Κυριακή"], ["prosfores", "🏷️ Προσφορές"]]
+      .map(([k, label]) => { const u = new URLSearchParams(params); ["anoixta", "kyriaki", "prosfores"].forEach((x) => u.delete(x)); if (show !== { anoixta: "now", kyriaki: "sunday", prosfores: "offers" }[k]) u.set(k, "1");
+        const str = u.toString(); return `<a class="chip" href="/odigos${str ? `?${str}` : ""}"${show === { anoixta: "now", kyriaki: "sunday", prosfores: "offers" }[k] ? ' aria-current="page"' : ""}>${label}</a>`; }).join("")}</nav>
     <nav class="chips" aria-label="Δήμος"><a class="chip" href="${q("dimos", null)}"${!mun ? ' aria-current="page"' : ""}>Όλοι οι δήμοι</a>
       ${MUNICIPALITIES.map((m) => `<a class="chip" href="${q("dimos", m.slug)}"${m === mun ? ' aria-current="page"' : ""}>${esc(m.short)}</a>`).join("")}</nav>
     <div class="group">${results.length ? results.map((b) => `<div class="row" id="b${b.id}">
@@ -1320,6 +1335,11 @@ async function guidePage(db, params) {
         <span class="row-title">${esc(b.name)}</span>
         ${b.description ? `<span class="row-sub">${esc(b.description)}</span>` : ""}
         ${b.address ? `<span class="row-sub">${esc(b.address)}</span>` : ""}
+        ${hoursOf[b.id] ? (() => { const st = stateOf(b); return `<span class="row-sub">${st.open ? `<span class="open-now">Ανοιχτό</span> · κλείνει ${st.until}`
+          : `<span class="closed-now">Κλειστό</span>${st.next ? ` · ανοίγει ${st.next}` : ""}`}${holiday ? " · αργία" : ""}</span>
+          <details class="hours"><summary class="row-sub">Ωράριο</summary><span class="row-sub">${esc(hoursText(hoursOf[b.id]))}</span></details>`; })() : ""}
+        ${offerRows.filter((o) => o.business_id === b.id).map((o) => `<details class="offer" data-biz="${b.id}:offer"><summary>🏷️ <b>${esc(o.title)}</b> · έως ${esc(o.ends.split("-").reverse().slice(0, 2).join("/"))}</summary>
+          ${o.details ? `<span>${esc(o.details)}</span>` : ""}${o.code ? ` Κωδικός: <code>${esc(o.code)}</code>` : ""}</details>`).join("")}
         ${b.website ? `<a class="row-action" href="${safeUrl(b.website)}" data-biz="${b.id}:web" rel="noopener nofollow" target="_blank">Ιστοσελίδα ↗</a>` : ""}
         ${b.address ? `<a class="row-action" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.name}, ${b.address}`)}" data-biz="${b.id}:map" rel="noopener" target="_blank">Χάρτης ↗</a>` : ""}
       </span>
@@ -1472,6 +1492,41 @@ async function englishPage(db) {
     description: "Emergency numbers, hospitals, pharmacies on duty, weather and museums in Argolida, Greece." });
 }
 
+// Monthly report for a paying business (print → PDF from the browser): guide views, clicks per day, offers.
+async function sponsorReport(db, id, month) {
+  const m = /^\d{4}-\d{2}$/.test(month || "") ? month : todayAthens().slice(0, 7);
+  const [y, mo] = m.split("-").map(Number);
+  const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const from = `${m}-01`, to = `${m}-${String(last).padStart(2, "0")}`;
+  const prev = mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
+  const { results: [b] } = await db.prepare("SELECT * FROM businesses WHERE id = ?").bind(id).all();
+  if (!b) return `<p class="empty">Δεν βρέθηκε η επιχείρηση.</p>`;
+  const [{ results: clicks }, { results: views }, { results: offers }] = await Promise.all([
+    db.prepare("SELECT day, key, SUM(views) AS n FROM page_stats WHERE kind = 'biz' AND key LIKE ? AND day BETWEEN ? AND ? GROUP BY day, key")
+      .bind(`${id}:%`, from, to).all(),
+    db.prepare("SELECT SUM(views) AS n FROM page_stats WHERE kind = 'page' AND (key = '/odigos' OR key LIKE '/odigos?%') AND day BETWEEN ? AND ?").bind(from, to).all(),
+    db.prepare("SELECT title, ends, created_at FROM offers WHERE business_id = ? AND ends >= ? AND substr(created_at, 1, 10) <= ?").bind(id, from, to).all(),
+  ]);
+  const total = (k) => clicks.filter((c) => c.key === `${id}:${k}`).reduce((a, c) => a + c.n, 0);
+  const byDay = {};
+  for (const c of clicks) byDay[c.day] = (byDay[c.day] || 0) + c.n;
+  const days = Object.keys(byDay).sort();
+  const max = Math.max(1, ...Object.values(byDay));
+  const monthName = new Intl.DateTimeFormat("el-GR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, mo - 1, 1)));
+  return `<div class="report">
+    <nav class="chips no-print"><a class="chip" href="/admin/report?id=${id}&m=${prev}">‹ Προηγούμενος μήνας</a>
+      <button class="chip" type="button" onclick="print()">Εκτύπωση / PDF</button><a class="chip" href="/admin/businesses">Επιχειρήσεις</a></nav>
+    <h2>${esc(b.name)}</h2><p class="muted">Αναφορά προβολής στο argolikes.gr · ${esc(monthName)}</p>
+    <div class="group">${[["Προβολές του Οδηγού επιχειρήσεων", views[0]?.n || 0], ["📞 Κλήσεις από το site", total("tel")], ["🌐 Επισκέψεις στην ιστοσελίδα σας", total("web")],
+      ["🗺️ Ανοίγματα χάρτη / οδηγιών", total("map")], ["🏷️ Ανοίγματα προσφοράς", total("offer")]]
+      .map(([k, n]) => `<div class="row"><span class="row-main"><span class="row-title">${k}</span></span><span class="badge-num plain">${n}</span></div>`).join("")}</div>
+    ${days.length ? `<h3>Ενέργειες ανά ημέρα</h3><div class="group">${days.map((d) => `<div class="row"><span class="row-main"><span class="row-title">${esc(d.split("-").reverse().slice(0, 2).join("/"))}</span>
+      <span class="stat-bar" style="width:${Math.round((byDay[d] / max) * 100)}%"></span></span><span class="badge-num plain">${byDay[d]}</span></div>`).join("")}</div>` : ""}
+    ${offers.length ? `<h3>Προσφορές του μήνα</h3><div class="group">${offers.map((o) => `<div class="row"><span class="row-main"><span class="row-title">${esc(o.title)}</span>
+      <span class="row-sub">έως ${esc(o.ends.split("-").reverse().join("/"))}</span></span></div>`).join("")}</div>` : ""}
+    <p class="note">Μετράμε μόνο πραγματικούς επισκέπτες (όχι bots) και σεβόμαστε το «Do Not Track». Οι «Προβολές του Οδηγού» αφορούν όλη τη σελίδα του Οδηγού.</p></div>`;
+}
+
 const EN_SITES = [["Mycenae — archaeological site &amp; museum", "Mykines"], ["Sanctuary of Asklepios &amp; Theatre of Epidaurus", "Lygourio"],
   ["Tiryns — archaeological site", "Tiryns"], ["Palamidi fortress", "Nafplio"], ["Archaeological Museum of Nafplio", "Nafplio"],
   ["Archaeological Museum of Argos", "Argos"], ["Ancient Theatre of Argos", "Argos"]];
@@ -1541,16 +1596,38 @@ async function admin(request, env, url, path) {
       const vals = [g("name", 120), BUSINESS_CATS.includes(g("category", 40)) ? g("category", 40) : "Άλλο",
         MUN_BY_SLUG[g("municipality", 40)] ? g("municipality", 40) : MUNICIPALITIES[0].slug, g("place", 80), g("address", 160),
         g("phone", 20).replace(/[^\d+]/g, ""), website, g("description", 200), g("contact", 120), f.get("featured") ? 1 : 0];
+      let bizId = id;
       if (action === "biz-edit" && vals[0]) {
         await run(`UPDATE businesses SET name = ?, category = ?, municipality = ?, place = ?, address = ?, phone = ?, website = ?,
                    description = ?, contact = ?, featured = ? WHERE id = ?`, ...vals, id);
       } else if (action === "biz-add" && g("name", 120)) {
-        await run(`INSERT INTO businesses (name, category, municipality, place, address, phone, website, description, contact, approved, featured, created_at)
+        const r = await run(`INSERT INTO businesses (name, category, municipality, place, address, phone, website, description, contact, approved, featured, created_at)
                    VALUES (?,?,?,?,?,?,?,?,?,1,?,?)`, g("name", 120), BUSINESS_CATS.includes(g("category", 40)) ? g("category", 40) : "Άλλο",
           MUN_BY_SLUG[g("municipality", 40)] ? g("municipality", 40) : MUNICIPALITIES[0].slug, g("place", 80), g("address", 160),
           g("phone", 20).replace(/[^\d+]/g, ""), website, g("description", 200), g("contact", 120), f.get("featured") ? 1 : 0, new Date().toISOString());
+        bizId = String(r?.meta?.last_row_id ?? r?.lastInsertRowid ?? "");
       }
+      const hours = g("hours", 300);
+      if (bizId && hours && parseHours(hours)) await run("INSERT INTO business_hours (business_id, text) VALUES (?, ?) ON CONFLICT(business_id) DO UPDATE SET text = excluded.text", bizId, hours);
+      if (bizId && !hours) await run("DELETE FROM business_hours WHERE business_id = ?", bizId);
     }
+    const g2 = (k, max) => String(f.get(k) || "").trim().slice(0, max);
+    const dateOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+    if (action === "offer-add" && g2("title", 120) && dateOk(g2("ends", 10))) {
+      await run("INSERT INTO offers (business_id, title, details, code, ends, created_at) VALUES (?,?,?,?,?,?)", id, g2("title", 120),
+        g2("details", 300), g2("code", 30), g2("ends", 10), new Date().toISOString());
+    }
+    if (action === "offer-delete") await run("DELETE FROM offers WHERE id = ?", id);
+    if (action === "feature-event" && dateOk(g2("until", 10))) {
+      await run("INSERT INTO featured_events (article_id, until, created_at) VALUES (?,?,?) ON CONFLICT(article_id) DO UPDATE SET until = excluded.until",
+        id, g2("until", 10), new Date().toISOString());
+    }
+    if (action === "unfeature-event") await run("DELETE FROM featured_events WHERE article_id = ?", id);
+    if (action === "job-add" && g2("title", 120) && g2("employer", 120) && g2("contact", 120) && dateOk(g2("ends", 10))) {
+      await run("INSERT INTO job_ads (employer, title, details, place, contact, ends, created_at) VALUES (?,?,?,?,?,?,?)", g2("employer", 120),
+        g2("title", 120), g2("details", 800), g2("place", 80), g2("contact", 120), g2("ends", 10), new Date().toISOString());
+    }
+    if (action === "job-delete") await run("DELETE FROM job_ads WHERE id = ?", id);
     if (action === "art-hide") await run("UPDATE articles SET status = 'skipped', skip_reason = 'hidden_admin' WHERE id = ?", id);
     if (action === "art-show") await run("UPDATE articles SET status = 'published', skip_reason = NULL WHERE id = ?", id);
     if (action === "art-cat" && CAT_SLUG[f.get("value")]) await run("UPDATE articles SET category = ? WHERE id = ?", String(f.get("value")), id);
@@ -1566,18 +1643,24 @@ async function admin(request, env, url, path) {
     <a class="chip" href="/admin/leads"${path === "/admin/leads" ? ' aria-current="page"' : ""}>Αιτήματα επιχειρήσεων</a>
     <a class="chip" href="/admin/tips"${path === "/admin/tips" ? ' aria-current="page"' : ""}>Μηνύματα</a>
     <a class="chip" href="/admin/ekdiloseis"${path === "/admin/ekdiloseis" ? ' aria-current="page"' : ""}>Εκδηλώσεις αναγνωστών</a>
+    <a class="chip" href="/admin/aggelies"${path === "/admin/aggelies" ? ' aria-current="page"' : ""}>Αγγελίες</a>
     <a class="chip" href="/admin/anafores"${path === "/admin/anafores" ? ' aria-current="page"' : ""}>Χαμένα &amp; προβλήματα</a>
     <a class="chip" href="/admin/stats"${path === "/admin/stats" ? ' aria-current="page"' : ""}>Επισκεψιμότητα</a></nav>`;
   let body = "";
   if (path === "/admin/articles") {
-    const { results } = await db.prepare(`SELECT id, title, category, status, skip_reason, source_name, published_at FROM articles
-      WHERE status = 'published' OR skip_reason IN ('hidden_admin', 'duplicate_manual') ORDER BY published_at DESC LIMIT 60`).all();
+    const [{ results }, { results: feats }] = await Promise.all([
+      db.prepare(`SELECT id, title, category, status, skip_reason, source_name, published_at, event_date FROM articles
+        WHERE status = 'published' OR skip_reason IN ('hidden_admin', 'duplicate_manual') ORDER BY published_at DESC LIMIT 60`).all(),
+      db.prepare("SELECT article_id, until FROM featured_events WHERE until >= ?").bind(todayAthens()).all()]);
+    const featured = Object.fromEntries(feats.map((x) => [x.article_id, x.until]));
     body = `<div class="group">${results.map((a) => `<div class="row admin-row${a.status !== "published" ? " off" : ""}"><span class="row-main">
       <span class="row-kicker">${esc(a.category || "")} · ${esc(a.source_name)} · ${esc(shortDateTime(a.published_at))}${a.status !== "published" ? " · ΚΡΥΦΗ" : ""}</span>
       <a class="row-title" href="${storyUrl(a)}">${esc(a.title || a.id)}</a>
       <span class="admin-actions">
         ${a.status === "published" ? form("art-hide", a.id, "Απόκρυψη", path) : form("art-show", a.id, "Επαναφορά", path)}
         ${form("art-cat", a.id, "Αλλαγή", path, `<select name="value">${Object.keys(CAT_SLUG).map((c) => `<option${c === a.category ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>`)}
+        ${a.event_date ? (featured[a.id] ? `★ Προβολή έως ${esc(featured[a.id].split("-").reverse().join("/"))} ${form("unfeature-event", a.id, "Λήξη προβολής", path)}`
+          : form("feature-event", a.id, "★ Προβολή (πληρωμένη)", path, `<input type="date" name="until" value="${esc(a.event_date)}" required>`)) : ""}
       </span></span></div>`).join("")}</div>`;
   } else if (path === "/admin/leads") {
     const { results } = await db.prepare("SELECT * FROM business_leads WHERE done = 0 ORDER BY created_at DESC LIMIT 100").all();
@@ -1589,10 +1672,13 @@ async function admin(request, env, url, path) {
       <span class="admin-actions">${form("lead-done", l.id, "Έγινε ✓", path)}</span></span></div>`).join("") || `<p class="row muted">Κανένα νέο αίτημα.</p>`}</div>`;
   } else if (path === "/admin/businesses") {
     const since30 = addDays(todayAthens(), -29);
-    const [{ results }, { results: clicks }] = await Promise.all([
+    const [{ results }, { results: clicks }, { results: hoursRows }, { results: offerRows }] = await Promise.all([
       db.prepare("SELECT * FROM businesses ORDER BY approved, created_at DESC LIMIT 200").all(),
-      db.prepare("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'biz' GROUP BY key").bind(since30).all()]);
+      db.prepare("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'biz' GROUP BY key").bind(since30).all(),
+      db.prepare("SELECT * FROM business_hours").all(),
+      db.prepare("SELECT * FROM offers WHERE ends >= ? ORDER BY ends").bind(todayAthens()).all()]);
     const clickOf = Object.fromEntries(clicks.map((c) => [c.key, c.n]));
+    const hoursOf = Object.fromEntries(hoursRows.map((h) => [h.business_id, h.text]));
     const v = (b, k) => esc(b?.[k] || "");
     // One form for adding and for editing a listing.
     const bizForm = (b) => `<form class="form" method="post" action="/admin"><input type="hidden" name="action" value="${b ? "biz-edit" : "biz-add"}">
@@ -1606,6 +1692,8 @@ async function admin(request, env, url, path) {
         <label><span>Ιστοσελίδα</span><input name="website" type="url" maxlength="200" value="${v(b, "website")}"></label>
         <label><span>Περιγραφή</span><textarea name="description" maxlength="200" rows="2">${v(b, "description")}</textarea></label>
         <label><span>Επικοινωνία (ιδιωτικό)</span><input name="contact" maxlength="120" value="${v(b, "contact")}"></label>
+        <label><span>Ωράριο <span class="muted">(π.χ. Δε-Πα 09:00-14:30, 17:30-21:00; Σα 09:00-15:00; Κυ κλειστά)</span></span>
+          <input name="hours" maxlength="300" value="${esc(b ? hoursOf[b.id] || "" : "")}"></label>
         <label class="check"><input type="checkbox" name="featured"${b?.featured ? " checked" : ""}> ★ Υποστηρικτής (εμφανίζεται πρώτη)</label>
         <button class="primary-btn">${b ? "Αποθήκευση" : "Προσθήκη"}</button></form>`;
     body = `<details class="group add-biz"><summary class="row row-link"><span class="row-main"><span class="row-title">＋ Προσθήκη επιχείρησης (μετά την πληρωμή)</span></span></summary>
@@ -1616,8 +1704,18 @@ async function admin(request, env, url, path) {
       <span class="row-sub">${esc([b.place, b.address, b.phone, b.website].filter(Boolean).join(" · "))}</span>
       ${b.description ? `<span class="row-sub">${esc(b.description)}</span>` : ""}
       <span class="row-sub">Επικοινωνία (ιδιωτικό): ${esc(b.contact || "-")}</span>
-      <span class="row-sub">30 ημέρες: 📞 ${clickOf[`${b.id}:tel`] || 0} κλήσεις · 🌐 ${clickOf[`${b.id}:web`] || 0} ιστοσελίδα · 🗺️ ${clickOf[`${b.id}:map`] || 0} χάρτης</span>
+      <span class="row-sub">30 ημέρες: 📞 ${clickOf[`${b.id}:tel`] || 0} κλήσεις · 🌐 ${clickOf[`${b.id}:web`] || 0} ιστοσελίδα · 🗺️ ${clickOf[`${b.id}:map`] || 0} χάρτης · 🏷️ ${clickOf[`${b.id}:offer`] || 0} προσφορά
+        · <a href="/admin/report?id=${b.id}">Μηνιαία αναφορά ›</a></span>
+      ${hoursOf[b.id] ? `<span class="row-sub">🕘 ${esc(hoursText(parseHours(hoursOf[b.id])))}</span>` : ""}
+      ${offerRows.filter((o) => o.business_id === b.id).map((o) => `<span class="row-sub">🏷️ ${esc(o.title)} · έως ${esc(o.ends.split("-").reverse().join("/"))} ${form("offer-delete", o.id, "Διαγραφή", path)}</span>`).join("")}
       <details class="edit-biz"><summary class="mini-btn">Επεξεργασία</summary>${bizForm(b)}</details>
+      <details class="edit-biz"><summary class="mini-btn">＋ Προσφορά</summary><form class="form" method="post" action="/admin">
+        <input type="hidden" name="action" value="offer-add"><input type="hidden" name="id" value="${b.id}"><input type="hidden" name="back" value="${path}">
+        <label><span>Τίτλος</span><input name="title" required maxlength="120" placeholder="π.χ. -20% στο μενού μεσημεριού"></label>
+        <label><span>Λεπτομέρειες</span><input name="details" maxlength="300"></label>
+        <label><span>Κωδικός <span class="muted">(προαιρετικό)</span></span><input name="code" maxlength="30"></label>
+        <label><span>Ισχύει έως</span><input name="ends" type="date" required></label>
+        <button class="primary-btn">Προσθήκη προσφοράς</button></form></details>
       <span class="admin-actions">${b.approved ? "" : form("biz-approve", b.id, "Έγκριση", path)}
         ${b.approved ? form("biz-feature", b.id, b.featured ? "Αφαίρεση ★" : "Υποστηρικτής ★", path) : ""}
         ${form("biz-delete", b.id, "Διαγραφή", path)}</span></span></div>`).join("") || `<p class="row muted">Καμία καταχώριση.</p>`}</div>`;
@@ -1635,6 +1733,23 @@ async function admin(request, env, url, path) {
   } else if (path === "/admin/stats") {
     const d = Number(url.searchParams.get("d"));
     body = await statsBody(db, [1, 7, 90].includes(d) ? d : 30);
+  } else if (path === "/admin/aggelies") {
+    const { results } = await db.prepare("SELECT * FROM job_ads ORDER BY ends DESC LIMIT 100").all();
+    body = `<details class="group add-biz" open><summary class="row row-link"><span class="row-main"><span class="row-title">＋ Νέα αγγελία (μετά την πληρωμή)</span></span></summary>
+      <form class="form" method="post" action="/admin"><input type="hidden" name="action" value="job-add"><input type="hidden" name="back" value="${path}">
+        <label><span>Εργοδότης</span><input name="employer" required maxlength="120"></label>
+        <label><span>Θέση</span><input name="title" required maxlength="120" placeholder="π.χ. Σερβιτόρος/α πλήρους απασχόλησης"></label>
+        <label><span>Περιγραφή</span><textarea name="details" maxlength="800" rows="3"></textarea></label>
+        <label><span>Περιοχή</span><input name="place" maxlength="80"></label>
+        <label><span>Επικοινωνία (δημόσια)</span><input name="contact" required maxlength="120"></label>
+        <label><span>Ισχύει έως</span><input name="ends" type="date" required></label>
+        <button class="primary-btn">Δημοσίευση</button></form></details>
+      <div class="group">${results.map((j) => `<div class="row admin-row${j.ends < todayAthens() ? " off" : ""}"><span class="row-main">
+        <span class="row-kicker">${esc(j.employer)} · έως ${esc(j.ends.split("-").reverse().join("/"))}</span><span class="row-title">${esc(j.title)}</span>
+        <span class="row-sub">${esc([j.place, j.contact].filter(Boolean).join(" · "))}</span>
+        <span class="admin-actions">${form("job-delete", j.id, "Διαγραφή", path)}</span></span></div>`).join("") || `<p class="row muted">Καμία αγγελία.</p>`}</div>`;
+  } else if (path === "/admin/report") {
+    body = await sponsorReport(db, Number(url.searchParams.get("id")), url.searchParams.get("m"));
   } else if (path === "/admin/anafores") {
     const { results } = await db.prepare(`SELECT * FROM community_posts WHERE status IN ('new', 'published')
       ORDER BY status = 'new' DESC, created_at DESC LIMIT 100`).all();
@@ -2130,7 +2245,7 @@ async function api(request, env, path) {
     let b = {};
     try { b = text.length <= 200 ? JSON.parse(text) : {}; } catch { /* ignore */ }
     const k = String(b.k || "");
-    const ok = (b.t === "out" && /^[a-z0-9][a-z0-9.-]{0,59}$/i.test(k)) || (b.t === "biz" && /^\d{1,6}:(web|tel|map)$/.test(k));
+    const ok = (b.t === "out" && /^[a-z0-9][a-z0-9.-]{0,59}$/i.test(k)) || (b.t === "biz" && /^\d{1,6}:(web|tel|map|offer)$/.test(k));
     if (!ok) return new Response(null, { status: 204 });
     const day = todayAthens();
     const known = await env.DB.prepare("SELECT 1 FROM page_stats WHERE day = ? AND kind = ? AND key = ?").bind(day, b.t, k).first();
@@ -2307,6 +2422,34 @@ async function submitPost(request, env, kinds) {
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(new Date().toISOString(), post.kind, post.category, post.title, post.details, post.area,
     post.municipality, post.lat, post.lon, post.contact_public, post.contact_private, ipHash).run();
   return Response.redirect(new URL(`${info.path}?neo=1`, request.url), 303);
+}
+
+// ---------- Jobs (/douleies): paid ads from local businesses + public-sector posts from the news ----------
+async function jobsPage(db) {
+  const today = todayAthens();
+  const since = new Date(Date.now() - 60 * 86400e3).toISOString();
+  const [ads, posts] = await Promise.all([
+    db.prepare("SELECT * FROM job_ads WHERE ends >= ? ORDER BY created_at DESC").bind(today).all(),
+    db.prepare(`SELECT a.*, d.deadline FROM articles a LEFT JOIN deadlines d ON d.article_id = a.id WHERE a.status = 'published'
+                AND a.category = 'Αιτήσεις & Προσλήψεις' AND a.published_at >= ? AND (d.deadline IS NULL OR d.deadline >= ?)
+                ORDER BY a.published_at DESC LIMIT 40`).bind(since, today).all(),
+  ]);
+  const body = `
+    <h2 class="section-head">Θέσεις σε επιχειρήσεις της Αργολίδας</h2>
+    ${ads.results.length ? `<div class="group">${ads.results.map((j) => `<div class="row"><span class="row-main">
+      <span class="row-kicker">${esc(j.employer)}${j.place ? ` · ${esc(j.place)}` : ""} · έως ${esc(j.ends.split("-").reverse().slice(0, 2).join("/"))}</span>
+      <span class="row-title">${esc(j.title)}</span>${j.details ? `<span class="row-sub">${esc(j.details)}</span>` : ""}
+      <span class="row-sub">Επικοινωνία: ${/^[\d +]{8,}$/.test(j.contact) ? `<a href="tel:${esc(j.contact.replace(/\s/g, ""))}">${esc(j.contact)}</a>`
+        : /@/.test(j.contact) ? `<a href="mailto:${esc(j.contact)}">${esc(j.contact)}</a>` : esc(j.contact)}</span></span></div>`).join("")}</div>`
+      : `<p class="empty">Δεν υπάρχουν αγγελίες αυτή τη στιγμή.</p>`}
+    <a class="strip strip-green" href="/odigos/epikoinonia"><span class="strip-icon">＋</span>
+      <span class="strip-text">Ψάχνετε προσωπικό;<small>Αγγελία επί πληρωμή εδώ — επικοινωνήστε μαζί μας</small></span><span class="chev">›</span></a>
+    <h2 class="section-head">Δημόσιο, ΔΥΠΑ, ΑΣΕΠ, σχολεία</h2>
+    ${posts.results.length ? `<div class="feed">${posts.results.map(card).join("")}</div>` : `<p class="empty">Καμία ανακοίνωση τις τελευταίες εβδομάδες.</p>`}
+    <nav class="chips wrap">${CAT_LINKS["Αιτήσεις & Προσλήψεις"].map(([l, h]) => `<a class="chip" href="${h}" rel="noopener">${l} ↗</a>`).join("")}</nav>
+    <p class="note">Τις αγγελίες επιχειρήσεων τις δίνουν οι ίδιοι οι εργοδότες· οι ανακοινώσεις του δημοσίου είναι δικές μας περιλήψεις με σύνδεσμο στην πηγή.</p>`;
+  return layout({ title: "Θέσεις εργασίας", heading: "Θέσεις εργασίας", sub: "Αργολίδα", body, path: "/douleies", active: "home",
+    description: "Θέσεις εργασίας στην Αργολίδα: αγγελίες τοπικών επιχειρήσεων, προσλήψεις δήμων, ΔΥΠΑ, ΑΣΕΠ και σχολείων." });
 }
 
 // ---------- "Τι κάνουμε σήμερα" (/simera) ----------
@@ -2788,7 +2931,7 @@ function eventsCalendar(events, today, shows = [], names = "") {
     <p class="ev-list-h">${esc(label(d))}</p>
     ${!ev.length && !sh.length ? `<p class="row muted">Τίποτα προγραμματισμένο τις επόμενες δύο εβδομάδες.</p>` : ""}
     ${ev.map((e) => `<a class="ev-line" href="${storyHref(e)}"${linkAttrs(e)}>
-      <span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span><span class="ev-t">${esc(e.title)}</span>
+      <span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span><span class="ev-t">${e.featured ? `<span class="feat" title="Προβεβλημένη">★</span> ` : ""}${esc(e.title)}</span>
       <span class="ev-w">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")}</span></a>`).join("")}
     ${sh.map(showRow).join("")}
   </div>`;
@@ -2941,6 +3084,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
 (function(){try{
   // Counts clicks on links that leave the site (by destination site) and on business links; no cookies, no personal data.
   function P(t,k){if(navigator.doNotTrack==="1")return;navigator.sendBeacon("/api/click",new Blob([JSON.stringify({t:t,k:k})],{type:"application/json"}))}
+  document.addEventListener("toggle",function(e){var d=e.target;if(d.open&&d.getAttribute&&d.getAttribute("data-biz"))P("biz",d.getAttribute("data-biz"))},true);
   document.addEventListener("click",function(e){
     var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;
     var b=a.getAttribute("data-biz");if(b)return P("biz",b);
