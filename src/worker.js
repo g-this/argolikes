@@ -92,6 +92,7 @@ async function countView(db, request) {
       ["ref", ref ? ref.slice(0, 80) : "(απευθείας)"]);
     const page = refPage(request.headers.get("referer") || "", url.hostname);
     if (page) rows.push(["refpage", page]);
+    rows.push(["hour", new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date())]);
   }
   const sql = "INSERT INTO page_stats (day, kind, key, views) VALUES (?, ?, ?, 1) ON CONFLICT (day, kind, key) DO UPDATE SET views = views + 1";
   await Promise.all(rows.map(([kind, key]) => db.prepare(sql).bind(day, kind, key).run()));
@@ -1574,7 +1575,8 @@ async function admin(request, env, url, path) {
       || `<p class="row muted">Καμία νέα εκδήλωση.</p>`}</div>
       <p class="note">Η δημοσίευση βάζει την εκδήλωση στο ημερολόγιο όπως τη γράψατε, με πηγή «Από τον διοργανωτή». Διορθώσεις: απορρίψτε και ζητήστε νέα αποστολή.</p>`;
   } else if (path === "/admin/stats") {
-    body = await statsBody(db, Number(url.searchParams.get("d")) === 7 ? 7 : Number(url.searchParams.get("d")) === 90 ? 90 : 30);
+    const d = Number(url.searchParams.get("d"));
+    body = await statsBody(db, [1, 7, 90].includes(d) ? d : 30);
   } else if (path === "/admin/tips") {
     const { results } = await db.prepare("SELECT * FROM tips WHERE done = 0 ORDER BY created_at DESC LIMIT 100").all();
     body = `<div class="group">${results.map((t) => `<div class="row admin-row"><span class="row-main">
@@ -1725,7 +1727,7 @@ function holidayHours(today) {
 async function statsBody(db, days) {
   const from = addDays(todayAthens(), -(days - 1));
   const q = (sql, ...a) => db.prepare(sql).bind(...a).all().then((r) => r.results);
-  const [daily, pages, refs, devices, topics, outs, bizc, bizn, refPages] = await Promise.all([
+  const [daily, pages, refs, devices, topics, outs, bizc, bizn, refPages, hours] = await Promise.all([
     q(`SELECT day, SUM(CASE WHEN kind = 'entry' THEN views END) AS visits, SUM(CASE WHEN kind = 'page' THEN views END) AS views
        FROM page_stats WHERE day >= ? AND kind IN ('entry', 'page') GROUP BY day ORDER BY day DESC`, from),
     q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'page' GROUP BY key ORDER BY n DESC LIMIT 25", from),
@@ -1736,6 +1738,7 @@ async function statsBody(db, days) {
     q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'biz' GROUP BY key ORDER BY n DESC LIMIT 50", from),
     q("SELECT id, name FROM businesses"),
     q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'refpage' GROUP BY key ORDER BY n DESC LIMIT 20", from),
+    q("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'hour' GROUP BY key ORDER BY key", from),
   ]);
   const bizName = Object.fromEntries(bizn.map((b) => [b.id, b.name]));
   const total = (rows, k) => rows.reduce((n, r) => n + (r[k] || 0), 0);
@@ -1744,12 +1747,20 @@ async function statsBody(db, days) {
   const list = (rows, label = (k) => k) => rows.length ? rows.map((r) => `<div class="row"><span class="row-main"><span class="row-title">${esc(label(r.key))}</span></span>
     <span class="badge-num plain">${r.n}</span></div>`).join("") : `<p class="row muted">Δεν υπάρχουν ακόμη στοιχεία.</p>`;
   const perTopic = PUSH_TOPICS.map(([k, label]) => ({ key: label, n: topics.filter((t) => `,${t.topics},`.includes(`,${k},`)).length }));
-  const pick = [7, 30, 90].map((d) => `<a class="chip" href="/admin/stats?d=${d}"${d === days ? ' aria-current="page"' : ""}>${d} ημέρες</a>`).join("");
+  const pick = [1, 7, 30, 90].map((d) => `<a class="chip" href="/admin/stats?d=${d}"${d === days ? ' aria-current="page"' : ""}>${d === 1 ? "Σήμερα" : `${d} ημέρες`}</a>`).join("");
+  // Visits by hour of day (Athens), counted from 27/12/2026.
+  const byHour = Object.fromEntries(hours.map((h) => [h.key, h.n]));
+  const hourMax = Math.max(1, ...hours.map((h) => h.n));
+  const hourChart = hours.length ? `<div class="hour-chart" role="img" aria-label="Επισκέψεις ανά ώρα">${Array.from({ length: 24 }, (_, i) => {
+    const k = String(i).padStart(2, "0"), n = byHour[k] || 0;
+    return `<span class="hour-col" title="${k}:00 · ${n}"><span class="hour-bar" style="height:${Math.round((n / hourMax) * 100)}%"></span><span class="hour-n">${n || ""}</span><span class="hour-k">${i % 3 ? "" : i}</span></span>`;
+  }).join("")}</div>` : `<p class="row muted">Δεν υπάρχουν ακόμη στοιχεία.</p>`;
   return `<nav class="chips">${pick}</nav>
     <div class="group">${[["Επισκέψεις", visits], ["Προβολές σελίδων", views], ["Επισκέψεις ανά ημέρα (μέσος όρος)", Math.round(visits / Math.max(1, daily.length))],
       ["Συνδρομητές ειδοποιήσεων", topics.length]]
       .map(([k, v]) => `<div class="row"><span class="row-main"><span class="row-title">${k}</span></span><span class="badge-num plain">${v}</span></div>`).join("")}</div>
-    <h2 class="section-head">Ανά ημέρα</h2>
+    <h2 class="section-head">Ανά ώρα${days === 1 ? " (σήμερα)" : ""}</h2><div class="group">${hourChart}</div>
+    ${days === 1 ? "" : `<h2 class="section-head">Ανά ημέρα</h2>`}
     <div class="group">${daily.map((d) => `<div class="row stat-row"><span class="row-main"><span class="row-title">${esc(longDate(d.day))}</span>
       <span class="stat-bar" style="width:${Math.round(((d.views || 0) / max) * 100)}%"></span></span>
       <span class="badge-num plain">${d.visits || 0} / ${d.views || 0}</span></div>`).join("") || `<p class="row muted">Δεν υπάρχουν ακόμη στοιχεία.</p>`}</div>
