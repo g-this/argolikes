@@ -319,3 +319,12 @@ UPDATE articles SET status = 'skipped', skip_reason = 'news_site_not_event'
   WHERE status = 'published'
     AND source IN ('argolika', 'anagnostis', 'argolikeseidhseis', 'argolida24', 'argolidaplanet', 'argonafplia', 'gnews-police')
     AND (category IS NULL OR category NOT IN ('Εκδηλώσεις', 'Έκτακτο', 'Αστυνομικά & Ατυχήματα'));
+
+-- Daily fire risk category for Argolida (1-5) read from the Civil Protection map, May-October.
+CREATE TABLE IF NOT EXISTS fire_risk (
+  day         TEXT PRIMARY KEY,
+  level       INTEGER NOT NULL,
+  image       TEXT NOT NULL,
+  confirmed   INTEGER NOT NULL DEFAULT 0,
+  fetched_at  TEXT NOT NULL
+);
