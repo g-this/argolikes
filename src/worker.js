@@ -1306,6 +1306,7 @@ async function guidePage(db, params) {
         ${b.description ? `<span class="row-sub">${esc(b.description)}</span>` : ""}
         ${b.address ? `<span class="row-sub">${esc(b.address)}</span>` : ""}
         ${b.website ? `<a class="row-action" href="${safeUrl(b.website)}" data-biz="${b.id}:web" rel="noopener nofollow" target="_blank">Ιστοσελίδα ↗</a>` : ""}
+        ${b.address ? `<a class="row-action" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.name}, ${b.address}`)}" data-biz="${b.id}:map" rel="noopener" target="_blank">Χάρτης ↗</a>` : ""}
       </span>
       ${b.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(b.phone)}" data-biz="${b.id}:tel" aria-label="Κλήση">${ICON.phone}</a></span>` : ""}
     </div>`).join("") : `<p class="row muted">Δεν υπάρχουν ακόμη επιχειρήσεις εδώ.</p>`}</div>
@@ -1474,10 +1475,16 @@ async function admin(request, env, url, path) {
       }
     }
     if (action === "lead-done") await run("UPDATE business_leads SET done = 1 WHERE id = ?", id);
-    if (action === "biz-add") {
+    if (action === "biz-add" || action === "biz-edit") {
       const g = (k, max) => String(f.get(k) || "").trim().slice(0, max);
       const website = /^https?:\/\//i.test(g("website", 200)) ? g("website", 200) : "";
-      if (g("name", 120)) {
+      const vals = [g("name", 120), BUSINESS_CATS.includes(g("category", 40)) ? g("category", 40) : "Άλλο",
+        MUN_BY_SLUG[g("municipality", 40)] ? g("municipality", 40) : MUNICIPALITIES[0].slug, g("place", 80), g("address", 160),
+        g("phone", 20).replace(/[^\d+]/g, ""), website, g("description", 200), g("contact", 120), f.get("featured") ? 1 : 0];
+      if (action === "biz-edit" && vals[0]) {
+        await run(`UPDATE businesses SET name = ?, category = ?, municipality = ?, place = ?, address = ?, phone = ?, website = ?,
+                   description = ?, contact = ?, featured = ? WHERE id = ?`, ...vals, id);
+      } else if (action === "biz-add" && g("name", 120)) {
         await run(`INSERT INTO businesses (name, category, municipality, place, address, phone, website, description, contact, approved, featured, created_at)
                    VALUES (?,?,?,?,?,?,?,?,?,1,?,?)`, g("name", 120), BUSINESS_CATS.includes(g("category", 40)) ? g("category", 40) : "Άλλο",
           MUN_BY_SLUG[g("municipality", 40)] ? g("municipality", 40) : MUNICIPALITIES[0].slug, g("place", 80), g("address", 160),
@@ -1520,26 +1527,36 @@ async function admin(request, env, url, path) {
       ${l.message ? `<span class="row-sub tip-msg">${esc(l.message)}</span>` : ""}
       <span class="admin-actions">${form("lead-done", l.id, "Έγινε ✓", path)}</span></span></div>`).join("") || `<p class="row muted">Κανένα νέο αίτημα.</p>`}</div>`;
   } else if (path === "/admin/businesses") {
-    const { results } = await db.prepare("SELECT * FROM businesses ORDER BY approved, created_at DESC LIMIT 200").all();
+    const since30 = addDays(todayAthens(), -29);
+    const [{ results }, { results: clicks }] = await Promise.all([
+      db.prepare("SELECT * FROM businesses ORDER BY approved, created_at DESC LIMIT 200").all(),
+      db.prepare("SELECT key, SUM(views) AS n FROM page_stats WHERE day >= ? AND kind = 'biz' GROUP BY key").bind(since30).all()]);
+    const clickOf = Object.fromEntries(clicks.map((c) => [c.key, c.n]));
+    const v = (b, k) => esc(b?.[k] || "");
+    // One form for adding and for editing a listing.
+    const bizForm = (b) => `<form class="form" method="post" action="/admin"><input type="hidden" name="action" value="${b ? "biz-edit" : "biz-add"}">
+        ${b ? `<input type="hidden" name="id" value="${b.id}">` : ""}<input type="hidden" name="back" value="${path}">
+        <label><span>Όνομα</span><input name="name" required maxlength="120" value="${v(b, "name")}"></label>
+        <label><span>Κατηγορία</span><select name="category">${BUSINESS_CATS.map((c) => `<option${b?.category === c ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+        <label><span>Δήμος</span><select name="municipality">${MUNICIPALITIES.map((m) => `<option value="${m.slug}"${b?.municipality === m.slug ? " selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>
+        <label><span>Περιοχή</span><input name="place" maxlength="80" value="${v(b, "place")}"></label>
+        <label><span>Διεύθυνση</span><input name="address" maxlength="160" value="${v(b, "address")}"></label>
+        <label><span>Τηλέφωνο</span><input name="phone" maxlength="20" value="${v(b, "phone")}"></label>
+        <label><span>Ιστοσελίδα</span><input name="website" type="url" maxlength="200" value="${v(b, "website")}"></label>
+        <label><span>Περιγραφή</span><textarea name="description" maxlength="200" rows="2">${v(b, "description")}</textarea></label>
+        <label><span>Επικοινωνία (ιδιωτικό)</span><input name="contact" maxlength="120" value="${v(b, "contact")}"></label>
+        <label class="check"><input type="checkbox" name="featured"${b?.featured ? " checked" : ""}> ★ Υποστηρικτής (εμφανίζεται πρώτη)</label>
+        <button class="primary-btn">${b ? "Αποθήκευση" : "Προσθήκη"}</button></form>`;
     body = `<details class="group add-biz"><summary class="row row-link"><span class="row-main"><span class="row-title">＋ Προσθήκη επιχείρησης (μετά την πληρωμή)</span></span></summary>
-      <form class="form" method="post" action="/admin"><input type="hidden" name="action" value="biz-add"><input type="hidden" name="back" value="${path}">
-        <label><span>Όνομα</span><input name="name" required maxlength="120"></label>
-        <label><span>Κατηγορία</span><select name="category">${BUSINESS_CATS.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
-        <label><span>Δήμος</span><select name="municipality">${MUNICIPALITIES.map((m) => `<option value="${m.slug}">${esc(m.name)}</option>`).join("")}</select></label>
-        <label><span>Περιοχή</span><input name="place" maxlength="80"></label>
-        <label><span>Διεύθυνση</span><input name="address" maxlength="160"></label>
-        <label><span>Τηλέφωνο</span><input name="phone" maxlength="20"></label>
-        <label><span>Ιστοσελίδα</span><input name="website" type="url" maxlength="200"></label>
-        <label><span>Περιγραφή</span><textarea name="description" maxlength="200" rows="2"></textarea></label>
-        <label><span>Επικοινωνία (ιδιωτικό)</span><input name="contact" maxlength="120"></label>
-        <label class="check"><input type="checkbox" name="featured"> ★ Υποστηρικτής (εμφανίζεται πρώτη)</label>
-        <button class="primary-btn">Προσθήκη</button></form></details>
+      ${bizForm(null)}</details>
     <div class="group">${results.map((b) => `<div class="row admin-row${b.approved ? "" : " pending"}"><span class="row-main">
       <span class="row-kicker">${b.approved ? (b.featured ? "★ Υποστηρικτής" : "Εγκεκριμένη") : "ΑΝΑΜΕΝΕΙ"} · ${esc(b.category)} · ${esc(MUN_BY_SLUG[b.municipality]?.short || "")}</span>
       <span class="row-title">${esc(b.name)}</span>
       <span class="row-sub">${esc([b.place, b.address, b.phone, b.website].filter(Boolean).join(" · "))}</span>
       ${b.description ? `<span class="row-sub">${esc(b.description)}</span>` : ""}
       <span class="row-sub">Επικοινωνία (ιδιωτικό): ${esc(b.contact || "-")}</span>
+      <span class="row-sub">30 ημέρες: 📞 ${clickOf[`${b.id}:tel`] || 0} κλήσεις · 🌐 ${clickOf[`${b.id}:web`] || 0} ιστοσελίδα · 🗺️ ${clickOf[`${b.id}:map`] || 0} χάρτης</span>
+      <details class="edit-biz"><summary class="mini-btn">Επεξεργασία</summary>${bizForm(b)}</details>
       <span class="admin-actions">${b.approved ? "" : form("biz-approve", b.id, "Έγκριση", path)}
         ${b.approved ? form("biz-feature", b.id, b.featured ? "Αφαίρεση ★" : "Υποστηρικτής ★", path) : ""}
         ${form("biz-delete", b.id, "Διαγραφή", path)}</span></span></div>`).join("") || `<p class="row muted">Καμία καταχώριση.</p>`}</div>`;
@@ -1737,7 +1754,7 @@ async function statsBody(db, days) {
     <h2 class="section-head">Σελίδες</h2><div class="group">${list(pages)}</div>
     <h2 class="section-head">Από πού έρχονται</h2><div class="group">${list(refs)}</div>
     <h2 class="section-head">Κλικ σε εξωτερικούς συνδέσμους (ανά ιστότοπο)</h2><div class="group">${list(outs, (k) => (k === "tel" ? "Κλήσεις (tel:)" : k === "mailto" ? "Email (mailto:)" : k))}</div>
-    <h2 class="section-head">Κλικ σε επιχειρήσεις (οδηγός)</h2><div class="group">${list(bizc, (k) => { const [id, what] = k.split(":"); return `${bizName[id] || "#" + id} · ${what === "tel" ? "κλήση" : "ιστοσελίδα"}`; })}</div>
+    <h2 class="section-head">Κλικ σε επιχειρήσεις (οδηγός)</h2><div class="group">${list(bizc, (k) => { const [id, what] = k.split(":"); return `${bizName[id] || "#" + id} · ${what === "tel" ? "κλήση" : what === "map" ? "χάρτης" : "ιστοσελίδα"}`; })}</div>
     <h2 class="section-head">Συσκευές</h2><div class="group">${list(devices, (k) => (k === "mobile" ? "Κινητό" : "Υπολογιστής"))}</div>
     <h2 class="section-head">Ειδοποιήσεις ανά θέμα</h2><div class="group">${list(perTopic)}</div>
     <p class="note">Χωρίς cookies και χωρίς προσωπικά δεδομένα: μόνο συνολικά νούμερα ανά ημέρα. Τα bots δεν μετράνε.</p>`;
@@ -2015,7 +2032,7 @@ async function api(request, env, path) {
     let b = {};
     try { b = text.length <= 200 ? JSON.parse(text) : {}; } catch { /* ignore */ }
     const k = String(b.k || "");
-    const ok = (b.t === "out" && /^[a-z0-9][a-z0-9.-]{0,59}$/i.test(k)) || (b.t === "biz" && /^\d{1,6}:(web|tel)$/.test(k));
+    const ok = (b.t === "out" && /^[a-z0-9][a-z0-9.-]{0,59}$/i.test(k)) || (b.t === "biz" && /^\d{1,6}:(web|tel|map)$/.test(k));
     if (!ok) return new Response(null, { status: 204 });
     const day = todayAthens();
     const known = await env.DB.prepare("SELECT 1 FROM page_stats WHERE day = ? AND kind = ? AND key = ?").bind(day, b.t, k).first();
