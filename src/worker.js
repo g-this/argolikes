@@ -66,7 +66,7 @@ export default {
   // Cloudflare cron (wrangler.jsonc "triggers"): start the ingest job on GitHub.
   async scheduled(event, env, ctx) {
     if (event.cron === "* * * * *") ctx.waitUntil(quakeWatch(env));
-    else ctx.waitUntil(startIngest(env));
+    else ctx.waitUntil(Promise.all([startIngest(env), indexNowPing(env.DB)]));
   },
 };
 
@@ -200,6 +200,8 @@ async function handle(request, env) {
       return html(await categoryPage(env.DB, cat, slug, Math.max(1, parseInt(url.searchParams.get("p")) || 1)));
     }
     if (path === "/sitemap.xml") return await sitemap(env.DB);
+    if (path === "/news-sitemap.xml") return await newsSitemap(env.DB);
+    if (path === "/llms.txt") return await llmsTxt(env.DB);
     if (path === "/eidopoiiseis") return html(notifyPage(env.VAPID_PUBLIC_KEY || ""));
     if (path === "/steile-ekdilosi") {
       return html(request.method === "POST" ? await submitEvent(request, env) : eventFormPage());
@@ -2224,13 +2226,66 @@ async function sitemap(db) {
                                         ORDER BY published_at DESC LIMIT 5000`).all();
   const results = rows.filter(indexable);
   const fixed = ["/", "/nea", "/imerologio", "/epidomata", "/ypaithros", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
-    ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/steile-ekdilosi", "/eidopoiiseis",
+    ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/steile-ekdilosi", "/eidopoiiseis", "/simera", "/douleies",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`),
     ...DUTY_TOWNS.map(([n]) => `/efimeries/${slugGr(n)}`), ...WEATHER_ORDER.map((p) => `/kairos/${slugGr(p)}`)];
   const urls = [...fixed.map((p) => `<url><loc>${SITE.url}${p}</loc></url>`),
     ...results.map((a) => `<url><loc>${SITE.url}${esc(storyUrl(a))}</loc><lastmod>${esc(a.published_at.slice(0, 10))}</lastmod></url>`)];
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`,
     { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
+}
+
+// Google News sitemap: indexable stories of the last 2 days (Google News reads only those).
+async function newsSitemap(db) {
+  const since = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 19);
+  const { results: rows } = await db.prepare(`SELECT id, title, published_at, source, source_name FROM articles
+    WHERE status = 'published' AND published_at >= ?1 ORDER BY published_at DESC LIMIT 1000`).bind(since).all();
+  const urls = rows.filter(indexable).map((a) => `<url><loc>${SITE.url}${esc(storyUrl(a))}</loc><news:news><news:publication><news:name>${esc(SITE.name)}</news:name><news:language>el</news:language></news:publication><news:publication_date>${esc(a.published_at)}</news:publication_date><news:title>${esc(a.title)}</news:title></news:news></url>`);
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n${urls.join("\n")}\n</urlset>`,
+    { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=600" } });
+}
+
+// llms.txt: plain summary for AI assistants (ChatGPT, Claude, Perplexity…), with the main sections and the latest stories.
+async function llmsTxt(db) {
+  const { results: rows } = await db.prepare(`SELECT id, title, published_at, source, source_name FROM articles
+    WHERE status = 'published' ORDER BY published_at DESC LIMIT 60`).all();
+  const latest = rows.filter(indexable).slice(0, 25);
+  const sec = [["/efimeries", "Εφημερεύοντα φαρμακεία σε όλη την Αργολίδα, σήμερα"], ["/diakopes", "Διακοπές ρεύματος και νερού"],
+    ["/ektakta", "Έκτακτα: σεισμοί, καιρικά φαινόμενα, προειδοποιήσεις"], ["/kairos", "Καιρός ανά πόλη, 7 ημέρες"],
+    ["/ekdiloseis", "Εκδηλώσεις στην Αργολίδα"], ["/nea", "Ανακοινώσεις δήμων, Περιφέρειας, ΔΕΥΑ και σχολείων"],
+    ["/dromologia", "Δρομολόγια ΚΤΕΛ"], ["/paralies", "Παραλίες"], ["/epidomata", "Επιδόματα και προθεσμίες"],
+    ["/douleies", "Θέσεις εργασίας"], ["/odigos", "Οδηγός τοπικών υπηρεσιών"], ["/en", "English summary for visitors"]];
+  const body = `# ${SITE.name}
+
+> ${SITE.name} (argolikes.gr): τοπικές ειδήσεις και χρήσιμες πληροφορίες για την Αργολίδα (Άργος, Ναύπλιο, Επίδαυρος, Ερμιονίδα): εφημερεύοντα φαρμακεία, διακοπές ρεύματος/νερού, έκτακτα, καιρός, εκδηλώσεις και ανακοινώσεις φορέων. Οι περιλήψεις γράφονται με τη βοήθεια τεχνητής νοημοσύνης και κάθε είδηση παραπέμπει στην πηγή της.
+
+Local news and practical information for Argolida, Greece: on-duty pharmacies, power/water outages, alerts, weather and events.
+
+## Ενότητες
+${sec.map(([p, t]) => `- [${t}](${SITE.url}${p})`).join("\n")}
+
+## Πρόσφατα
+${latest.map((a) => `- [${a.title}](${SITE.url}${storyUrl(a)}) (${a.published_at.slice(0, 10)})`).join("\n")}
+
+## Άλλα
+- [RSS](${SITE.url}/rss.xml) · [Sitemap](${SITE.url}/sitemap.xml) · [Πώς δουλεύουμε](${SITE.url}/oroi)
+`;
+  return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=900" } });
+}
+
+// IndexNow (Bing → ChatGPT search, Yandex, Seznam…): on each 15' cron, announce stories published since the previous run.
+const INDEXNOW_KEY = "fe2dcafefc5b56ed5d0e2c5fb7ed4478";
+async function indexNowPing(db) {
+  try {
+    const since = new Date(Date.now() - 16 * 60e3).toISOString().slice(0, 19);
+    const { results: rows } = await db.prepare(`SELECT id, title, published_at, source, source_name FROM articles
+      WHERE status = 'published' AND published_at >= ?1 LIMIT 200`).bind(since).all();
+    const urlList = rows.filter(indexable).map((a) => `${SITE.url}${storyUrl(a)}`);
+    if (!urlList.length) return;
+    const r = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "content-type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ host: new URL(SITE.url).host, key: INDEXNOW_KEY, keyLocation: `${SITE.url}/${INDEXNOW_KEY}.txt`, urlList }) });
+    console.log(`indexnow: ${urlList.length} urls → ${r.status}`);
+  } catch (e) { console.log(`indexnow: ${e}`); }
 }
 
 // ---------- push notifications (Έκτακτο only) ----------
