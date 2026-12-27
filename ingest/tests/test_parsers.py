@@ -713,7 +713,7 @@ class WeatherDetail(unittest.TestCase):
         self.assertEqual(s["hours"][0]["t"], "13:00")      # starts at the current hour
         self.assertEqual(len(s["hours"]), 11)               # until the end of the data (max 12)
         self.assertEqual((s["precip"], s["pop_today"], s["wind_bft"]), (0.4, 80, 4))
-        self.assertEqual(s["days"][1], {"date": "2026-12-07", "code": 3, "max": 14, "min": 6, "pop": 20, "bft": 2})
+        self.assertEqual(s["days"][1], {"date": "2026-12-07", "code": 3, "max": 14, "min": 6, "pop": 20, "bft": 2, "uv": None})
         self.assertEqual([beaufort(k) for k in (0, 5, 40, 120)], [0, 1, 6, 12])
 
 
