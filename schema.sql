@@ -341,3 +341,23 @@ CREATE TABLE IF NOT EXISTS diavgeia (
   fetched_at    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_diavgeia_mun ON diavgeia(municipality, day DESC);
+
+-- Readers' posts: lost & found ('lost' | 'found') and problems to report ('issue'). Shown after approval.
+CREATE TABLE IF NOT EXISTS community_posts (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at       TEXT NOT NULL,
+  kind             TEXT NOT NULL,
+  category         TEXT,
+  title            TEXT NOT NULL,
+  details          TEXT NOT NULL,
+  area             TEXT,
+  municipality     TEXT NOT NULL,
+  lat              REAL,
+  lon              REAL,
+  contact_public   TEXT,                  -- lost & found only: the phone/email the poster chose to show
+  contact_private  TEXT,                  -- seen only by us
+  status           TEXT NOT NULL DEFAULT 'new',  -- 'new' | 'published' | 'resolved' | 'rejected'
+  resolved_at      TEXT,
+  ip_hash          TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_community ON community_posts(kind, status, created_at DESC);
