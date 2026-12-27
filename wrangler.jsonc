@@ -6,7 +6,8 @@
   "assets": { "directory": "./public" },
   // Every 15 minutes Cloudflare wakes the Worker, which starts the ingest job on GitHub
   // (GitHub's own schedule skips most runs). Needs the secret GH_DISPATCH_TOKEN: see ΟΔΗΓΙΕΣ.md.
-  "triggers": { "crons": ["*/15 * * * *", "* * * * *"] },  // every 15': ingest · every minute: quake watch
+  // One cron (the Free plan allows 5 per account, all in use): every minute = quake watch; every 15th minute also ingest.
+  "triggers": { "crons": ["* * * * *"] },
   // Custom domains: Cloudflare creates the DNS records and certificate on deploy.
   // The argolikes.gr zone must already be Active in this Cloudflare account.
   "routes": [

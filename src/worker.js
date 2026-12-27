@@ -65,8 +65,8 @@ export default {
 
   // Cloudflare cron (wrangler.jsonc "triggers"): start the ingest job on GitHub.
   async scheduled(event, env, ctx) {
-    if (event.cron === "* * * * *") ctx.waitUntil(quakeWatch(env));
-    else ctx.waitUntil(Promise.all([startIngest(env), indexNowPing(env.DB)]));
+    ctx.waitUntil(quakeWatch(env));
+    if (new Date(event.scheduledTime).getUTCMinutes() % 15 === 0) ctx.waitUntil(Promise.all([startIngest(env), indexNowPing(env.DB)]));
   },
 };
 
