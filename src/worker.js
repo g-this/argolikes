@@ -65,8 +65,9 @@ export default {
 
   // Cloudflare cron (wrangler.jsonc "triggers"): start the ingest job on GitHub.
   async scheduled(event, env, ctx) {
-    if (event.cron === "* * * * *") ctx.waitUntil(quakeWatch(env));
-    else ctx.waitUntil(startIngest(env));
+    // One cron (the free plan allows 5 per account): quake watch every minute, ingest every 15 minutes.
+    ctx.waitUntil(quakeWatch(env));
+    if (new Date(event.scheduledTime).getUTCMinutes() % 15 === 0) ctx.waitUntil(startIngest(env));
   },
 };
 
