@@ -1,6 +1,7 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
 import { BOT_RE, looksHuman, refPage } from "./visits.js";
+import { CAMS, suggestions } from "./today.js";
 import { ISSUE_CATS, POST_KINDS, cleanPost, fold as foldText, matches, snippet } from "./community.js";
 import { calendarEntries, namedaysOn, schoolClosed } from "./calendar.js";
 import { EXCURSIONS, FARM_WORDS, GAME, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason, gameToday } from "./outdoors.js";
@@ -174,6 +175,7 @@ async function handle(request, env) {
       if (request.method === "POST") { const r = await submitPost(request, env, kinds); return r instanceof Response ? r : html(r); }
       return html(await postsPage(env.DB, kinds, url.searchParams.get("neo") === "1"));
     }
+    if (path === "/simera") return html(await todayPage(env.DB));
     if (path === "/anazitisi") return html(await searchPage(env.DB, url.searchParams.get("q") || ""));
     if (path === "/steile") {
       if (request.method === "POST") return html(await submitTip(request, env));
@@ -554,6 +556,7 @@ async function homePage(db) {
     ${airStrip(common.weather)}
     ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
     <nav class="tiles tiles-4" aria-label="Περισσότερα">
+      <a class="tile" href="/simera"><span>✨</span>Τι κάνουμε σήμερα</a>
       <a class="tile" href="/nea"><span>📰</span>Ειδήσεις</a>
       ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
       ${mountainSeason() ? `<a class="tile" href="/vouna"><span>⛷️</span>Βουνό</a>` : ""}
@@ -1417,11 +1420,17 @@ function decisionRow(d) {
 // ---------- English (essentials for visitors; no AI translation) ----------
 async function englishPage(db) {
   const today = todayAthens();
-  const { pharmacies, weather } = await loadCommon(db);
+  const [{ pharmacies, weather, fire }, events] = await Promise.all([loadCommon(db),
+    db.prepare(`SELECT id, title, place FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
+                ORDER BY event_date LIMIT 8`).bind(today, addDays(today, 2)).all()]);
   const free = freeEntry(today), next = nextFreeEntry(addDays(today, 1));
+  const fireTop = (fire || []).filter((f) => f.level >= 3).sort((a, b) => b.level - a.level)[0];
+  const seaRows = weather.filter((w) => w.d?.sea?.temp != null);
   const body = `
     <div class="group prose" lang="en"><p>Essentials for visitors to Argolida (Nafplio, Argos, Epidaurus, Ermionida).
-      The rest of the site is in Greek.</p></div>
+      News and event titles are written in Greek; everything else on this page is in English.</p></div>
+    ${fireTop ? `<p class="banner error" lang="en">🔥 <b>${["", "Low", "Moderate", "High", "Very high", "Extreme"][fireTop.level]} wildfire risk</b>
+      ${fireTop.day === today ? "today" : "tomorrow"} (Civil Protection category ${fireTop.level}/5). No fires or barbecues outdoors; report any fire on <a href="tel:199">199</a>.</p>` : ""}
     <h2 class="section-head" lang="en">Emergency numbers</h2>
     <div class="group" lang="en">${[["Emergency (all services)", "112"], ["Ambulance", "166"], ["Police", "100"], ["Fire brigade", "199"],
       ["Coast guard", "108"], ["Tourist police Nafplio", "2752098728"]].map(([l, n]) => `<a class="row row-link" href="tel:${n}">
@@ -1436,17 +1445,36 @@ async function englishPage(db) {
     <h2 class="section-head" lang="en">Weather now</h2>
     <div class="group">${weather.map((w) => `<a class="row row-link" href="/kairos"><span class="row-main"><span class="row-title">${esc(w.place)}</span></span>
       <span class="badge-num plain">${weatherOf(w.code, w.d?.is_day ?? 1, w.d?.precip || 0)[1]} ${r0(w.temp_c)}°C · ${r0(w.temp_min)}°/${r0(w.temp_max)}°</span></a>`).join("")}</div>
+    ${seaRows.length ? `<h2 class="section-head" lang="en">Sea today</h2><div class="group">${seaRows.map((w) => `<a class="row row-link" href="/paralies"><span class="row-main"><span class="row-title">${esc(w.place)}</span></span>
+      <span class="badge-num plain">🌊 ${r0(w.d.sea.temp)}°C${w.d.sea.wave != null ? ` · waves ${w.d.sea.wave.toFixed(1)} m` : ""}</span></a>`).join("")}</div>` : ""}
+    <h2 class="section-head" lang="en">Live cameras</h2>${camsGroup("en")}
+    ${events.results.length ? `<h2 class="section-head" lang="en">What's on (next 3 days)</h2>
+      <div class="group">${events.results.map((e) => `<a class="row row-link" href="/a/${encodeURIComponent(e.id)}"><span class="row-main"><span class="row-title" lang="el">${esc(e.title)}</span>
+      ${e.place ? `<span class="row-sub" lang="el">${esc(e.place)}</span>` : ""}</span><span class="chev">›</span></a>`).join("")}</div>
+      <p class="note" lang="en">Titles in Greek. Full list: <a href="/ekdiloseis">events</a> · <a href="/sinema">cinema &amp; theatre</a>.</p>` : ""}
     <h2 class="section-head" lang="en">Museums &amp; archaeological sites</h2>
+    <div class="group" lang="en">${EN_SITES.map(([name, place]) => `<a class="row row-link" href="${SITES_URL}" rel="noopener" target="_blank"><span class="row-main">
+      <span class="row-title">${name}</span><span class="row-sub">${place}</span></span><span class="chev">↗</span></a>`).join("")}</div>
     <p class="banner ${free ? "ok" : ""}" lang="en">${free ? "<b>Entry is free today</b> at state sites and museums."
       : `Next free-entry day: <b>${next ? next.split("-").reverse().join("/") : "—"}</b>.`}
       Free entry: 1st &amp; 3rd Sunday Nov–Mar, 6/3, 25/3, 18/4, 18/5, 28/10, last weekend of September.
       Hours: <a href="${SITES_URL}" rel="noopener">odysseus.culture.gr</a>.</p>
     <h2 class="section-head" lang="en">Getting around</h2>
     <div class="group" lang="en"><a class="row row-link" href="https://www.ktelargolida.gr/en/" rel="noopener" target="_blank"><span class="row-main">
-      <span class="row-title">KTEL Argolida buses</span><span class="row-sub">Nafplio, Argos, Athens, Epidaurus · ticket office +30 27520 27323</span></span><span class="chev">↗</span></a></div>`;
+      <span class="row-title">KTEL Argolida buses</span><span class="row-sub">Nafplio, Argos, Athens, Epidaurus · ticket office +30 27520 27323</span></span><span class="chev">↗</span></a>
+      <a class="row row-link" href="https://openferry.com/en/destinations/greece/porto-heli" rel="noopener" target="_blank"><span class="row-main">
+      <span class="row-title">Ferries &amp; flying dolphins</span><span class="row-sub">Porto Heli &amp; Ermioni ↔ Spetses, Hydra, Poros, Piraeus</span></span><span class="chev">↗</span></a></div>
+    <h2 class="section-head" lang="en">Good to know</h2>
+    <div class="group prose" lang="en"><p>Shops usually open 9:00–14:30, and on Tuesday, Thursday and Friday also 17:30–21:00; on Sundays most shops are closed
+      (tavernas, cafés and tourist shops stay open).
+      Pharmacies on duty are open overnight — see the list above.</p></div>`;
   return layout({ title: "Argolida essentials", heading: "Argolida", sub: "Essentials in English", body, path: "/en", active: null,
     description: "Emergency numbers, hospitals, pharmacies on duty, weather and museums in Argolida, Greece." });
 }
+
+const EN_SITES = [["Mycenae — archaeological site &amp; museum", "Mykines"], ["Sanctuary of Asklepios &amp; Theatre of Epidaurus", "Lygourio"],
+  ["Tiryns — archaeological site", "Tiryns"], ["Palamidi fortress", "Nafplio"], ["Archaeological Museum of Nafplio", "Nafplio"],
+  ["Archaeological Museum of Argos", "Argos"], ["Ancient Theatre of Argos", "Argos"]];
 
 // ---------- Admin (behind Cloudflare Access; the Worker checks the Access token too) ----------
 let ACCESS_KEYS = null, ACCESS_KEYS_AT = 0;
@@ -2281,6 +2309,36 @@ async function submitPost(request, env, kinds) {
   return Response.redirect(new URL(`${info.path}?neo=1`, request.url), 303);
 }
 
+// ---------- "Τι κάνουμε σήμερα" (/simera) ----------
+async function todayPage(db) {
+  const today = todayAthens();
+  const [{ weather }, events, shows] = await Promise.all([
+    loadCommon(db),
+    db.prepare(`SELECT id, title, place FROM articles WHERE status = 'published' AND event_date = ? ORDER BY published_at DESC LIMIT 5`).bind(today).all(),
+    db.prepare("SELECT title, time, venue FROM shows WHERE date = ? AND time >= ? ORDER BY time").bind(today, nowAthensIso().slice(11, 16)).all(),
+  ]);
+  const w = weather.find((x) => x.place === "Ναύπλιο") || weather[0];
+  const wx = w ? { code: w.d?.precip >= 0.1 ? 61 : w.code, max: w.temp_max, pop: w.d?.pop_today || 0 } : null;
+  const sea = weather.find((x) => x.d?.sea?.temp != null)?.d.sea.temp ?? null;
+  const venues = Object.fromEntries(VENUES.map((v) => [v.key, v.name]));
+  const cards = suggestions({ wx, month: Number(today.slice(5, 7)), events: events.results, free: freeEntry(today), sea,
+    shows: shows.results.map((x) => ({ ...x, venue: venues[x.venue] || x.venue })) });
+  const body = `
+    ${w ? `<a class="wbar" href="/kairos"><span class="wb-main"><span class="wb-icon">${weatherOf(w.code, w.d?.is_day ?? 1, w.d?.precip || 0)[1]}</span>
+      <span class="wb-temp">${r0(w.temp_c)}°</span><span class="wb-txt"><b>${esc(w.place)}</b><small>${r0(w.temp_min)}°/${r0(w.temp_max)}°${w.d?.pop_today != null ? ` · ☔${w.d.pop_today}%` : ""}</small></span></span><span class="chev">›</span></a>` : ""}
+    <div class="group">${cards.map((c) => `<a class="row row-link" href="${esc(c.href)}"><span class="row-icon">${c.icon}</span><span class="row-main">
+      <span class="row-title">${esc(c.title)}</span><span class="row-sub">${esc(c.sub)}</span></span><span class="chev">›</span></a>`).join("")}</div>
+    <h2 class="section-head">Ζωντανές κάμερες</h2>${camsGroup()}
+    <p class="note">Οι προτάσεις βγαίνουν από την πρόγνωση του καιρού και όσα ήδη υπάρχουν στο site για σήμερα.</p>`;
+  return layout({ title: "Τι κάνουμε σήμερα", heading: "Τι κάνουμε σήμερα", sub: "Ιδέες για σήμερα στην Αργολίδα", body, path: "/simera", active: "home",
+    description: "Ιδέες για σήμερα στην Αργολίδα ανάλογα με τον καιρό: εκδηλώσεις, σινεμά, μουσεία, παραλίες, βόλτες." });
+}
+
+function camsGroup(lang = "el") {
+  return `<div class="group">${CAMS.map((c) => `<a class="row row-link" href="${c.url}" rel="noopener" target="_blank"><span class="row-icon">📹</span>
+    <span class="row-main"><span class="row-title">${esc(c.label)}</span><span class="row-sub">${esc(c.provider)}${lang === "en" ? " · opens the provider's page" : " · ανοίγει στη σελίδα του παρόχου"}</span></span><span class="chev">↗</span></a>`).join("")}</div>`;
+}
+
 // ---------- Search (/anazitisi): news, events, businesses, readers' posts ----------
 async function searchPage(db, q) {
   q = q.trim().slice(0, 80);
@@ -2569,6 +2627,7 @@ async function weatherPage(db, wanted, ownPage = false) {
       <select id="wx-place">${weather.map((w) => `<option${w.place === chosen ? " selected" : ""}>${esc(w.place)}</option>`).join("")}</select></label>
     <button type="button" class="wb-locate" id="wx-locate">📍 Η περιοχή μου</button>` : "";
   const body = `${picker}${towns || `<p class="empty">Δεν υπάρχουν ακόμη στοιχεία καιρού.</p>`}${fireSection(fire)}
+    <h2 class="section-head">Ζωντανές κάμερες</h2>${camsGroup()}
     <script>(function(){${WX_CLIENT}
       var sel=document.getElementById("wx-place");if(!sel)return;
       function show(p,save){var ok=false;document.querySelectorAll("section.wx").forEach(function(s){var on=s.dataset.place===p;s.hidden=!on;ok=ok||on});
