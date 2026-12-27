@@ -328,3 +328,16 @@ CREATE TABLE IF NOT EXISTS fire_risk (
   confirmed   INTEGER NOT NULL DEFAULT 0,
   fetched_at  TEXT NOT NULL
 );
+
+-- Municipal decisions from Diavgeia (tenders, awards, contracts), with a plain-Greek title.
+CREATE TABLE IF NOT EXISTS diavgeia (
+  ada           TEXT PRIMARY KEY,
+  municipality  TEXT NOT NULL,
+  day           TEXT NOT NULL,
+  type          TEXT,
+  subject       TEXT NOT NULL,
+  plain         TEXT,
+  amount        REAL,
+  fetched_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_diavgeia_mun ON diavgeia(municipality, day DESC);

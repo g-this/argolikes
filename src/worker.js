@@ -1364,7 +1364,7 @@ function municipalitiesPage() {
 async function municipalityPage(db, mun) {
   const today = todayAthens();
   const since = new Date(Date.now() - 2 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const [news, events, notices, power, common] = await Promise.all([
+  const [news, events, notices, power, common, decisions, councils] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND municipality = ? AND category NOT IN (?, ?)
                 ORDER BY published_at DESC LIMIT 20`).bind(mun.slug, OUTAGE, ALERT).all(),
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND municipality = ? AND event_date >= ?
@@ -1373,6 +1373,10 @@ async function municipalityPage(db, mun) {
                 ORDER BY published_at DESC LIMIT 10`).bind(mun.slug, OUTAGE, since).all(),
     db.prepare("SELECT * FROM power_outages WHERE municipality = ? AND end_iso >= ? ORDER BY start_iso LIMIT 20").bind(mun.slug, nowAthensIso()).all(),
     loadCommon(db),
+    db.prepare("SELECT * FROM diavgeia WHERE municipality = ? ORDER BY day DESC, fetched_at DESC LIMIT 8").bind(mun.slug).all(),
+    db.prepare(`SELECT c.date, c.title, a.url, a.summary FROM calendar_items c JOIN articles a ON a.id = c.article_id
+                WHERE a.status = 'published' AND a.municipality = ? AND c.date >= ? AND c.title LIKE '%υμβούλ%'
+                ORDER BY c.date LIMIT 5`).bind(mun.slug, today).all(),
   ]);
   const w = common.weather.filter((x) => x.municipality === mun.slug);
   const ph = common.pharmacies.filter((x) => x.municipality === mun.slug);
@@ -1384,10 +1388,23 @@ async function municipalityPage(db, mun) {
       <div class="group">${power.results.map(powerRow).join("")}${notices.results.map(noticeRow).join("")}</div>` : ""}
     ${events.results.length ? `<h2 class="section-head"><a href="/ekdiloseis?dimos=${mun.slug}">Εκδηλώσεις ›</a></h2>
       <div class="group">${events.results.map(eventRow).join("")}</div>` : ""}
+    ${councils.results.length ? `<h2 class="section-head">Δημοτικό συμβούλιο</h2><div class="group">${councils.results.map((c) => `<a class="row row-link" href="${esc(c.url)}" rel="noopener">
+      <span class="row-main"><span class="row-title">${esc(c.title)}</span><span class="row-sub">${esc(abstract(c.summary))}</span></span>
+      <span class="badge-num plain">${esc(c.date.split("-").reverse().slice(0, 2).join("/"))}</span></a>`).join("")}</div>` : ""}
+    ${decisions.results.length ? `<h2 class="section-head">Αποφάσεις στη Διαύγεια</h2><div class="group">${decisions.results.map(decisionRow).join("")}</div>
+      <p class="note">Διαγωνισμοί, αναθέσεις και συμβάσεις του δήμου από τη <a href="https://diavgeia.gov.gr/" rel="noopener">Διαύγεια</a>. Ο απλός τίτλος είναι δικός μας· ισχύει το επίσημο κείμενο.</p>` : ""}
     <h2 class="section-head">Ειδήσεις</h2>
     ${news.results.length ? `<div class="feed">${news.results.map(card).join("")}</div>` : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις για τον δήμο.</p>`}`;
   return layout({ title: mun.name, heading: mun.name, sub: "Ο δήμος μου", body, path: `/dimos/${mun.slug}`, active: "home",
     description: `Ειδήσεις, φαρμακεία, διακοπές, εκδηλώσεις και καιρός για τον ${mun.name}.` });
+}
+
+const euro = (n) => new Intl.NumberFormat("el-GR", { maximumFractionDigits: 0 }).format(n) + " €";
+function decisionRow(d) {
+  return `<a class="row row-link" href="https://diavgeia.gov.gr/decision/view/${encodeURIComponent(d.ada)}" rel="noopener">
+    <span class="row-main"><span class="row-title">${esc(d.plain || d.subject)}</span>
+    <span class="row-sub">${esc(d.day.split("-").reverse().join("/"))}${d.plain ? ` · ${esc(d.subject.slice(0, 120))}${d.subject.length > 120 ? "…" : ""}` : ""}</span></span>
+    ${d.amount ? `<span class="badge-num plain">${euro(d.amount)}</span>` : `<span class="chev">›</span>`}</a>`;
 }
 
 // ---------- English (essentials for visitors; no AI translation) ----------
@@ -1899,6 +1916,15 @@ function categoriesPage() {
 }
 
 // Archive: newest first, PAGE_SIZE per page, ?p=2 for older.
+// Official places for what a category's stories are about (tables, applications).
+const CAT_LINKS = {
+  "Αθλητικά": [["ΕΠΣ Αργολίδας", "https://www.epsarg.gr/"], ["Α1 ΕΠΣ: βαθμολογία", "https://www.sofascore.com/tournament/football/greece-amateur/a1-eps-argolidas/18918"],
+    ["Α2 ΕΠΣ", "https://www.sofascore.com/tournament/football/greece-amateur/a2-eps-argolidas/18933"],
+    ["Κύπελλο ΕΠΣ", "https://www.sofascore.com/en-us/tournament/soccer/greece-amateur/eps-argolidas-cup/22342"]],
+  "Αιτήσεις & Προσλήψεις": [["ΑΣΕΠ", "https://www.asep.gr/"], ["ΔΥΠΑ: προγράμματα", "https://www.dypa.gov.gr/"],
+    ["Δ/νση Β/θμιας Αργολίδας", "https://dide.arg.sch.gr/site/"], ["Δ/νση Α/θμιας Αργολίδας", "https://blogs.sch.gr/dipearg/"]],
+};
+
 async function categoryPage(db, cat, slug, page) {
   const offset = (page - 1) * PAGE_SIZE;
   const where = cat ? "status = 'published' AND category = ?" : "status = 'published'";
@@ -1913,8 +1939,10 @@ async function categoryPage(db, cat, slug, page) {
     <span class="muted">Σελίδα ${page}</span>
     ${older ? `<a class="chip" href="${base}?p=${page + 1}">Παλαιότερες ›</a>` : "<span></span>"}
   </nav>`;
+  const intro = page === 1 && CAT_LINKS[cat] ? `<nav class="chips wrap" aria-label="Χρήσιμοι σύνδεσμοι">${CAT_LINKS[cat]
+    .map(([label, href]) => `<a class="chip" href="${href}" rel="noopener">${label} ↗</a>`).join("")}</nav>` : "";
   const body = `
-    ${catChips(slug)}
+    ${catChips(slug)}${intro}
     ${rows.length ? `<div class="feed">${rows.map(card).join("")}</div>` : `<p class="empty">Δεν υπάρχουν ειδήσεις σε αυτή τη σελίδα.</p>`}
     ${pager}`;
   const name = cat || "Όλες οι ειδήσεις";

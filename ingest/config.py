@@ -6,7 +6,7 @@ HTTP_TIMEOUT = 25
 # How often each kind of data is refreshed (minutes). The workflow runs every 15'.
 REFRESH_MINUTES = {"news": 15, "quakes": 15, "pharmacies": 60, "weather": 15, "namedays": 60,
                    "power": 60, "water_tests": 360, "push": 0,
-                   "fuel": 360, "geo": 60, "venues": 360, "beaches": 60, "timetables": 360, "mountains": 60, "fire": 60, "cleanup": 1440}
+                   "fuel": 360, "geo": 60, "venues": 360, "beaches": 60, "timetables": 360, "mountains": 60, "fire": 60, "diavgeia": 360, "cleanup": 1440}
 
 # Max new articles summarised per run (keeps Gemini usage inside the free tier).
 MAX_NEW_ARTICLES_PER_RUN = 10
@@ -175,6 +175,39 @@ SOURCES = [
         "low_priority": True,
         "only_categories": ["Έκτακτο", "Κοινωνία", "Αστυνομικά & Ατυχήματα"],
     },
+    # Municipal council meetings: the invitation's date goes to the calendar, its main topics in the story.
+    {
+        "key": "gnews-councils",
+        "name": "Google News",
+        "feed": gnews(["δημοτικό συμβούλιο", "δημοτικού συμβουλίου", "ημερήσια διάταξη", "συνεδρίαση",
+                       "περιφερειακό συμβούλιο"], "7d"),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "low_priority": True,
+        "only_categories": ["Αυτοδιοίκηση & Πολιτική"],
+    },
+    # Local sport: football (ΕΠΣ Αργολίδας), basketball, volleyball, athletics; results and fixtures.
+    {
+        "key": "gnews-sports",
+        "name": "Google News",
+        "feed": gnews(["ΕΠΣ Αργολίδας", "ποδόσφαιρο", "μπάσκετ", "βόλεϊ", "αγώνας", "πρωτάθλημα", "κύπελλο",
+                       "Παναργειακός", "Πανναυπλιακός", "Ερμιονίδα"], "3d"),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "low_priority": True,
+        "only_categories": ["Αθλητικά"],
+    },
+    # Blood donations and volunteer actions: dated, so they reach the calendar.
+    {
+        "key": "gnews-volunteer",
+        "name": "Google News",
+        "feed": gnews(["αιμοδοσία", "εθελοντική αιμοδοσία", "εθελοντές", "εθελοντική δράση", "καθαρισμός παραλίας",
+                       "δενδροφύτευση"], "7d"),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "low_priority": True,
+        "only_categories": ["Εκδηλώσεις", "Υγεία & Παιδεία", "Κοινωνία"],
+    },
     # Concerts, plays and festivals announced months ahead (summer tours, presales, posters): they go to
     # the calendar on their own date, however far ahead.
     {
@@ -267,7 +300,7 @@ SOURCES = [
         "full_text_in_feed": True,
         "only_categories": ["Διακοπές", "Έκτακτο", "Κοινωνία", "Εκδηλώσεις"],
     },
-    # Secondary education office: mostly staff notices, so only school closures get through.
+    # Secondary education office: school closures, hiring of substitute teachers and enrolments.
     {
         "key": "dide-argolida",
         "backfill_days": 90,  # official announcements stay valid for weeks
@@ -275,9 +308,9 @@ SOURCES = [
         "feed": "https://dide.arg.sch.gr/site/?feed=rss2",
         "full_text_in_feed": True,
         "low_priority": True,
-        "only_categories": ["Έκτακτο"],
+        "only_categories": ["Έκτακτο", "Αιτήσεις & Προσλήψεις", "Εγγραφές & Voucher", "Υγεία & Παιδεία"],
     },
-    # Primary education office (sch.gr blog): same as above, only school closures.
+    # Primary education office (sch.gr blog): same as above.
     {
         "key": "dipe-argolida",
         "backfill_days": 90,  # official announcements stay valid for weeks
@@ -285,7 +318,7 @@ SOURCES = [
         "feed": "https://blogs.sch.gr/dipearg/feed/",
         "full_text_in_feed": True,
         "low_priority": True,
-        "only_categories": ["Έκτακτο"],
+        "only_categories": ["Έκτακτο", "Αιτήσεις & Προσλήψεις", "Εγγραφές & Voucher", "Υγεία & Παιδεία"],
     },
     # Chamber of commerce (Strapi CMS): news, events and funding programmes for local businesses.
     # Nationwide seminars and laws are dropped by the AI's is_argolida check.
