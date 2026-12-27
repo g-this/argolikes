@@ -3,6 +3,7 @@ import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } 
 import { BOT_RE, looksHuman, refPage } from "./visits.js";
 import { CAMS, suggestions } from "./today.js";
 import { hoursText, openState, parseHours } from "./business.js";
+import { dayType, nextDepartures } from "./bus.js";
 import { ISSUE_CATS, POST_KINDS, cleanPost, fold as foldText, matches, snippet } from "./community.js";
 import { calendarEntries, namedaysOn, schoolClosed } from "./calendar.js";
 import { EXCURSIONS, FARM_WORDS, GAME, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason, gameToday } from "./outdoors.js";
@@ -106,6 +107,7 @@ async function handle(request, env) {
   const path = url.pathname.replace(/\/+$/, "") || "/";
   BEACON = env.CF_BEACON_TOKEN || "";
   try {
+    if (path === "/api/next-bus") return await nextBusApi(env.DB, url);
     if (path.startsWith("/api/")) return await api(request, env, path);
     if (path === "/") return html(await homePage(env.DB));
     if (path.startsWith("/a/")) {
@@ -178,6 +180,7 @@ async function handle(request, env) {
     }
     if (path === "/simera") return html(await todayPage(env.DB));
     if (path === "/douleies") return html(await jobsPage(env.DB));
+    if (path === "/ekloges") return html(await electionsPage(env.DB));
     if (path === "/anazitisi") return html(await searchPage(env.DB, url.searchParams.get("q") || ""));
     if (path === "/steile") {
       if (request.method === "POST") return html(await submitTip(request, env));
@@ -295,9 +298,27 @@ const DAY_TABS = [["weekdays", "Καθημερινές"], ["saturday", "Σάββ
 const DAY_MATCH = { weekdays: ["weekdays", "mon_sat", "daily"], saturday: ["saturday", "mon_sat", "weekend", "daily"],
   sunday: ["sunday_holidays", "weekend", "daily"] };
 
+// Public holidays run KTEL's Sunday timetable.
 function todayDayType(iso) {
-  const wd = new Date(`${iso}T12:00:00Z`).getUTCDay();
-  return wd === 0 ? "sunday" : wd === 6 ? "saturday" : "weekdays";
+  return dayType(iso, calendarEntries(iso, iso).some((e) => e.kind === "argia"));
+}
+
+// Today's rows as {origin, destination, times[]} for nextDepartures().
+async function todayBusRows(db) {
+  const now = nowAthensIso(), today = now.slice(0, 10);
+  const { results } = await db.prepare(`SELECT origin, destination, days, times FROM timetables
+      WHERE (valid_to IS NULL OR valid_to = '' OR valid_to >= ?) AND (valid_from IS NULL OR valid_from = '' OR valid_from <= ?)`).bind(today, today).all();
+  const day = todayDayType(today);
+  return { hhmm: now.slice(11, 16), rows: results.filter((r) => DAY_MATCH[day].includes(r.days)).map((r) => ({ ...r, times: safeJson(r.times) || [] })) };
+}
+
+// JSON for the front-page "next bus" line (the route the visitor saved on /dromologia).
+async function nextBusApi(db, url) {
+  const origin = (url.searchParams.get("apo") || "").slice(0, 60), destination = (url.searchParams.get("pros") || "").slice(0, 60);
+  if (!origin) return new Response("[]", { headers: { "content-type": "application/json" } });
+  const { rows, hhmm } = await todayBusRows(db);
+  return new Response(JSON.stringify(nextDepartures(rows, hhmm, { origin, destination }, 2)),
+    { headers: { "content-type": "application/json", "cache-control": "public, max-age=60" } });
 }
 
 async function timetablesPage(db, params) {
@@ -350,6 +371,14 @@ async function timetablesPage(db, params) {
       <label>Προς<select name="pros" onchange="this.form.submit()">${opt("", pros, "Όλοι")}${dests.map((d) => opt(d, pros, d)).join("")}</select></label>
       <input type="hidden" name="mera" value="${esc(day)}"><noscript><button>Εμφάνιση</button></noscript>
     </form>
+    ${apo && isToday ? (() => {
+      const next = nextDepartures(rows.map((r) => ({ ...r, times: safeJson(r.times) || [] })), hhmm, { origin: apo, destination: pros }, 6);
+      return `<h2 class="section-head">Επόμενα λεωφορεία από ${esc(apo)}</h2><div class="group">${next.length ? next.map((d) => `<div class="row"><span class="row-main">
+        <span class="row-title">${d.time} → ${esc(d.destination)}</span></span><span class="badge-num${d.minutes <= 15 ? "" : " plain"}">${d.minutes < 60 ? `σε ${d.minutes}′` : `σε ${Math.floor(d.minutes / 60)}ω ${d.minutes % 60}′`}</span></div>`).join("")
+        : `<p class="row muted">Δεν υπάρχει άλλο δρομολόγιο σήμερα.</p>`}</div>
+        <button type="button" class="wb-locate" id="bus-save" data-apo="${esc(apo)}" data-pros="${esc(pros)}">⭐ Να φαίνεται στην αρχική</button>
+        <script>document.getElementById("bus-save").onclick=function(){try{localStorage.setItem("busRoute",JSON.stringify({apo:this.dataset.apo,pros:this.dataset.pros}))}catch(e){}this.textContent="✓ Αποθηκεύτηκε"}</script>`;
+    })() : ""}
     <nav class="chips" aria-label="Ημέρα">${DAY_TABS.map(([k, label]) =>
       `<a class="chip" href="/dromologia${qs({ mera: k })}"${k === day ? ' aria-current="page"' : ""}>${label}${k === todayType ? " · σήμερα" : ""}</a>`).join("")}</nav>
     ${groups}
@@ -554,6 +583,12 @@ async function homePage(db) {
     ${ruralStrip(today)}
     ${deadlineStrip(today, announced.results)}
     ${outageStrip(outageCount.results[0]?.n || 0)}
+    <a class="strip" id="next-bus" href="/dromologia" hidden><span class="strip-icon">🚌</span><span class="strip-text"></span><span class="chev">›</span></a>
+    <script>(function(){try{var r=JSON.parse(localStorage.getItem("busRoute")||"null");if(!r||!r.apo)return;
+      fetch("/api/next-bus?apo="+encodeURIComponent(r.apo)+"&pros="+encodeURIComponent(r.pros||"")).then(function(x){return x.json()}).then(function(d){
+        var a=document.getElementById("next-bus"),t=a.querySelector(".strip-text");a.href="/dromologia?apo="+encodeURIComponent(r.apo)+(r.pros?"&pros="+encodeURIComponent(r.pros):"");
+        function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+        t.innerHTML=d.length?"Επόμενο λεωφορείο "+esc(d[0].origin)+" → "+esc(d[0].destination)+": "+d[0].time+"<small>σε "+d[0].minutes+"′"+(d[1]?" · μετά "+d[1].time:"")+"</small>":"Δεν υπάρχει άλλο λεωφορείο σήμερα<small>"+esc(r.apo)+(r.pros?" → "+esc(r.pros):"")+"</small>";a.hidden=false})}catch(e){}})()</script>
     ${fireStrip(common.fire)}
     ${airStrip(common.weather)}
     ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
@@ -2424,6 +2459,33 @@ async function submitPost(request, env, kinds) {
   return Response.redirect(new URL(`${info.path}?neo=1`, request.url), 303);
 }
 
+// ---------- Elections (/ekloges): dates as announced, official tools; results are linked to the Interior Ministry ----------
+async function electionsPage(db) {
+  const today = todayAthens();
+  const { results } = await db.prepare(`SELECT c.date, c.title, a.url, a.source_name FROM calendar_items c JOIN articles a ON a.id = c.article_id
+    WHERE a.status = 'published' AND c.date >= ? AND (c.title LIKE '%κλογ%' OR c.title LIKE '%ΚΛΟΓ%') ORDER BY c.date LIMIT 5`).bind(today).all();
+  const next = results[0];
+  const days = next ? Math.round((Date.parse(`${next.date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400e3) : null;
+  const tool = (icon, title, sub, href) => `<a class="row row-link" href="${href}" rel="noopener" target="_blank"><span class="row-icon">${icon}</span>
+    <span class="row-main"><span class="row-title">${title}</span><span class="row-sub">${sub}</span></span><span class="chev">↗</span></a>`;
+  const body = `
+    ${next ? `<p class="banner"><b>${esc(next.title)}</b>: ${esc(next.date.split("-").reverse().join("/"))}${days >= 0 ? ` · σε ${days} ${days === 1 ? "ημέρα" : "ημέρες"}` : ""}
+      <br><small>Όπως ανακοινώθηκε (${esc(next.source_name)}).</small></p>`
+      : `<p class="banner">Δεν έχει ανακοινωθεί ακόμη ημερομηνία εκλογών. Μόλις ανακοινωθεί, θα εμφανιστεί εδώ και στο <a href="/imerologio">ημερολόγιο</a>.</p>`}
+    ${results.length > 1 ? `<div class="group">${results.slice(1).map((r) => `<a class="row row-link" href="${esc(r.url)}" rel="noopener"><span class="row-main"><span class="row-title">${esc(r.title)}</span></span>
+      <span class="badge-num plain">${esc(r.date.split("-").reverse().join("/"))}</span></a>`).join("")}</div>` : ""}
+    <h2 class="section-head">Πριν ψηφίσετε</h2>
+    <div class="group">
+      ${tool("📍", "Μάθε πού ψηφίζεις", "Εκλογικό τμήμα, από το Υπουργείο Εσωτερικών", "https://www.ypes.gr/mathe-poy-psifizeis-forma/")}
+      ${tool("✉️", "Επιστολική ψήφος", "Αιτήσεις και προθεσμίες, όταν προβλέπεται", "https://epistoliki.ypes.gov.gr/")}
+    </div>
+    <h2 class="section-head">Τη βραδιά των εκλογών</h2>
+    <div class="group">${tool("📊", "Επίσημα αποτελέσματα", "Υπουργείο Εσωτερικών: επιλέξτε Περιφέρεια Πελοποννήσου → Αργολίδα και τον δήμο σας", "https://ekloges.ypes.gr/")}</div>
+    <p class="note">Το argolikes.gr δεν δημοσιεύει δημοσκοπήσεις ούτε προτιμήσεις· δίνουμε μόνο ημερομηνίες και επίσημα εργαλεία.</p>`;
+  return layout({ title: "Εκλογές", heading: "Εκλογές", sub: "Αργολίδα", body, path: "/ekloges", active: "home",
+    description: "Εκλογές στην Αργολίδα: ημερομηνία, πού ψηφίζω, επιστολική ψήφος και επίσημα αποτελέσματα ανά δήμο." });
+}
+
 // ---------- Jobs (/douleies): paid ads from local businesses + public-sector posts from the news ----------
 async function jobsPage(db) {
   const today = todayAthens();
@@ -3053,7 +3115,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
   <footer class="foot">
     <p>Ειδήσεις από ${SOURCES.map((s) => `<a href="${esc(s.url)}" rel="noopener">${esc(s.name)}</a>`).join(", ")} σε δικές μας περιλήψεις, με σύνδεσμο στο πρωτότυπο.</p>
     <p><a href="/steile">Στείλτε μας είδηση</a> · <a href="/steile-ekdilosi">Στείλτε μας εκδήλωση</a> · <a href="/eidopoiiseis">Ειδοποιήσεις</a> · <a href="/kat">Αρχείο</a> ·
-      <a href="/evdomada">Η εβδομάδα</a> · <a href="/anazitisi">Αναζήτηση</a> · <a href="/xamena">Χαμένα &amp; βρεθέντα</a> · <a href="/provlima">Αναφορά προβλήματος</a> · <a href="/xrisima">Χρήσιμα</a> · <a href="/xartis">Χάρτης</a> · <a href="/odigos">Οδηγός</a> ·
+      <a href="/evdomada">Η εβδομάδα</a> · <a href="/anazitisi">Αναζήτηση</a> · <a href="/douleies">Θέσεις εργασίας</a> · <a href="/ekloges">Εκλογές</a> · <a href="/simera">Τι κάνουμε σήμερα</a> · <a href="/xamena">Χαμένα &amp; βρεθέντα</a> · <a href="/provlima">Αναφορά προβλήματος</a> · <a href="/xrisima">Χρήσιμα</a> · <a href="/xartis">Χάρτης</a> · <a href="/odigos">Οδηγός</a> ·
       <a href="/dimos">Δήμοι</a> · <a href="/kairos">Καιρός</a> · <a href="/oroi">Πληροφορίες</a></p>
     <p>Φαρμακεία: Φαρμακευτικός Σύλλογος Αργολίδας · Καιρός: Open-Meteo · <a href="/oroi">Όροι &amp; απόρρητο</a></p>
     <p>Από τους ίδιους: <a href="https://asfales.gr" rel="noopener">asfales.gr</a> — ανακλήσεις τροφίμων και προϊόντων</p>
