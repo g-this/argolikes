@@ -2659,6 +2659,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
       <a href="/dimos">Δήμοι</a> · <a href="/kairos">Καιρός</a> · <a href="/oroi">Πληροφορίες</a></p>
     <p>Φαρμακεία: Φαρμακευτικός Σύλλογος Αργολίδας · Καιρός: Open-Meteo · <a href="/oroi">Όροι &amp; απόρρητο</a></p>
     <p>Από τους ίδιους: <a href="https://asfales.gr" rel="noopener">asfales.gr</a> — ανακλήσεις τροφίμων και προϊόντων</p>
+    <p>Σχεδιασμός &amp; κατασκευή: <a href="https://argolix.gr/?utm_source=argolikes&amp;utm_medium=footer" rel="noopener">argolix.gr</a> — ιστοσελίδες για επιχειρήσεις της Αργολίδας</p>
   </footer>
 </main>
 <nav class="tabbar" aria-label="Κύρια πλοήγηση">${tabLinks("tab")}</nav>
