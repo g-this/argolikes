@@ -393,3 +393,11 @@ CREATE TABLE IF NOT EXISTS job_ads (
   ends         TEXT NOT NULL,
   created_at   TEXT NOT NULL
 );
+
+-- TMDB poster path per film title of the cinema programme (NULL = no match yet; retried after a week).
+CREATE TABLE IF NOT EXISTS posters (
+  title        TEXT PRIMARY KEY,
+  poster_path  TEXT,
+  tmdb_id      INTEGER,
+  fetched_at   TEXT NOT NULL
+);
