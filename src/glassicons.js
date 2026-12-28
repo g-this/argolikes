@@ -1,5 +1,5 @@
-// Glass icons: the site's emoji become line glyphs on a glowing gradient tile (in strips and tiles) or
-// coloured glyphs inline (chips, headings, rows), in the style of the weather icons. Unknown emoji stay as they are.
+// Icons: the site's emoji become small colour illustrations, in the style of the weather icons
+// (bigger in icon slots such as strips and tiles, text-sized inline). Unknown emoji stay as they are.
 
 // 24×24 line glyphs (drawn with stroke="currentColor").
 const G = {
@@ -102,46 +102,116 @@ const MAP = {
   "🎁": ["gift", "pink"], "ℹ️": ["info", "blue"], "🌿": ["leaf", "green"], "🏥": ["pill", "red"], "🚗": ["bus", "blue"],
 };
 
-// Three stops per colour (light, main, deep) for a weather-icon-like depth.
-const COLORS = {
-  blue: ["#9fd0ff", "#4b8dff", "#1f45c9"], sky: ["#bff0ff", "#4fb6ff", "#1f6fd1"], teal: ["#a6fff0", "#2fd1bd", "#0b7f86"],
-  green: ["#b8ffcf", "#3fd47e", "#11804a"], amber: ["#fff1a8", "#ffc23d", "#e8740f"], orange: ["#ffd9a0", "#ff8f45", "#d9461e"],
-  red: ["#ffc2bb", "#ff5a5f", "#c41d3a"], pink: ["#ffd0ea", "#ff5fae", "#b8236f"], violet: ["#ddd2ff", "#8d6bff", "#4e2bc4"],
-  gray: ["#eef1f8", "#a3adc6", "#566079"],
-};
 
+// Illustrated icons: each object in its own colours (like the weather icons), no tile, no gloss.
 // Gradients once per page (in layout).
-export const GI_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(COLORS).map(([k, [a, b, c]]) =>
-  `<linearGradient id="gi-${k}" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`).join("")}
-  <linearGradient id="gi-shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  <radialGradient id="gi-glow" cx=".3" cy=".2" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>
-  <linearGradient id="gi-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient>
-  <filter id="gi-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.2" stdDeviation="1" flood-color="#000" flood-opacity=".28"/></filter></defs></svg>`;
+const P = {
+  yellow: ["#FFE68A", "#FFB21E"], orange: ["#FFC07A", "#F2651C"], red: ["#FF9A94", "#E0303F"], blue: ["#93C8FF", "#2F6FE0"],
+  sky: ["#D4EFFF", "#5AB4FF"], green: ["#A3F2BF", "#1FA45F"], white: ["#FFFFFF", "#C9D6F2"], gray: ["#DCE2EE", "#7D8FB3"],
+  violet: ["#D3C2FF", "#6B46E0"], pink: ["#FFBCDD", "#D6337F"], brown: ["#E8B884", "#9A5B25"], teal: ["#93F2E2", "#119A9A"],
+  dark: ["#6A7898", "#2A3550"], sand: ["#FFE9B8", "#E8B65C"],
+};
+export const GI_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(P).map(([k, [a, b]]) =>
+  `<linearGradient id="ii-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join("")}
+  <radialGradient id="ii-sun" cx=".38" cy=".35"><stop offset="0" stop-color="#FFF1C2"/><stop offset="1" stop-color="#FFB83D"/></radialGradient></defs></svg>`;
+const f = (c) => `url(#ii-${c})`;
+const CLOUD = (c = "white", dx = 0, dy = 0, k = 1) => `<path transform="translate(${dx} ${dy}) scale(${k})" d="M11 31a8 8 0 1 1 2.4-15.6A10.5 10.5 0 0 1 33 18.5a6.5 6.5 0 0 1-1.5 12.5z" fill="${f(c)}"/>`;
 
+// 40×40 illustrations.
+const ART = {
+  bus: `<rect x="7" y="5" width="26" height="26" rx="5" fill="${f("yellow")}"/><rect x="10" y="9" width="20" height="10" rx="2" fill="${f("sky")}"/><rect x="7" y="22" width="26" height="3" fill="#F29A1C"/><circle cx="12" cy="27.5" r="1.8" fill="#fff"/><circle cx="28" cy="27.5" r="1.8" fill="#fff"/><rect x="9" y="31" width="5" height="4" rx="1.5" fill="${f("dark")}"/><rect x="26" y="31" width="5" height="4" rx="1.5" fill="${f("dark")}"/>`,
+  pin: `<path d="M20 36s-11-10.5-11-18.5a11 11 0 0 1 22 0C31 25.5 20 36 20 36z" fill="${f("red")}"/><circle cx="20" cy="17" r="4.5" fill="#fff"/>`,
+  cal: `<rect x="6" y="8" width="28" height="26" rx="5" fill="${f("white")}"/><path d="M6 13a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v3H6z" fill="${f("red")}"/><rect x="12" y="5" width="3" height="6" rx="1.5" fill="${f("dark")}"/><rect x="25" y="5" width="3" height="6" rx="1.5" fill="${f("dark")}"/><g fill="${f("blue")}"><rect x="11" y="20" width="5" height="4" rx="1"/><rect x="18" y="20" width="5" height="4" rx="1"/><rect x="25" y="20" width="4" height="4" rx="1"/><rect x="11" y="27" width="5" height="4" rx="1"/></g>`,
+  film: `<rect x="5" y="15" width="30" height="19" rx="3" fill="${f("dark")}"/><path d="M5 9.5 33 4l1.5 6.5L6.5 16z" fill="${f("white")}"/><path d="M10 8.5l4 6M17 7l4 6M24 5.6l4 6" stroke="#2A3550" stroke-width="2.4"/><path d="M17 20v9l8-4.5z" fill="${f("pink")}"/>`,
+  masks: `<path d="M4 7h16v10a8 8 0 0 1-16 0z" fill="${f("yellow")}"/><circle cx="9" cy="12" r="1.6" fill="#2A3550"/><circle cx="15" cy="12" r="1.6" fill="#2A3550"/><path d="M8.5 17q3.5 3 7 0" stroke="#2A3550" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M20 15h16v10a8 8 0 0 1-16 0z" fill="${f("pink")}"/><circle cx="25" cy="20" r="1.6" fill="#fff"/><circle cx="31" cy="20" r="1.6" fill="#fff"/><path d="M24.5 27.5q3.5-3 7 0" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
+  pill: `<g transform="rotate(-40 20 20)"><rect x="6" y="13" width="28" height="14" rx="7" fill="${f("white")}"/><path d="M13 13h7v14h-7a7 7 0 0 1 0-14z" fill="${f("red")}"/></g><path d="M27 6h4v4h4v4h-4v4h-4v-4h-4v-4h4z" fill="${f("green")}" transform="translate(1 1) scale(.75)"/>`,
+  bolt: `<path d="M23 3 8 22h10l-3 15 17-21H21z" fill="${f("yellow")}"/>`,
+  flame: `<path d="M20 37c-7.5 0-12-5-12-11.5 0-7 6-10.5 7-19 5 3 8 7.5 8.3 12.5 1.6-1.3 2.8-3.3 3-5.8 3.6 3.2 5.7 7.4 5.7 12.3C32 32 27.5 37 20 37z" fill="${f("orange")}"/><path d="M20 37c-3.8 0-6-2.6-6-5.8 0-3.6 3-5.4 3.6-9.6 2.6 1.5 4.6 4 4.8 6.8.8-.6 1.4-1.6 1.6-2.8C25.8 27.3 26 29 26 31.2 26 34.4 23.8 37 20 37z" fill="${f("yellow")}"/>`,
+  alert: `<path d="M20 5 3 34h34z" fill="${f("yellow")}" stroke="#F2A21C" stroke-width="2" stroke-linejoin="round"/><rect x="18.3" y="15" width="3.4" height="10" rx="1.7" fill="#2A3550"/><circle cx="20" cy="29.5" r="2" fill="#2A3550"/>`,
+  wave: `<path d="M3 20c4 0 4-3 8.5-3s4.5 3 8.5 3 4.5-3 8.5-3S33 20 37 20v17H3z" fill="${f("sky")}"/><path d="M3 27c4 0 4-3 8.5-3s4.5 3 8.5 3 4.5-3 8.5-3S33 27 37 27v10H3z" fill="${f("blue")}"/>`,
+  beach: `<path d="M3 33c6-3 28-3 34 0v4H3z" fill="${f("sand")}"/><path d="M20 10v24" stroke="#9A5B25" stroke-width="2.2"/><path d="M5 18a15 13 0 0 1 30 0z" fill="${f("red")}"/><path d="M15 18a5 13 0 0 1 10 0z" fill="#fff"/><circle cx="31" cy="8" r="4" fill="url(#ii-sun)"/>`,
+  snow: `<g stroke="${f("sky")}" stroke-width="3" stroke-linecap="round"><path d="M20 4v32M6.2 12l27.6 16M6.2 28l27.6-16"/></g><g stroke="#5AB4FF" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M16 7l4 4 4-4M16 33l4-4 4 4"/></g>`,
+  mountain: `<path d="M2 35 15 11l7 11 4-6 12 19z" fill="${f("gray")}"/><path d="M15 11l4.2 6.6-2.2-1.4-2 2.2-2-2-2 1.8z" fill="#fff"/><path d="M26 16l3 4.6-1.6-1-1.4 1.4-1.4-1.2-1 .8z" fill="#fff"/>`,
+  boot: `<path d="M10 4h11l-1 13 9 4c3 1.3 5 4 5 7v3H6V18l4-2z" fill="${f("brown")}"/><rect x="6" y="31" width="28" height="5" rx="2" fill="${f("dark")}"/><path d="M13 9h5M13 13h5" stroke="#FFE9B8" stroke-width="2" stroke-linecap="round"/>`,
+  news: `<rect x="5" y="6" width="25" height="28" rx="3" fill="${f("white")}"/><rect x="30" y="12" width="6" height="22" rx="3" fill="${f("gray")}"/><rect x="9" y="10" width="17" height="6" rx="1.5" fill="${f("blue")}"/><g fill="#A9B6D3"><rect x="9" y="19" width="17" height="2.2" rx="1"/><rect x="9" y="24" width="17" height="2.2" rx="1"/><rect x="9" y="29" width="11" height="2.2" rx="1"/></g>`,
+  phone: `<path d="M9 5h6l3.5 8.5-4 2.5a18 18 0 0 0 9.5 9.5l2.5-4 8.5 3.5v6a3 3 0 0 1-3 3C18.5 34 6 21.5 6 8a3 3 0 0 1 3-3z" fill="${f("green")}"/>`,
+  euro: `<circle cx="20" cy="20" r="15" fill="${f("yellow")}"/><circle cx="20" cy="20" r="11.5" fill="none" stroke="#F2A21C" stroke-width="1.5"/><path d="M25.5 14a7 7 0 1 0 0 12M12 18h10M12 22h9" stroke="#B8650F" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+  shield: `<path d="M20 4 7 9v9c0 8 5.6 14 13 17 7.4-3 13-9 13-17V9z" fill="${f("blue")}"/><path d="M14 19.5l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  compass: `<circle cx="20" cy="20" r="15" fill="${f("white")}" stroke="#A9B6D3" stroke-width="1.5"/><path d="M20 8l4 12h-8z" fill="${f("red")}"/><path d="M20 32l-4-12h8z" fill="${f("blue")}"/><circle cx="20" cy="20" r="2" fill="#2A3550"/>`,
+  map: `<path d="M4 9l10-4 12 4 10-4v26l-10 4-12-4-10 4z" fill="${f("green")}"/><path d="M14 5v26M26 9v26" stroke="#fff" stroke-opacity=".6" stroke-width="1.5"/><path d="M26 24s-5-4.8-5-8.5a5 5 0 0 1 10 0c0 3.7-5 8.5-5 8.5z" fill="${f("red")}"/><circle cx="26" cy="15.5" r="1.8" fill="#fff"/>`,
+  shop: `<rect x="7" y="17" width="26" height="18" rx="2" fill="${f("white")}"/><path d="M5 10h30l-2-5H7z" fill="${f("red")}"/><g><path d="M5 10h6v4a3 3 0 0 1-6 0z" fill="${f("red")}"/><path d="M11 10h6v4a3 3 0 0 1-6 0z" fill="#fff"/><path d="M17 10h6v4a3 3 0 0 1-6 0z" fill="${f("red")}"/><path d="M23 10h6v4a3 3 0 0 1-6 0z" fill="#fff"/><path d="M29 10h6v4a3 3 0 0 1-6 0z" fill="${f("red")}"/></g><rect x="17" y="24" width="7" height="11" rx="1" fill="${f("brown")}"/><rect x="10" y="21" width="5" height="5" rx="1" fill="${f("sky")}"/>`,
+  briefcase: `<rect x="5" y="12" width="30" height="21" rx="4" fill="${f("brown")}"/><path d="M15 12V9a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3" stroke="#9A5B25" stroke-width="2.5" fill="none"/><rect x="5" y="19" width="30" height="3" fill="#7A4318" opacity=".5"/><rect x="17.5" y="18" width="5" height="5" rx="1" fill="${f("yellow")}"/>`,
+  star: `<path d="M20 4l4.6 9.6 10.4 1.4-7.6 7.2 1.9 10.3L20 27.6l-9.3 4.9 1.9-10.3L5 15l10.4-1.4z" fill="${f("yellow")}"/>`,
+  people: `<circle cx="14" cy="13" r="6" fill="${f("violet")}"/><path d="M3 34a11 11 0 0 1 22 0z" fill="${f("violet")}"/><circle cx="28" cy="16" r="4.6" fill="${f("pink")}"/><path d="M20 34a8.5 8.5 0 0 1 17 0z" fill="${f("pink")}"/>`,
+  landmark: `<path d="M4 14 20 5l16 9z" fill="${f("yellow")}"/><g fill="${f("white")}"><rect x="7" y="16" width="4" height="15"/><rect x="14" y="16" width="4" height="15"/><rect x="22" y="16" width="4" height="15"/><rect x="29" y="16" width="4" height="15"/></g><rect x="4" y="31" width="32" height="4" rx="1" fill="${f("gray")}"/>`,
+  wheat: `<path d="M20 37V10" stroke="#C98A1E" stroke-width="2"/><g fill="${f("yellow")}"><ellipse cx="15.5" cy="15" rx="3" ry="5" transform="rotate(-30 15.5 15)"/><ellipse cx="24.5" cy="15" rx="3" ry="5" transform="rotate(30 24.5 15)"/><ellipse cx="15.5" cy="23" rx="3" ry="5" transform="rotate(-30 15.5 23)"/><ellipse cx="24.5" cy="23" rx="3" ry="5" transform="rotate(30 24.5 23)"/><ellipse cx="20" cy="8" rx="3" ry="5"/></g>`,
+  leaf: `<path d="M7 33C7 16 17 6 34 5c-1 17-11 27-27 28z" fill="${f("green")}"/><path d="M7 33C13 25 19 19 27 13" stroke="#fff" stroke-opacity=".7" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
+  check: `<circle cx="20" cy="20" r="15" fill="${f("green")}"/><path d="M13 20.5l5 5 9.5-10" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  noentry: `<circle cx="20" cy="20" r="15" fill="${f("red")}"/><rect x="10" y="17.5" width="20" height="5" rx="2" fill="#fff"/>`,
+  megaphone: `<path d="M6 16v8h5l17 9V7l-17 9z" fill="${f("orange")}"/><rect x="5" y="15" width="7" height="10" rx="2" fill="${f("white")}"/><path d="M12 24l2 9h4l-1.5-8" fill="${f("gray")}"/><path d="M32 15a6 6 0 0 1 0 10" stroke="#F2651C" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+  bell: `<path d="M10 28V18a10 10 0 0 1 20 0v10l3 3H7z" fill="${f("yellow")}"/><circle cx="20" cy="34" r="3.4" fill="${f("orange")}"/><circle cx="20" cy="6" r="2" fill="${f("orange")}"/>`,
+  video: `<rect x="4" y="11" width="23" height="18" rx="4" fill="${f("violet")}"/><path d="M27 17l9-5v16l-9-5z" fill="${f("violet")}"/><circle cx="10" cy="16.5" r="2.4" fill="${f("red")}"/>`,
+  tag: `<path d="M5 20V7a2 2 0 0 1 2-2h13l15 15-15 15z" fill="${f("orange")}"/><circle cx="12" cy="12" r="2.8" fill="#fff"/>`,
+  clip: `<rect x="8" y="6" width="24" height="30" rx="3" fill="${f("brown")}"/><rect x="11" y="10" width="18" height="23" rx="1.5" fill="${f("white")}"/><rect x="15" y="4" width="10" height="5" rx="2" fill="${f("gray")}"/><g fill="#A9B6D3"><rect x="14" y="15" width="12" height="2" rx="1"/><rect x="14" y="20" width="12" height="2" rx="1"/><rect x="14" y="25" width="8" height="2" rx="1"/></g>`,
+  hourglass: `<rect x="9" y="4" width="22" height="4" rx="2" fill="${f("brown")}"/><rect x="9" y="32" width="22" height="4" rx="2" fill="${f("brown")}"/><path d="M12 8h16c0 7-6 8.5-6 12s6 5 6 12H12c0-7 6-8.5 6-12s-6-5-6-12z" fill="${f("sky")}" opacity=".85"/><path d="M15 31c1-3.5 4-4 5-6 1 2 4 2.5 5 6z" fill="${f("yellow")}"/><path d="M16 12h8c-1 2-3 3-4 5-1-2-3-3-4-5z" fill="${f("yellow")}"/>`,
+  sun: `<circle cx="20" cy="20" r="15" fill="#FFB83D" opacity=".22"/><circle cx="20" cy="20" r="11" fill="url(#ii-sun)"/>`,
+  cloudsun: `<circle cx="26" cy="13" r="8" fill="url(#ii-sun)"/>${CLOUD("white", 0, 5)}`,
+  cloud: `${CLOUD("gray", 5, -2)}${CLOUD("white", -1, 4)}`,
+  rain: `${CLOUD("gray", 0, -4)}<g fill="${f("blue")}"><path d="M13 34c0 2-3 2-3 0l1.5-3.5z"/><path d="M21 37c0 2-3 2-3 0l1.5-3.5z"/><path d="M29 34c0 2-3 2-3 0l1.5-3.5z"/></g>`,
+  storm: `${CLOUD("gray", 0, -5)}<path d="M21 26l-5 8h4l-2.5 6 7.5-9h-4l2.5-5z" fill="${f("yellow")}"/>`,
+  fog: `${CLOUD("white", 0, -5)}<g stroke="#C9D6F2" stroke-width="2.6" stroke-linecap="round"><path d="M7 32h26M11 37h18"/></g>`,
+  moon: `<path d="M27 6a14 14 0 1 0 8 22A12 12 0 0 1 27 6z" fill="${f("white")}"/>`,
+  wind: `<g stroke="${f("sky")}" stroke-width="3.2" fill="none" stroke-linecap="round"><path d="M5 15h18a5 5 0 1 0-5-5"/><path d="M5 22h25a5 5 0 1 1-5 5"/><path d="M5 29h12"/></g>`,
+  umbrella: `<path d="M4 20a16 15 0 0 1 32 0z" fill="${f("blue")}"/><path d="M20 20v11a3 3 0 0 1-6 0" stroke="#2A3550" stroke-width="2.2" fill="none" stroke-linecap="round"/><g fill="${f("sky")}"><circle cx="11" cy="33" r="1.3"/><circle cx="29" cy="30" r="1.3"/></g>`,
+  church: `<rect x="10" y="18" width="20" height="17" fill="${f("white")}"/><path d="M10 18 20 10l10 8z" fill="${f("blue")}"/><path d="M14 13a6 6 0 0 1 12 0" fill="${f("blue")}"/><path d="M20 3v6M17.5 5.5h5" stroke="#F2A21C" stroke-width="2" stroke-linecap="round"/><path d="M17 35v-6a3 3 0 0 1 6 0v6z" fill="${f("brown")}"/>`,
+  cake: `<rect x="7" y="20" width="26" height="15" rx="3" fill="${f("pink")}"/><path d="M7 24c3 2 5 2 8.5 0s5.5-2 8.5 0 5.5 2 9 0" stroke="#fff" stroke-width="2" fill="none"/><g fill="${f("sky")}"><rect x="12" y="12" width="2.6" height="8" rx="1"/><rect x="19" y="10" width="2.6" height="10" rx="1"/><rect x="26" y="12" width="2.6" height="8" rx="1"/></g><g fill="${f("orange")}"><ellipse cx="13.3" cy="9.5" rx="1.6" ry="2.4"/><ellipse cx="20.3" cy="7.5" rx="1.6" ry="2.4"/><ellipse cx="27.3" cy="9.5" rx="1.6" ry="2.4"/></g>`,
+  party: `<path d="M6 35 13 14l13 13z" fill="${f("violet")}"/><path d="M9.5 25l6.5 6.5M11.5 19l9.5 9.5" stroke="#fff" stroke-opacity=".6" stroke-width="2"/><g fill="${f("pink")}"><circle cx="27" cy="9" r="2"/><circle cx="33" cy="18" r="2"/></g><g fill="${f("yellow")}"><circle cx="21" cy="7" r="1.6"/><circle cx="32" cy="10" r="1.6"/><circle cx="30" cy="25" r="1.6"/></g>`,
+  frame: `<rect x="4" y="6" width="32" height="28" rx="3" fill="${f("brown")}"/><rect x="8" y="10" width="24" height="20" rx="1" fill="${f("sky")}"/><path d="M8 27l7-8 5 5 4-4 8 7v3H8z" fill="${f("green")}"/><circle cx="25" cy="15" r="2.4" fill="url(#ii-sun)"/>`,
+  globe: `<circle cx="20" cy="20" r="15" fill="${f("blue")}"/><path d="M11 12c3 1 4 4 3 6s-4 2-4 6 3 5 2 8M24 6c-1 3 1 5 4 5s4 4 2 6-5 1-5 5 3 4 4 7" stroke="none" fill="none"/><path d="M10 12c3-1 6 1 6 4s-4 3-4 7 4 4 3 8a15 15 0 0 1-5-19zM25 6a15 15 0 0 1 10 14c-2 1-5 0-6-3s-4-3-4-6 2-3 0-5z" fill="${f("green")}"/>`,
+  search: `<circle cx="17" cy="17" r="10" fill="${f("sky")}" stroke="${f("blue")}" stroke-width="3.5"/><path d="M25 25l9 9" stroke="#2A3550" stroke-width="5" stroke-linecap="round"/>`,
+  tools: `<path d="M24 6a7 7 0 0 0-6.5 9.5L6.5 26.5a3.5 3.5 0 0 0 5 5l11-11A7 7 0 0 0 33 14l-4 4-4-1-1-4 4-4a7 7 0 0 0-4-3z" fill="${f("gray")}"/>`,
+  bike: `<circle cx="10" cy="26" r="7" fill="none" stroke="${f("dark")}" stroke-width="3"/><circle cx="30" cy="26" r="7" fill="none" stroke="${f("dark")}" stroke-width="3"/><path d="M10 26l6-12h10l4 12M16 14l4 12h3" stroke="${f("green")}" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`,
+  cable: `<path d="M2 7l36 8" stroke="#7D8FB3" stroke-width="2"/><path d="M20 11v5" stroke="#7D8FB3" stroke-width="2"/><rect x="10" y="16" width="20" height="18" rx="5" fill="${f("red")}"/><rect x="13" y="19" width="14" height="7" rx="2" fill="${f("sky")}"/>`,
+  wheel: `<circle cx="20" cy="20" r="16" fill="${f("blue")}"/><circle cx="20" cy="10" r="2.6" fill="#fff"/><path d="M14 15h12M20 15v8l5 7M20 23h-4l-3 7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  sparkles: `<path d="M16 4l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="${f("yellow")}"/><path d="M30 22l1.8 4.2L36 28l-4.2 1.8L30 34l-1.8-4.2L24 28l4.2-1.8z" fill="${f("violet")}"/>`,
+  bag: `<path d="M8 14h24l-2 21H10z" fill="${f("pink")}"/><path d="M14 17v-5a6 6 0 0 1 12 0v5" stroke="#B8236F" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+  clock: `<circle cx="20" cy="20" r="15" fill="${f("white")}" stroke="${f("blue")}" stroke-width="3"/><path d="M20 11v9l6 4" stroke="#2A3550" stroke-width="2.6" fill="none" stroke-linecap="round"/>`,
+  tree: `<path d="M20 3 8 18h6L6 29h28l-8-11h6z" fill="${f("green")}"/><rect x="17.5" y="29" width="5" height="7" fill="${f("brown")}"/><g fill="${f("red")}"><circle cx="15" cy="22" r="1.6"/><circle cx="25" cy="16" r="1.6"/></g><circle cx="20" cy="4" r="2" fill="${f("yellow")}"/>`,
+  ball: `<circle cx="20" cy="20" r="15" fill="${f("white")}"/><path d="M20 13l6 4.5-2.3 7h-7.4L14 17.5z" fill="#2A3550"/><path d="M20 13V6M26 17.5l6-2M23.7 24.5l4 5M16.3 24.5l-4 5M14 17.5l-6-2" stroke="#2A3550" stroke-width="1.6"/>`,
+  wine: `<path d="M12 4h16l-1 9a7 7 0 0 1-14 0z" fill="${f("white")}" opacity=".9"/><path d="M12.6 9h14.8l-.4 4a7 7 0 0 1-14 0z" fill="${f("pink")}"/><path d="M20 20v12M14 34h12" stroke="#A9B6D3" stroke-width="2.6" stroke-linecap="round"/>`,
+  ferry: `<path d="M4 25h32l-4 9H8z" fill="${f("blue")}"/><rect x="9" y="17" width="22" height="8" rx="1" fill="${f("white")}"/><rect x="14" y="11" width="12" height="6" rx="1" fill="${f("white")}"/><rect x="18" y="6" width="4" height="5" fill="${f("red")}"/><g fill="${f("sky")}"><circle cx="14" cy="21" r="1.4"/><circle cx="20" cy="21" r="1.4"/><circle cx="26" cy="21" r="1.4"/></g><path d="M2 37c3 0 3-1.5 6-1.5s3 1.5 6 1.5 3-1.5 6-1.5 3 1.5 6 1.5 3-1.5 6-1.5 3 1.5 6 1.5" stroke="#5AB4FF" stroke-width="1.8" fill="none"/>`,
+  pencil: `<path d="M8 32l2-8L27 7a3 3 0 0 1 5 0l1 1a3 3 0 0 1 0 5L16 30z" fill="${f("yellow")}"/><path d="M8 32l2-8 6 6z" fill="${f("sand")}"/><path d="M8 32l.8-3.2 2.4 2.4z" fill="#2A3550"/><path d="M24 10l6 6" stroke="${f("pink")}" stroke-width="4"/>`,
+  box: `<path d="M5 12 20 5l15 7v16l-15 7-15-7z" fill="${f("brown")}"/><path d="M5 12l15 7 15-7M20 19v16" stroke="#7A4318" stroke-width="1.5" fill="none"/><path d="M12 8.5l15 7v5" stroke="${f("sand")}" stroke-width="3" fill="none"/>`,
+  mail: `<rect x="4" y="9" width="32" height="23" rx="3" fill="${f("white")}"/><path d="M5 11l15 11 15-11" stroke="${f("red")}" stroke-width="2.6" fill="none" stroke-linejoin="round"/>`,
+  chart: `<rect x="6" y="20" width="6" height="14" rx="1.5" fill="${f("sky")}"/><rect x="17" y="12" width="6" height="22" rx="1.5" fill="${f("blue")}"/><rect x="28" y="6" width="6" height="28" rx="1.5" fill="${f("violet")}"/><path d="M4 35h32" stroke="#7D8FB3" stroke-width="2"/>`,
+  plug: `<rect x="13" y="4" width="3.5" height="9" rx="1.5" fill="${f("gray")}"/><rect x="23.5" y="4" width="3.5" height="9" rx="1.5" fill="${f("gray")}"/><path d="M10 12h20v6a10 10 0 0 1-20 0z" fill="${f("yellow")}"/><path d="M20 28v8" stroke="#2A3550" stroke-width="3" stroke-linecap="round"/>`,
+  flower: `<g fill="${f("pink")}"><circle cx="20" cy="10" r="5"/><circle cx="28" cy="16" r="5"/><circle cx="25" cy="25" r="5"/><circle cx="15" cy="25" r="5"/><circle cx="12" cy="16" r="5"/></g><circle cx="20" cy="18" r="4" fill="${f("yellow")}"/><path d="M20 28v9" stroke="#1FA45F" stroke-width="2.4"/>`,
+  coffee: `<path d="M6 14h22v8a9 9 0 0 1-9 9h-4a9 9 0 0 1-9-9z" fill="${f("white")}"/><path d="M28 16h2.5a4 4 0 0 1 0 8H28" stroke="${f("gray")}" stroke-width="2.6" fill="none"/><ellipse cx="17" cy="14.5" rx="10" ry="2" fill="${f("brown")}"/><path d="M12 5c-1 2 1 3 0 5M18 4c-1 2 1 3 0 5" stroke="#C9D6F2" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
+  sunrise: `<path d="M8 28a12 12 0 0 1 24 0z" fill="url(#ii-sun)"/><path d="M3 28h34" stroke="${f("orange")}" stroke-width="2.6" stroke-linecap="round"/><path d="M8 34h24" stroke="#FFC07A" stroke-width="2.4" stroke-linecap="round"/><path d="M20 6v6M15.5 9.5 20 5l4.5 4.5" stroke="#F2651C" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+  walk: `<circle cx="22" cy="7" r="3.6" fill="${f("green")}"/><path d="M15 36l4-12 5 5v7M19 24l2-10-6 3-3 6M21 14l4 5 5 2" stroke="${f("green")}" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  train: `<rect x="9" y="4" width="22" height="25" rx="6" fill="${f("blue")}"/><rect x="12" y="8" width="16" height="9" rx="2" fill="${f("sky")}"/><circle cx="14.5" cy="23" r="2" fill="#fff"/><circle cx="25.5" cy="23" r="2" fill="#fff"/><path d="M13 30l-3 6M27 30l3 6" stroke="#7D8FB3" stroke-width="2.4" stroke-linecap="round"/>`,
+  info: `<circle cx="20" cy="20" r="15" fill="${f("blue")}"/><rect x="18" y="17" width="4" height="12" rx="2" fill="#fff"/><circle cx="20" cy="12" r="2.4" fill="#fff"/>`,
+  gift: `<rect x="6" y="15" width="28" height="7" rx="1.5" fill="${f("red")}"/><rect x="8" y="22" width="24" height="13" rx="1.5" fill="${f("red")}"/><rect x="18" y="15" width="4" height="20" fill="${f("yellow")}"/><path d="M20 15c-2-5-8-6-8-2.5 0 2.5 8 2.5 8 2.5zm0 0c2-5 8-6 8-2.5 0 2.5-8 2.5-8 2.5z" fill="${f("yellow")}"/>`,
+  ski: `<path d="M3 31l34-11" stroke="${f("red")}" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="7" r="3.4" fill="${f("blue")}"/><path d="M12 23l5-8 7 3 5-4M17 15l3 9" stroke="${f("blue")}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 36h36" stroke="#DCE2EE" stroke-width="2.4" stroke-linecap="round"/>`,
+};
 const KEYS = Object.keys(MAP).sort((a, b) => b.length - a.length);
 const norm = (e) => (MAP[e] ? e : MAP[e + "\uFE0F"] ? e + "\uFE0F" : MAP[e.replace(/\uFE0F/g, "")] ? e.replace(/\uFE0F/g, "") : null);
 
 export function glassTile(emoji) {
   const k = norm(emoji);
-  if (!k) return null;
-  const [g, c] = MAP[k];
-  return tile(g, c, "gi");
-}
-
-// A gradient tile with gloss, a soft light spot and a bright rim; the glyph is filled with translucent white
-// under a white outline and a small shadow, so it reads as an object rather than a line drawing.
-function tile(g, c, cls) {
-  return `<svg class="${cls}" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="url(#gi-${c})"/>`
-    + `<rect x="1" y="1" width="38" height="38" rx="12" fill="url(#gi-glow)"/><path d="M2 13a11 11 0 0 1 11-11h14a11 11 0 0 1 11 11v3c-6 3-30 3-36 0z" fill="url(#gi-shine)"/>`
-    + `<rect x="1.5" y="1.5" width="37" height="37" rx="11.5" fill="none" stroke="#fff" stroke-opacity=".55"/>`
-    + `<g transform="translate(8 8)" fill="url(#gi-fill)" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#gi-sh)">${G[g]}</g></svg>`;
+  return k ? art(MAP[k][0], "gi") : null;
 }
 
 export function glassInline(emoji) {
   const k = norm(emoji);
-  if (!k) return null;
-  const [g, c] = MAP[k];
-  return tile(g, c, "gi-i");
+  return k ? art(MAP[k][0], "gi-i") : null;
+}
+
+// The illustration of a glyph; glyphs without one are drawn as a line icon in its family colour.
+function art(g, cls) {
+  if (ART[g]) return `<svg class="${cls}" viewBox="0 0 40 40" aria-hidden="true">${ART[g]}</svg>`;
+  const c = Object.values(MAP).find(([x]) => x === g)?.[1] || "blue";
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="url(#ii-${P[c] ? c : c === "amber" ? "yellow" : "blue"})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${G[g]}</g></svg>`;
 }
 
 const EMOJI = new RegExp(`(${KEYS.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\uFE0F?`, "gu");
