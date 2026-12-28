@@ -1,12 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f3a68"/><stop offset="1" stop-color="#0b1a33"/></linearGradient></defs>
-  <rect width="512" height="512" rx="114" fill="url(#g)"/>
-  <circle cx="368" cy="140" r="34" fill="#ffd166"/>
-  <!-- sea fortress on an islet -->
-  <path fill="#fff" d="M196 196h20v18h18v-18h20v18h18v-18h20v66h40v-26h18v18h16v-18h18v26 76H140v-76h18v-26h18v18h16v-18h4z"/>
-  <rect x="238" y="290" width="28" height="48" rx="14" fill="#16305a"/>
-  <g fill="none" stroke="#7fb6ff" stroke-width="18" stroke-linecap="round">
-    <path d="M110 372c26-16 52-16 66 0s40 16 66 0 52-16 66 0 40 16 66 0 52-16 66 0"/>
-    <path d="M150 420c20-12 40-12 52 0s32 12 52 0 40-12 52 0 32 12 52 0" opacity=".6"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1E3F8F"/><stop offset=".55" stop-color="#0E1F45"/><stop offset="1" stop-color="#070D1C"/></linearGradient>
+    <radialGradient id="glow" cx=".78" cy=".2" r=".6"><stop offset="0" stop-color="#5AA6FF" stop-opacity=".75"/><stop offset="1" stop-color="#5AA6FF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#7FB6FF" stop-opacity=".35"/></linearGradient>
+    <linearGradient id="fort" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CFE0FF"/></linearGradient>
+    <radialGradient id="sun" cx=".38" cy=".35"><stop offset="0" stop-color="#FFF1C2"/><stop offset="1" stop-color="#FFB83D"/></radialGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4C9BFF"/><stop offset=".5" stop-color="#8CC4FF"/><stop offset="1" stop-color="#4C9BFF"/></linearGradient>
+    <filter id="soft" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <rect width="512" height="512" rx="114" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="114" fill="url(#glow)"/>
+  <circle cx="368" cy="140" r="44" fill="#FFB83D" opacity=".55" filter="url(#soft)"/>
+  <circle cx="368" cy="140" r="34" fill="url(#sun)"/>
+  <path fill="url(#fort)" d="M196 196h20v18h18v-18h20v18h18v-18h20v66h40v-26h18v18h16v-18h18v26 76H140v-76h18v-26h18v18h16v-18h4z"/>
+  <rect x="238" y="290" width="28" height="48" rx="14" fill="#12285A"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M110 372c26-16 52-16 66 0s40 16 66 0 52-16 66 0 40 16 66 0 52-16 66 0" stroke="#5AA6FF" stroke-width="26" opacity=".45" filter="url(#soft)"/>
+    <path d="M110 372c26-16 52-16 66 0s40 16 66 0 52-16 66 0 40 16 66 0 52-16 66 0" stroke="url(#wave)" stroke-width="18"/>
+    <path d="M150 420c20-12 40-12 52 0s32 12 52 0 40-12 52 0 32 12 52 0" stroke="url(#wave)" stroke-width="18" opacity=".55"/>
   </g>
+  <rect x="3" y="3" width="506" height="506" rx="111" fill="none" stroke="url(#rim)" stroke-width="6"/>
 </svg>

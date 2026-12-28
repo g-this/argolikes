@@ -3164,9 +3164,9 @@ function layout({ title, heading = "", sub = "", body, active = null, descriptio
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f2f2f7">
+<meta name="theme-color" content="#eef3fc">
 <script>try{if(!sessionStorage.getItem("splash"))document.documentElement.classList.add("splash")}catch(e){}</script>
-<script>try{if(localStorage.getItem("theme")==="dark"){document.documentElement.dataset.theme="dark";document.querySelector('meta[name=theme-color]').content="#000000"}}catch(e){}</script>
+<script>try{if(localStorage.getItem("theme")==="dark"){document.documentElement.dataset.theme="dark";document.querySelector('meta[name=theme-color]').content="#070d1c"}}catch(e){}</script>
 <title>${esc(pageTitle)}</title>
 <meta name="description" content="${esc(description)}">
 <meta property="og:title" content="${esc(title || pageTitle)}">
@@ -3204,7 +3204,6 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
       <span class="brand-text"><span class="wm">argolikes<span>.gr</span></span><span class="tag">Ειδήσεις &amp; χρηστικά Αργολίδας</span></span></a>
     <div class="top-right">
       <nav class="toplinks">${tabLinks("toplink")}</nav>
-      <a class="theme-btn" href="/anazitisi" aria-label="Αναζήτηση"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></a>
       <a class="theme-btn" href="/eidopoiiseis" aria-label="Ειδοποιήσεις"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></a>
       <button class="theme-btn" type="button" aria-label="Αλλαγή φωτεινού / σκούρου θέματος" onclick="toggleTheme()">
         <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -3214,7 +3213,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
     </div>
   </div>
 </header>
-<script>function toggleTheme(){var d=document.documentElement,dark=d.dataset.theme!=="dark";if(dark){d.dataset.theme="dark"}else{delete d.dataset.theme}document.querySelector('meta[name=theme-color]').content=dark?"#000000":"#f2f2f7";try{localStorage.setItem("theme",dark?"dark":"light")}catch(e){}}</script>
+<script>function toggleTheme(){var d=document.documentElement,dark=d.dataset.theme!=="dark";if(dark){d.dataset.theme="dark"}else{delete d.dataset.theme}document.querySelector('meta[name=theme-color]').content=dark?"#070d1c":"#eef3fc";try{localStorage.setItem("theme",dark?"dark":"light")}catch(e){}}</script>
 <main class="page">
   ${heading ? `<div class="hero"><p class="hero-sub">${esc(sub)}</p><h1>${esc(heading)}</h1></div>` : ""}
   ${body}
@@ -3226,6 +3225,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
     <p>Φαρμακεία: Φαρμακευτικός Σύλλογος Αργολίδας · Καιρός: Open-Meteo · <a href="/oroi">Όροι &amp; απόρρητο</a></p>
     <p>Από τους ίδιους: <a href="https://asfales.gr" rel="noopener">asfales.gr</a> — ανακλήσεις τροφίμων και προϊόντων</p>
     <p>Σχεδιασμός &amp; κατασκευή: <a href="https://argolix.gr/?utm_source=argolikes&amp;utm_medium=footer" rel="noopener">argolix.gr</a> — ιστοσελίδες για επιχειρήσεις της Αργολίδας</p>
+    <p class="credits">Στοιχεία σχεδίασης από το Figma Community: <a href="https://www.figma.com/community/file/1354359385796677513" rel="noopener">Smart Home App Design</a> και <a href="https://www.figma.com/community/file/1102953368834419129" rel="noopener">Movie Ticket Booking App Design</a> (Sourasith), <a href="https://www.figma.com/community/file/1100826294536456295" rel="noopener">Weather App UI Design</a> (Aksonvady), <a href="https://www.figma.com/community/file/1160051068328867627" rel="noopener">Traveling Mobile app</a> (Pickolab Studio) · άδεια <a href="https://creativecommons.org/licenses/by/4.0/deed.el" rel="noopener license">CC BY 4.0</a>, με αλλαγές.</p>
   </footer>
 </main>
 <nav class="tabbar" aria-label="Κύρια πλοήγηση">${tabLinks("tab")}</nav>
