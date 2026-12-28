@@ -590,7 +590,7 @@ async function homePage(db) {
   const hiddenMarks = hidden.map(() => "?").join(",");
   const nowLocal = nowAthensIso();
   const since = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const [articles, events, alerts, nameday, outageCount, common, shows, announced] = await Promise.all([
+  const [articles, events, alerts, nameday, outageCount, common, shows, announced, posters, photos] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks}) AND event_date IS NULL
                 ORDER BY published_at DESC LIMIT 40`).bind(...hidden).all(),
     db.prepare(`SELECT *, (SELECT 1 FROM featured_events f WHERE f.article_id = articles.id AND f.until >= ?) AS featured FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
@@ -610,6 +610,8 @@ async function homePage(db) {
                 SELECT a.title, p.pay_date AS deadline, 'πληρωμή' AS kind FROM payments p JOIN articles a ON a.id = p.article_id
                 WHERE a.status = 'published' AND p.pay_date >= ?
                 ORDER BY deadline LIMIT 8`).bind(today, today).all(),
+    db.prepare("SELECT title, poster_path FROM posters WHERE poster_path IS NOT NULL").all(),
+    db.prepare("SELECT * FROM photos").all(),
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
   // Front page news = announcements of public bodies (municipalities, Region, ΔΕΥΑ, schools...): serious and not under copyright.
@@ -617,21 +619,15 @@ async function homePage(db) {
 
   // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
   const body = `
-    ${weatherBar(common.weather)}
+    ${WX_DEFS}${weatherHero(common.weather)}
     ${alertBanner(alerts.results, true)}
-    ${pharmacyStrip(common.pharmacies)}
+    ${dashCards(common.pharmacies, outageCount.results[0]?.n || 0, deadlineItems(today, announced.results), today)}
     ${ruralStrip(today)}
-    ${deadlineStrip(today, announced.results)}
-    ${outageStrip(outageCount.results[0]?.n || 0)}
-    <a class="strip" id="next-bus" href="/dromologia"><span class="strip-icon">🚌</span><span class="strip-text">Επόμενο λεωφορείο ΚΤΕΛ<small>Διαλέξτε τη διαδρομή σας και θα βλέπετε εδώ σε πόσα λεπτά περνάει</small></span><span class="chev">›</span></a>
-    <script>(function(){try{var r=JSON.parse(localStorage.getItem("busRoute")||"null");if(!r||!r.apo)return;
-      fetch("/api/next-bus?apo="+encodeURIComponent(r.apo)+"&pros="+encodeURIComponent(r.pros||"")).then(function(x){return x.json()}).then(function(d){
-        var a=document.getElementById("next-bus"),t=a.querySelector(".strip-text");a.href="/dromologia?apo="+encodeURIComponent(r.apo)+(r.pros?"&pros="+encodeURIComponent(r.pros):"");
-        function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-        t.innerHTML=d.length?"Επόμενο λεωφορείο "+esc(d[0].origin)+" → "+esc(d[0].destination)+": "+d[0].time+"<small>σε "+d[0].minutes+"′"+(d[1]?" · μετά "+d[1].time:"")+"</small>":"Δεν υπάρχει άλλο λεωφορείο σήμερα<small>"+esc(r.apo)+(r.pros?" → "+esc(r.pros):"")+"</small>"})}catch(e){}})()</script>
     ${fireStrip(common.fire)}
     ${airStrip(common.weather)}
+    ${homeCinema(shows.results, posters.results, today)}
     ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
+    ${homeTrip(photos.results, today)}
     <nav class="tiles tiles-4" aria-label="Περισσότερα">
       <a class="tile" href="/simera"><span>✨</span>Τι κάνουμε σήμερα</a>
       <a class="tile" href="/nea"><span>📰</span>Ειδήσεις</a>
@@ -3013,6 +3009,87 @@ function wxWanted(){try{var m=localStorage.getItem("wxPlace");if(m)return m;var 
 function wxLocate(cb){if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(function(p){try{localStorage.setItem("wxGeo",p.coords.latitude.toFixed(3)+","+p.coords.longitude.toFixed(3));localStorage.removeItem("wxPlace")}catch(e){}cb(wxNearest(p.coords.latitude,p.coords.longitude))},function(){},{maximumAge:36e5,timeout:1e4})}`;
 
 // Front page: one compact weather line for the four towns. Tap = weather page.
+// Front page, mockup style: the weather as a big glass card (the visitor's own area swapped in by script).
+function weatherHero(weather) {
+  const seats = MUNICIPALITIES.map((m) => m.town);
+  const first = weather.find((w) => seats.includes(w.place));
+  if (!first) return "";
+  const all = Object.fromEntries(weather.map((w) => {
+    const d = w.d || {};
+    const [label] = weatherOf(w.code, d.is_day ?? 1, d.precip || 0);
+    return [w.place, { t: r0(w.temp_c), i: wxIcon(w.code, d.is_day ?? 1, 112, d.precip || 0), l: label,
+      s: `${r0(w.temp_max)}° / ${r0(w.temp_min)}°${d.sea?.temp != null ? ` · θάλασσα ${r0(d.sea.temp)}°` : ""}`,
+      h: (d.hours || []).slice(0, 5).map((h, i) => `<span class="wh-h${i ? "" : " on"}"><small>${i ? esc(h.t) : "Τώρα"}</small><b>${r0(h.temp)}°</b></span>`).join("") }];
+  }));
+  const m = all[first.place];
+  return `<a class="wx-hero glass" id="wxhero" href="/kairos" aria-label="Καιρός: περισσότερα">
+    <span class="wh-top"><span class="wh-place">📍 <b>${esc(first.place)}</b></span><span class="chev">›</span></span>
+    <span class="wh-main"><span class="wh-icon">${m.i}</span><span class="wh-txt"><b class="wh-temp">${m.t}°</b><span class="wh-label">${esc(m.l)}</span><small class="wh-sub">${esc(m.s)}</small></span></span>
+    ${m.h ? `<span class="wh-hours">${m.h}</span>` : ""}
+  </a>
+  <script>(function(){${WX_CLIENT}
+    var W=${JSON.stringify(all).replace(/</g, "\\u003c")},c=document.getElementById("wxhero");
+    function show(p){var w=W[p];if(!w)return;c.querySelector(".wh-icon").innerHTML=w.i;c.querySelector(".wh-temp").textContent=w.t+"°";
+      c.querySelector(".wh-place b").textContent=p;c.querySelector(".wh-label").textContent=w.l;c.querySelector(".wh-sub").textContent=w.s;
+      var h=c.querySelector(".wh-hours");if(h)h.innerHTML=w.h;c.href="/kairos?p="+encodeURIComponent(p)}
+    var p=wxWanted();if(p){show(p)}else if(navigator.permissions){navigator.permissions.query({name:"geolocation"}).then(function(s){
+      if(s.state==="granted")wxLocate(show)}).catch(function(){})}})()</script>`;
+}
+
+// Front page: four glass cards (pharmacies, next bus, outages, nearest deadline), Smart Home style.
+function dashCards(pharmacies, outages, deadlines, today) {
+  const next = deadlines[0];
+  const days = next ? Math.round((Date.parse(`${next.date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400e3) : null;
+  return `<div class="dash">
+    <a class="dash-card" href="/efimeries"><span class="dash-top"><small>Φαρμακεία</small><span class="dash-toggle${pharmacies.length ? " on" : ""}"></span></span>
+      ${pharmacies.length ? `<b class="dash-big">${pharmacies.length}</b><span class="dash-sub">εφημερεύουν σήμερα</span>` : `<b class="dash-line">Εφημερεύοντα</b><span class="dash-sub">δείτε τη λίστα</span>`}</a>
+    <a class="dash-card" href="/dromologia" id="dash-bus"><span class="dash-top"><small>ΚΤΕΛ</small></span>
+      <span class="dash-ring"><svg viewBox="0 0 58 58" width="54" height="54" aria-hidden="true"><circle cx="29" cy="29" r="23" fill="none" stroke="var(--fill)" stroke-width="6"/>
+        <circle class="dash-arc" cx="29" cy="29" r="23" fill="none" stroke="var(--tint)" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 145" transform="rotate(-90 29 29)"/></svg>
+        <b class="dash-mins">🚌</b></span><span class="dash-sub dash-bus-txt">Διαλέξτε διαδρομή</span></a>
+    <a class="dash-card" href="/diakopes"><span class="dash-top"><small>Διακοπές</small></span>
+      <b class="dash-big">${outages || "0"}</b><span class="dash-sub">${outages === 1 ? "νερού ή ρεύματος σήμερα" : outages ? "νερού ή ρεύματος σήμερα" : "καμία γνωστή σήμερα"}</span></a>
+    <a class="dash-card" href="/epidomata"><span class="dash-top"><small class="amber">Προθεσμία</small></span>
+      ${next ? `<span class="dash-line">${esc(next.title)}</span><span class="dash-cd"><b class="amber">${days}</b> <span class="dash-sub">${days === 1 ? "ημέρα" : "ημέρες"} · ${esc(dm(next.date))}</span></span>`
+        : `<span class="dash-sub">Καμία κοντινή προθεσμία</span>`}</a>
+  </div>
+  <script>(function(){try{var r=JSON.parse(localStorage.getItem("busRoute")||"null");if(!r||!r.apo)return;
+    fetch("/api/next-bus?apo="+encodeURIComponent(r.apo)+"&pros="+encodeURIComponent(r.pros||"")).then(function(x){return x.json()}).then(function(d){
+      var a=document.getElementById("dash-bus");a.href="/dromologia?apo="+encodeURIComponent(r.apo)+(r.pros?"&pros="+encodeURIComponent(r.pros):"");
+      var t=a.querySelector(".dash-bus-txt"),m=a.querySelector(".dash-mins"),arc=a.querySelector(".dash-arc");
+      if(!d.length){t.textContent="Κανένα άλλο σήμερα";m.textContent="—";return}
+      m.textContent=d[0].minutes<100?d[0].minutes+"′":d[0].time;t.textContent=d[0].origin+" → "+d[0].destination;
+      arc.setAttribute("stroke-dasharray",Math.max(6,145*(1-Math.min(d[0].minutes,60)/60))+" 145")})}catch(e){}})()</script>`;
+}
+
+// Front page: tonight's (else the next day's) titles as a poster rail, Movie Ticket style.
+function homeCinema(shows, posters, today) {
+  const posterOf = Object.fromEntries(posters.map((p) => [p.title, p.poster_path]));
+  const day = shows.some((x) => x.date === today) ? today : shows[0]?.date;
+  if (!day) return "";
+  const list = [];
+  for (const r of shows.filter((x) => x.date === day)) {
+    const g = list.find((x) => x.title === r.title);
+    g ? g.times.includes(r.time) || g.times.push(r.time) : list.push({ ...r, times: [r.time] });
+  }
+  return `<h2 class="section-head"><a href="/sinema">${day === today ? "Σινεμά &amp; θέατρο σήμερα" : "Σινεμά &amp; θέατρο αύριο"} ›</a></h2>
+    <div class="poster-rail sm">${list.slice(0, 10).map((r) => `<a class="poster-card" href="${showHref(r.venue, r.title)}">
+      ${posterOf[r.title] ? `<img class="poster-img" src="https://image.tmdb.org/t/p/w342${esc(posterOf[r.title])}" alt="Αφίσα: ${esc(r.title)}" loading="lazy">`
+        : `<span class="poster-img poster-none" aria-hidden="true">${(SHOW_KINDS[r.kind] || SHOW_KINDS.other)[0]}</span>`}
+      <span class="poster-info"><b>${esc(r.title)}</b><span class="show-times">${r.times.map((t) => `<span>${esc(t)}</span>`).join("")}</span></span></a>`).join("")}</div>`;
+}
+
+// Front page: one place to visit, as a big photo card (Traveling style). Changes every day.
+function homeTrip(photos, today) {
+  const withPhoto = SITES.filter((x) => photos.some((p) => p.name === x.name));
+  if (!withPhoto.length) return "";
+  const x = withPhoto[Number(today.slice(8, 10)) % withPhoto.length];
+  const ph = photos.find((p) => p.name === x.name);
+  return `<h2 class="section-head"><a href="/ekdromes">Εκδρομές ›</a></h2>
+    <a class="trip-card wide" href="/ekdromes#mouseia"><img src="${safeUrl(ph.url)}" alt="${esc(x.name)}" loading="lazy">
+      <span class="trip-label"><b>${esc(x.name)}</b><small>${esc(x.place)} · Φωτ.: ${esc(ph.artist)}${ph.license ? `, ${esc(ph.license)}` : ""}</small></span></a>`;
+}
+
 function weatherBar(weather) {
   const seats = MUNICIPALITIES.map((m) => m.town);
   const [first, ...others] = weather.filter((w) => seats.includes(w.place));
