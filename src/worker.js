@@ -1968,8 +1968,11 @@ function deadlineStrip(today, announced) {
 async function ruralPage(db) {
   const today = todayAthens();
   const since = new Date(Date.now() - 60 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const { results } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND published_at >= ?
-                                        ORDER BY published_at DESC LIMIT 400`).bind(since).all();
+  const [{ results }, { results: photoRows }] = await Promise.all([
+    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND published_at >= ?
+                ORDER BY published_at DESC LIMIT 400`).bind(since).all(),
+    db.prepare("SELECT * FROM photos").all()]);
+  const photoOf = Object.fromEntries(photoRows.map((p) => [p.name, p]));
   const official = results.filter(indexable);
   const words = (a) => plainGreek(`${a.title} ${a.summary}`);
   const farm = official.filter((a) => FARM_WORDS.test(words(a))).slice(0, 10);
@@ -1998,12 +2001,17 @@ async function ruralPage(db) {
     <h2 class="section-head" id="kynigi">Κυνήγι</h2>
     <p class="banner ${h.main ? "ok" : ""}">Κυνηγετική περίοδος ${esc(HUNTING.season)}: ${esc(h.line)}</p>
     ${h.main ? `<h3 class="sub-head">Επιτρέπεται σήμερα</h3>
-    <div class="group">${GAME.map((g) => {
+    <div class="game-grid">${[...GAME].sort((a, b) => gameToday(today).includes(b) - gameToday(today).includes(a)).map((g) => {
       const ok = gameToday(today).includes(g);
+      const inSeason = today >= g.from && today <= g.to;
       const when = `${dm(g.from)} – ${dm(g.to)}${g.days === "wss" ? " · Τετ, Σάβ, Κυρ" : ""}`;
-      return `<div class="row${ok ? "" : " muted"}"><span class="row-main">
-        <span class="row-title">${ok ? "✅" : "⛔"} ${esc(g.name)}</span>
-        <span class="row-sub">${esc(when)}${g.limit ? ` · έως ${esc(g.limit)} ανά έξοδο` : ""}${g.note ? ` · ${esc(g.note)}` : ""}</span></span></div>`;
+      const ph = photoOf[g.name];
+      return `<div class="game-card${ok ? " ok" : ""}">
+        <span class="game-photo">${ph ? `<img src="${safeUrl(ph.url)}" alt="${esc(g.name)}" loading="lazy">` : `<span class="strip-icon">🌾</span>`}
+          <b class="game-badge">${ok ? "Σήμερα ναι" : inSeason ? "Όχι σήμερα" : "Εκτός περιόδου"}</b></span>
+        <span class="game-body"><b>${esc(g.name)}</b><small>${esc(when)}</small>
+          ${g.limit ? `<small>Έως ${esc(g.limit)} ανά έξοδο</small>` : ""}${g.note ? `<small class="game-note">${esc(g.note)}</small>` : ""}
+          ${ph ? `<small class="photo-credit">Φωτ.: <a href="${safeUrl(ph.page)}" rel="noopener">${esc(ph.artist)}</a>${ph.license ? `, ${esc(ph.license)}` : ""}</small>` : ""}</span></div>`;
     }).join("")}</div>` : ""}
     <div class="group prose">
       <p>Η περίοδος ξεκινά ${esc(longDate(HUNTING.start))} και τελειώνει ${esc(longDate(HUNTING.end))}. Η παράταση για αγριοκούνελο έως

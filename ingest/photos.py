@@ -1,12 +1,12 @@
-"""Photos of the places on /ekdromes from Wikimedia Commons, with the author and licence shown under each.
+"""Photos of the places on /ekdromes and of the game species on /ypaithros from Wikimedia Commons, with the author and licence shown under each.
 
 For each place we take the lead image of its English Wikipedia article, but only when that image is on
 Commons (freely licensed; local non-free files are skipped), and store a ~900 px thumbnail URL plus the
-author, licence and file page. Refreshed weekly.
+author, licence and file page. Runs hourly but asks only for photos missing or older than a week.
 """
 import html
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, unquote
 
 import requests
@@ -33,6 +33,22 @@ PLACES = {
     "Αρχαιολογικό Μουσείο Ναυπλίου": "Archaeological Museum of Nafplio",
     "Αρχαιολογικό Μουσείο Άργους": "Archaeological Museum of Argos",
     "Αρχαίο θέατρο Άργους": "Theatre of Argos",
+    # Game species (names exactly as in GAME, src/outdoors.js); a group shows its first species.
+    "Λαγός": "European hare",
+    "Αγριόχοιρος": "Wild boar",
+    "Αγριοκούνελο": "European rabbit",
+    "Αλεπού": "Red fox",
+    "Μπεκάτσα": "Eurasian woodcock",
+    "Τσίχλες & κότσυφας": "Song thrush",
+    "Φάσσα & αγριοπερίστερο": "Common wood pigeon",
+    "Ορτύκι": "Common quail",
+    "Σιταρήθρα": "Eurasian skylark",
+    "Πάπιες & φαλαρίδα": "Mallard",
+    "Μπεκατσίνι & καλημάνα": "Common snipe",
+    "Φασιανός": "Common pheasant",
+    "Πετροπέρδικα": "Rock partridge",
+    "Τρυγόνι": "European turtle dove",
+    "Ψαρόνι, καρακάξα, κάργια, κουρούνα": "Common starling",
 }
 SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
@@ -56,8 +72,10 @@ def _get(url, **params):
 
 def run(db) -> int:
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fresh = {r["name"] for r in db.query("SELECT name FROM photos WHERE fetched_at >= ?", [week_ago])}
     done = 0
-    for name, article in PLACES.items():
+    for name, article in [(n, a) for n, a in PLACES.items() if n not in fresh]:
         try:
             summary = _get(SUMMARY + quote(article.replace(" ", "_")))
             file = commons_file((summary.get("originalimage") or {}).get("source", ""))
@@ -75,5 +93,5 @@ def run(db) -> int:
                  "url=excluded.url, page=excluded.page, artist=excluded.artist, license=excluded.license, fetched_at=excluded.fetched_at",
                  [name, info.get("thumburl") or info["url"], info.get("descriptionurl", ""), artist, licence, now])
         done += 1
-    print(f"[photos] {done}/{len(PLACES)} photos")
+    print(f"[photos] {done} photo(s) fetched, {len(fresh)} still fresh")
     return done
