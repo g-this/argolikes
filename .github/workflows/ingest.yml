@@ -41,6 +41,7 @@ jobs:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           RELAY_URL: https://argolikes.gr/api/relay
           RELAY_TOKEN: ${{ secrets.RELAY_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GEMINI_DELAY_SECONDS: ${{ vars.GEMINI_DELAY_SECONDS }}
         run: python run.py ${{ inputs.force && '--force' || '' }}
