@@ -1,6 +1,7 @@
 // Mountains (winter) and excursions in the Peloponnese. Hand-picked; facts from the places' own pages
 // and travel guides. Keep it short and factual; links go to the place or a guide about it.
 
+// cams[].img: the camera's latest still as snowreport.gr publishes it (shown with a link to their live player).
 // Same keys as ingest/config.py MOUNTAINS (the live snow data comes from there).
 export const MOUNTAIN_INFO = [
   {
@@ -10,8 +11,8 @@ export const MOUNTAIN_INFO = [
       "Ενοικίαση εξοπλισμού και σαλέ", "Ορειβατικό καταφύγιο στο οροπέδιο της Οστρακίνας",
       "Βόλτα στη Βυτίνα και στο Λεβίδι (16 χλμ.)"],
     cams: [
-      { label: "Βάση χιονοδρομικού", url: "https://www.snowreport.gr/snowcam/mainalo/aetos.html" },
-      { label: "Ακτούρος", url: "https://www.snowreport.gr/snowcam/mainalo/live.html" }],
+      { label: "Βάση χιονοδρομικού", url: "https://www.snowreport.gr/snowcam/mainalo/aetos.html", img: "https://www.snowreport.gr/snowcam/mainalo/aetos.jpg" },
+      { label: "Ακτούρος", url: "https://www.snowreport.gr/snowcam/mainalo/live.html", img: "https://www.snowreport.gr/snowcam/mainalo/current.jpg" }],
     lat: 37.65129, lon: 22.26646,
   },
   {
@@ -21,11 +22,11 @@ export const MOUNTAIN_INFO = [
       "Snowboard, βόλτες με snowmobile", "Σαλέ με εστιατόριο, ενοικίαση εξοπλισμού και σχολές σκι",
       "Βραδιές σκι συνήθως τα Σάββατα"],
     cams: [
-      { label: "Βάση χιονοδρομικού", url: "https://www.snowreport.gr/snowcam/kalavrita/live.html" },
-      { label: "Πανόραμα Χελμού", url: "https://www.snowreport.gr/snowcam/kalavrita/live2.html" },
-      { label: "Ανεράδα", url: "https://www.snowreport.gr/snowcam/kalavrita/anerada.html" },
+      { label: "Βάση χιονοδρομικού", url: "https://www.snowreport.gr/snowcam/kalavrita/live.html", img: "https://www.snowreport.gr/snowcam/kalavrita/artemis.jpg" },
+      { label: "Πανόραμα Χελμού", url: "https://www.snowreport.gr/snowcam/kalavrita/live2.html", img: "https://www.snowreport.gr/snowcam/kalavrita/helmospanorama.jpg" },
+      { label: "Ανεράδα", url: "https://www.snowreport.gr/snowcam/kalavrita/anerada.html", img: "https://www.snowreport.gr/snowcam/kalavrita/anerada.jpg" },
       { label: "Πίστα «Χάρος» (meteology)", url: "https://www.meteology.gr/kamera_kalavryta_en.html" },
-      { label: "Κάτω Λουσοί", url: "https://www.snowreport.gr/snowcam/kalavrita/katolousoi.html" }],
+      { label: "Κάτω Λουσοί", url: "https://www.snowreport.gr/snowcam/kalavrita/katolousoi.html", img: "https://www.snowreport.gr/snowcam/kalavrita/katolousoi.jpg" }],
     lat: 38.00608, lon: 22.19678,
   },
   {
@@ -35,7 +36,7 @@ export const MOUNTAIN_INFO = [
       "Σαλέ, ενοικίαση εξοπλισμού και snowmobile", "Μονοπάτια προς Μικρή και Μεγάλη Ζήρεια και την κοιλάδα της Φλαμπουρίτσας",
       "Λίμνη Δασίου κοντά στο κέντρο", "Φαγητό στα Τρίκαλα Κορινθίας (12 χλμ.)"],
     cams: [
-      { label: "Χιονοδρομικό Ζήρειας", url: "https://www.snowreport.gr/snowcam/ziria/live.html" },
+      { label: "Χιονοδρομικό Ζήρειας", url: "https://www.snowreport.gr/snowcam/ziria/live.html", img: "https://www.snowreport.gr/snowcam/ziria/live.jpg" },
       { label: "Πανοραμικά Τρίκαλα Κορινθίας (Windy)", url: "https://www.windy.com/webcams/1349953209" }],
     lat: 37.94633, lon: 22.431,
   },
