@@ -164,7 +164,7 @@ async function handle(request, env) {
     }
     if (path === "/sinema") return html(await showsPage(env.DB, url.searchParams.get("k")));
     if (path === "/vouna") return html(await mountainsPage(env.DB));
-    if (path === "/ekdromes") return html(excursionsPage());
+    if (path === "/ekdromes") return html(await excursionsPage(env.DB));
     if (path === "/dromologia") return html(await timetablesPage(env.DB, url.searchParams));
     if (path.startsWith("/paralies/")) {
       const page = await beachPage(env.DB, decodeURIComponent(path.slice(10)));
@@ -290,15 +290,19 @@ async function mountainsPage(db) {
     description: "Χιόνι, καιρός και live κάμερες στα χιονοδρομικά Μαινάλου, Καλαβρύτων και Ζήρειας και στα βουνά της Πελοποννήσου." });
 }
 
-function excursionsPage() {
+async function excursionsPage(db) {
   const today = todayAthens();
+  const { results: photoRows } = await db.prepare("SELECT * FROM photos").all();
+  const photoOf = Object.fromEntries(photoRows.map((p) => [p.name, p]));
+  const credit = (p) => `<a class="photo-credit" href="${safeUrl(p.page)}" rel="noopener">Φωτ.: ${esc(p.artist)}${p.license ? ` · ${esc(p.license)}` : ""}</a>`;
   const month = Number(today.slice(5, 7));
   const now = month >= 11 || month <= 3 ? "winter" : month >= 6 && month <= 9 ? "summer" : null;
   const order = now === "winter" ? ["winter", "all", "summer"] : now === "summer" ? ["summer", "all", "winter"] : ["all", "winter", "summer"];
   const heads = { winter: "❄️ Για τον χειμώνα", summer: "☀️ Για το καλοκαίρι", all: "Όλο τον χρόνο" };
   const row = (e) => {
     const link = e.href || e.url;
-    return `<div class="row"><span class="row-main">
+    const ph = photoOf[e.name];
+    return `<div class="row trip-row">${ph ? `<figure class="trip-photo"><img src="${safeUrl(ph.url)}" alt="${esc(e.name)}" loading="lazy">${credit(ph)}</figure>` : ""}<span class="row-main">
       <span class="row-kicker">${esc(e.place)}</span>
       <span class="row-title">${esc(e.name)}</span>
       <span class="row-sub">${esc(e.text)}</span>
@@ -318,8 +322,10 @@ function excursionsPage() {
     <h2 class="section-head" id="mouseia">🏛️ Μουσεία &amp; αρχαιολογικοί χώροι Αργολίδας</h2>
     <p class="banner ${free ? "ok" : ""}">${free ? "<b>Σήμερα η είσοδος είναι ελεύθερη</b> στους κρατικούς αρχαιολογικούς χώρους και μουσεία."
       : `Επόμενη ημέρα ελεύθερης εισόδου: <b>${next ? `${DAYS[new Date(next + "T12:00:00Z").getUTCDay()]} ${fmt(next)}` : "—"}</b>.`}</p>
-    <div class="group">${SITES.map((x) => `<div class="row"><span class="row-main"><span class="row-title">${esc(x.name)}</span>
-      <span class="row-sub">${esc(x.place)}</span></span></div>`).join("")}</div>
+    <div class="trip-rail">${SITES.map((x) => { const ph = photoOf[x.name];
+      return `<a class="trip-card" href="${SITES_URL}" rel="noopener" target="_blank">${ph ? `<img src="${safeUrl(ph.url)}" alt="${esc(x.name)}" loading="lazy">` : `<span class="trip-none" aria-hidden="true">🏛️</span>`}
+      <span class="trip-label"><b>${esc(x.name)}</b><small>${esc(x.place)}</small></span></a>`; }).join("")}</div>
+    ${SITES.some((x) => photoOf[x.name]) ? `<p class="note">Φωτογραφίες: ${SITES.filter((x) => photoOf[x.name]).map((x) => credit(photoOf[x.name])).join(" · ")} (Wikimedia Commons).</p>` : ""}
     <p class="note">Ελεύθερη είσοδος: 1η και 3η Κυριακή Νοεμβρίου–Μαρτίου, 6/3, 25/3, 18/4, 18/5, 28/10 και το τελευταίο
       Σαββατοκύριακο του Σεπτεμβρίου. Ωράρια και εισιτήρια: <a href="${SITES_URL}" rel="noopener">odysseus.culture.gr</a>.</p>
     <p class="note">Ξέρετε μια ωραία εκδρομή στην Πελοπόννησο; <a href="/steile">Στείλτε μας</a>.</p>`;
