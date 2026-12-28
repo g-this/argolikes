@@ -223,6 +223,7 @@ async function handle(request, env) {
     }
     if (path === "/efimeries") return html(await dutiesPage(env.DB, MUN_BY_SLUG[url.searchParams.get("dimos")] || null));
     if (path === "/diakopes") return html(await outagesPage(env.DB));
+    if (path === "/sxetika") return html(aboutPage());
     if (path === "/oroi") return html(termsPage());
     return html(notFoundPage(), 404);
   } catch (e) {
@@ -1968,8 +1969,11 @@ function deadlineStrip(today, announced) {
 async function ruralPage(db) {
   const today = todayAthens();
   const since = new Date(Date.now() - 60 * 86400e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const { results } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND published_at >= ?
-                                        ORDER BY published_at DESC LIMIT 400`).bind(since).all();
+  const [{ results }, { results: photoRows }] = await Promise.all([
+    db.prepare(`SELECT * FROM articles WHERE status = 'published' AND published_at >= ?
+                ORDER BY published_at DESC LIMIT 400`).bind(since).all(),
+    db.prepare("SELECT * FROM photos").all()]);
+  const photoOf = Object.fromEntries(photoRows.map((p) => [p.name, p]));
   const official = results.filter(indexable);
   const words = (a) => plainGreek(`${a.title} ${a.summary}`);
   const farm = official.filter((a) => FARM_WORDS.test(words(a))).slice(0, 10);
@@ -1998,12 +2002,17 @@ async function ruralPage(db) {
     <h2 class="section-head" id="kynigi">Κυνήγι</h2>
     <p class="banner ${h.main ? "ok" : ""}">Κυνηγετική περίοδος ${esc(HUNTING.season)}: ${esc(h.line)}</p>
     ${h.main ? `<h3 class="sub-head">Επιτρέπεται σήμερα</h3>
-    <div class="group">${GAME.map((g) => {
+    <div class="game-grid">${[...GAME].sort((a, b) => gameToday(today).includes(b) - gameToday(today).includes(a)).map((g) => {
       const ok = gameToday(today).includes(g);
+      const inSeason = today >= g.from && today <= g.to;
       const when = `${dm(g.from)} – ${dm(g.to)}${g.days === "wss" ? " · Τετ, Σάβ, Κυρ" : ""}`;
-      return `<div class="row${ok ? "" : " muted"}"><span class="row-main">
-        <span class="row-title">${ok ? "✅" : "⛔"} ${esc(g.name)}</span>
-        <span class="row-sub">${esc(when)}${g.limit ? ` · έως ${esc(g.limit)} ανά έξοδο` : ""}${g.note ? ` · ${esc(g.note)}` : ""}</span></span></div>`;
+      const ph = photoOf[g.name];
+      return `<div class="game-card${ok ? " ok" : ""}">
+        <span class="game-photo">${ph ? `<img src="${safeUrl(ph.url)}" alt="${esc(g.name)}" loading="lazy">` : `<span class="strip-icon">🌾</span>`}
+          <b class="game-badge">${ok ? "Σήμερα ναι" : inSeason ? "Όχι σήμερα" : "Εκτός περιόδου"}</b></span>
+        <span class="game-body"><b>${esc(g.name)}</b><small>${esc(when)}</small>
+          ${g.limit ? `<small>Έως ${esc(g.limit)} ανά έξοδο</small>` : ""}${g.note ? `<small class="game-note">${esc(g.note)}</small>` : ""}
+          ${ph ? `<small class="photo-credit">Φωτ.: <a href="${safeUrl(ph.page)}" rel="noopener">${esc(ph.artist)}</a>${ph.license ? `, ${esc(ph.license)}` : ""}</small>` : ""}</span></div>`;
     }).join("")}</div>` : ""}
     <div class="group prose">
       <p>Η περίοδος ξεκινά ${esc(longDate(HUNTING.start))} και τελειώνει ${esc(longDate(HUNTING.end))}. Η παράταση για αγριοκούνελο έως
@@ -2316,7 +2325,7 @@ async function sitemap(db) {
   const { results: rows } = await db.prepare(`SELECT id, published_at, source, source_name FROM articles WHERE status = 'published'
                                         ORDER BY published_at DESC LIMIT 5000`).all();
   const results = rows.filter(indexable);
-  const fixed = ["/", "/nea", "/imerologio", "/epidomata", "/ypaithros", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en",
+  const fixed = ["/", "/nea", "/imerologio", "/epidomata", "/ypaithros", "/vouna", "/ekdromes", "/dromologia", "/paralies", "/sinema", "/ekdiloseis", "/ektakta", "/kairos", "/evdomada", "/xrisima", "/xartis", "/odigos", "/dimos", "/en", "/sxetika",
     ...MUNICIPALITIES.map((m) => `/dimos/${m.slug}`), "/efimeries", "/diakopes", "/kat", "/kat/ola", "/oroi", "/steile", "/steile-ekdilosi", "/eidopoiiseis", "/simera", "/douleies",
     ...Object.values(CAT_SLUG).map((s) => `/kat/${s}`),
     ...DUTY_TOWNS.map(([n]) => `/efimeries/${slugGr(n)}`), ...WEATHER_ORDER.map((p) => `/kairos/${slugGr(p)}`)];
@@ -3200,7 +3209,20 @@ function powerRow(o) {
     <span class="row-kicker">${esc(mun ? mun.short : o.muni_label)} · ${esc(o.starts_at)} – ${esc(o.ends_at.split(" ").pop())}</span>
     <span class="row-title">${esc(o.area)}</span>
     ${o.reason ? `<span class="row-sub">${esc(o.reason)}</span>` : ""}
+    ${outageBar(o.starts_at, o.ends_at)}
   </span></div>`;
+}
+
+// Progress of a planned outage through its time window ("DD/MM/YYYY HH:MM", Athens time) as a glowing bar.
+function outageBar(start, end) {
+  const toMin = (t) => { const m = /(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d)/.exec(t || ""); return m ? Date.UTC(+m[3], m[2] - 1, +m[1], +m[4], +m[5]) / 60000 : null; };
+  const n = nowAthensIso(), now = Date.UTC(+n.slice(0, 4), n.slice(5, 7) - 1, +n.slice(8, 10), +n.slice(11, 13), +n.slice(14, 16)) / 60000;
+  const s = toMin(start), e = toMin(end);
+  if (s == null || e == null || e <= s) return "";
+  const p = Math.max(0, Math.min(1, (now - s) / (e - s)));
+  const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}ω ${Math.round(m % 60)}′` : `${Math.round(m)}′`);
+  const label = now < s ? `Ξεκινά σε ${hm(s - now)}` : now > e ? "Ολοκληρώθηκε" : `Σε εξέλιξη · απομένουν ${hm(e - now)}`;
+  return `<span class="pw-bar${now >= s && now <= e ? " live" : ""}"><span class="pw-track"><i style="width:${(p * 100).toFixed(1)}%"></i></span><small>${label}</small></span>`;
 }
 
 function noticeRow(a) {
@@ -3338,6 +3360,28 @@ const ICON = {
 
 const DEFAULT_DESC = "Ειδήσεις από όλη την Αργολίδα: Άργος, Ναύπλιο, Επίδαυρος, Ερμιονίδα. Εφημερεύοντα φαρμακεία, καιρός, εκδηλώσεις.";
 
+// Everything that used to fill the footer: news sources, all pages, data sources, sister site, design credits.
+function aboutPage() {
+  const pages = [["/steile", "Στείλτε μας είδηση"], ["/steile-ekdilosi", "Στείλτε μας εκδήλωση"], ["/eidopoiiseis", "Ειδοποιήσεις"], ["/kat", "Αρχείο"],
+    ["/evdomada", "Η εβδομάδα"], ["/anazitisi", "Αναζήτηση"], ["/douleies", "Θέσεις εργασίας"], ["/ekloges", "Εκλογές"], ["/simera", "Τι κάνουμε σήμερα"],
+    ["/xamena", "Χαμένα &amp; βρεθέντα"], ["/provlima", "Αναφορά προβλήματος"], ["/xrisima", "Χρήσιμα"], ["/xartis", "Χάρτης"], ["/odigos", "Οδηγός"],
+    ["/dimos", "Δήμοι"], ["/kairos", "Καιρός"], ["/oroi", "Όροι &amp; απόρρητο"]];
+  const body = `
+    <h2 class="section-head">Πηγές ειδήσεων</h2>
+    <div class="group prose"><p>Ειδήσεις από ${SOURCES.map((s) => `<a href="${esc(s.url)}" rel="noopener">${esc(s.name)}</a>`).join(", ")} σε δικές μας περιλήψεις, με σύνδεσμο στο πρωτότυπο.</p>
+      <p>Φαρμακεία: Φαρμακευτικός Σύλλογος Αργολίδας · Καιρός: Open-Meteo.</p></div>
+    <h2 class="section-head">Όλες οι σελίδες</h2>
+    <nav class="chips chips-wrap" aria-label="Σελίδες">${pages.map(([h, l]) => `<a class="chip" href="${h}">${l}</a>`).join("")}</nav>
+    <h2 class="section-head">Από τους ίδιους</h2>
+    <div class="group prose"><p><a href="https://asfales.gr" rel="noopener">asfales.gr</a> — ανακλήσεις τροφίμων και προϊόντων</p>
+      <p>Σχεδιασμός &amp; κατασκευή: <a href="https://argolix.gr/?utm_source=argolikes&amp;utm_medium=about" rel="noopener">argolix.gr</a> — ιστοσελίδες για επιχειρήσεις της Αργολίδας</p></div>
+    <h2 class="section-head">Αναφορές δημιουργών</h2>
+    <div class="group prose"><p class="credits">Στοιχεία σχεδίασης από το Figma Community: <a href="https://www.figma.com/community/file/1354359385796677513" rel="noopener">Smart Home App Design</a> και <a href="https://www.figma.com/community/file/1102953368834419129" rel="noopener">Movie Ticket Booking App Design</a> (Sourasith), <a href="https://www.figma.com/community/file/1100826294536456295" rel="noopener">Weather App UI Design</a> (Aksonvady), <a href="https://www.figma.com/community/file/1160051068328867627" rel="noopener">Traveling Mobile app</a> (Pickolab Studio) · άδεια <a href="https://creativecommons.org/licenses/by/4.0/deed.el" rel="noopener license">CC BY 4.0</a>, με αλλαγές.</p>
+      <p>Φωτογραφίες τόπων και θηραμάτων: Wikimedia Commons (ο δημιουργός και η άδεια κάτω από κάθε φωτογραφία).</p></div>`;
+  return layout({ title: "Πηγές & πληροφορίες", heading: "Πηγές & πληροφορίες", sub: "argolikes.gr", body, path: "/sxetika",
+    description: "Από πού προέρχονται οι ειδήσεις και τα στοιχεία του argolikes.gr, όλες οι σελίδες και οι αναφορές δημιουργών." });
+}
+
 function layout({ title, heading = "", sub = "", body, active = null, description = DEFAULT_DESC, path = null, ogType = "website", head = "", noindex = false }) {
   const pageTitle = title ? `${title} — ${SITE.name}` : `${SITE.name} — Ειδήσεις Αργολίδας`;
   const canonical = path ? `${SITE.url}${path}` : null;
@@ -3405,14 +3449,8 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
   ${heading ? `<div class="hero"><p class="hero-sub">${esc(sub)}</p><h1>${esc(heading)}</h1></div>` : ""}
   ${body}
   <footer class="foot">
-    <p>Ειδήσεις από ${SOURCES.map((s) => `<a href="${esc(s.url)}" rel="noopener">${esc(s.name)}</a>`).join(", ")} σε δικές μας περιλήψεις, με σύνδεσμο στο πρωτότυπο.</p>
-    <p><a href="/steile">Στείλτε μας είδηση</a> · <a href="/steile-ekdilosi">Στείλτε μας εκδήλωση</a> · <a href="/eidopoiiseis">Ειδοποιήσεις</a> · <a href="/kat">Αρχείο</a> ·
-      <a href="/evdomada">Η εβδομάδα</a> · <a href="/anazitisi">Αναζήτηση</a> · <a href="/douleies">Θέσεις εργασίας</a> · <a href="/ekloges">Εκλογές</a> · <a href="/simera">Τι κάνουμε σήμερα</a> · <a href="/xamena">Χαμένα &amp; βρεθέντα</a> · <a href="/provlima">Αναφορά προβλήματος</a> · <a href="/xrisima">Χρήσιμα</a> · <a href="/xartis">Χάρτης</a> · <a href="/odigos">Οδηγός</a> ·
-      <a href="/dimos">Δήμοι</a> · <a href="/kairos">Καιρός</a> · <a href="/oroi">Πληροφορίες</a></p>
-    <p>Φαρμακεία: Φαρμακευτικός Σύλλογος Αργολίδας · Καιρός: Open-Meteo · <a href="/oroi">Όροι &amp; απόρρητο</a></p>
-    <p>Από τους ίδιους: <a href="https://asfales.gr" rel="noopener">asfales.gr</a> — ανακλήσεις τροφίμων και προϊόντων</p>
-    <p>Σχεδιασμός &amp; κατασκευή: <a href="https://argolix.gr/?utm_source=argolikes&amp;utm_medium=footer" rel="noopener">argolix.gr</a> — ιστοσελίδες για επιχειρήσεις της Αργολίδας</p>
-    <p class="credits">Στοιχεία σχεδίασης από το Figma Community: <a href="https://www.figma.com/community/file/1354359385796677513" rel="noopener">Smart Home App Design</a> και <a href="https://www.figma.com/community/file/1102953368834419129" rel="noopener">Movie Ticket Booking App Design</a> (Sourasith), <a href="https://www.figma.com/community/file/1100826294536456295" rel="noopener">Weather App UI Design</a> (Aksonvady), <a href="https://www.figma.com/community/file/1160051068328867627" rel="noopener">Traveling Mobile app</a> (Pickolab Studio) · άδεια <a href="https://creativecommons.org/licenses/by/4.0/deed.el" rel="noopener license">CC BY 4.0</a>, με αλλαγές.</p>
+    <p><a href="/sxetika">Πηγές, σύνδεσμοι &amp; πληροφορίες</a> · <a href="/oroi">Όροι &amp; απόρρητο</a> ·
+      Κατασκευή: <a href="https://argolix.gr/?utm_source=argolikes&amp;utm_medium=footer" rel="noopener">argolix.gr</a></p>
   </footer>
 </main>
 <nav class="tabbar" aria-label="Κύρια πλοήγηση">${tabLinks("tab")}</nav>

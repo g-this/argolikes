@@ -944,3 +944,45 @@ body::after { width: 460px; height: 460px; left: -220px; top: 45vh; background: 
 .primary-btn { background: linear-gradient(180deg, #3577e8, #2559d9); color: #fff; border: 0; box-shadow: 0 0 20px rgba(76, 155, 255, .45); }
 .cal { border: 1px solid var(--glass-border); background: var(--fill); box-shadow: 0 6px 16px rgba(46, 107, 230, .18); overflow: hidden; }
 .cal-m { background: linear-gradient(90deg, #ff6b6b, #e0306f); }
+
+/* ---------- hunting: game species as photo cards ---------- */
+.game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.game-card { display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: var(--card); border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); opacity: .72; }
+.game-card.ok { opacity: 1; box-shadow: var(--shadow), 0 0 0 1px rgba(47, 191, 127, .45), 0 0 22px rgba(47, 191, 127, .22); }
+.game-photo { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; background: linear-gradient(160deg, #6ee59a55, #1fa45f33); }
+.game-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.game-card:not(.ok) .game-photo img { filter: grayscale(.7); }
+.game-photo .strip-icon { width: 46px; height: 46px; }
+.game-badge { position: absolute; left: 8px; bottom: 8px; padding: 4px 9px; border-radius: 10px; font-size: 11.5px; color: #fff;
+  background: rgba(20, 24, 36, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .25); }
+.game-card.ok .game-badge { background: linear-gradient(180deg, #40d483, #1fa45f); border-color: transparent; box-shadow: 0 0 14px rgba(47, 191, 127, .6); }
+.game-body { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; }
+.game-body b { font-size: 15px; line-height: 1.25; }
+.game-body small { font-size: 12px; color: var(--label-2); }
+.game-body .game-note { color: var(--c-orange); }
+.game-body .photo-credit { font-size: 10.5px; margin-top: 4px; }
+@media (min-width: 700px) { .game-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.chips-wrap { flex-wrap: wrap; overflow: visible; }
+.foot { margin-top: 28px; padding-bottom: 8px; }
+
+/* ---------- forms: glass fields; notification topics as Smart Home switches; outage time bar ---------- */
+.form input:not([type="checkbox"]):not([type="radio"]), .form textarea, .form select, .search-form input {
+  background: var(--fill); border: 1px solid var(--glass-border); border-radius: 14px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: border-color .15s, box-shadow .15s; }
+.form input:focus, .form textarea:focus, .form select:focus, .search-form input:focus { outline: 0; border-color: rgba(90, 166, 255, .8); box-shadow: 0 0 0 3px rgba(90, 166, 255, .2), 0 0 18px rgba(90, 166, 255, .25); }
+.push-topic { position: relative; }
+.push-topic input[type="checkbox"], .form label.check input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 28px; border-radius: 14px;
+  background: var(--fill); border: 1px solid var(--glass-border); position: relative; cursor: pointer; transition: background .2s, box-shadow .2s; margin: 0; }
+.push-topic input[type="checkbox"]::after, .form label.check input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+  border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); transition: transform .2s; }
+.push-topic input[type="checkbox"]:checked, .form label.check input[type="checkbox"]:checked { background: linear-gradient(180deg, #40d483, #1fa45f); border-color: transparent;
+  box-shadow: 0 0 14px rgba(47, 191, 127, .55); }
+.push-topic input[type="checkbox"]:checked::after, .form label.check input[type="checkbox"]:checked::after { transform: translateX(18px); }
+.pw-bar { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.pw-track { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.pw-track i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ffd36b, #f08a1c); }
+.pw-bar.live .pw-track i { box-shadow: 0 0 10px rgba(255, 180, 61, .8); }
+.pw-bar small { font-size: 12px; color: var(--label-2); }
+.pw-bar.live small { color: #c07a12; font-weight: 600; }
+:root[data-theme="dark"] .pw-bar.live small { color: #ffd36b; }
