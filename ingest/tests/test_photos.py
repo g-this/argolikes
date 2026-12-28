@@ -19,6 +19,10 @@ class PhotosTest(unittest.TestCase):
         self.assertEqual(photos.commons_file("https://upload.wikimedia.org/wikipedia/commons/a/ab/Lion_Gate_%28Mycenae%29.jpg"),
                          "Lion_Gate_(Mycenae).jpg")
         self.assertIsNone(photos.commons_file("https://upload.wikimedia.org/wikipedia/en/1/12/Poster.jpg"))
+        # Wikipedia now adds tracking parameters to image URLs; they are not part of the file name.
+        self.assertEqual(photos.commons_file("https://upload.wikimedia.org/wikipedia/commons/1/17/Palamidi_fortress_%28Nafplio%2C_Greece%29.jpg"
+                                             "?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"),
+                         "Palamidi_fortress_(Nafplio,_Greece).jpg")
 
     def test_credit(self):
         meta = {"Artist": {"value": '<a href="//commons.wikimedia.org/wiki/User:X">Jane Doe</a>'}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}
