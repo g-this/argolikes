@@ -610,7 +610,7 @@ async function homePage(db) {
                 SELECT a.title, p.pay_date AS deadline, 'πληρωμή' AS kind FROM payments p JOIN articles a ON a.id = p.article_id
                 WHERE a.status = 'published' AND p.pay_date >= ?
                 ORDER BY deadline LIMIT 8`).bind(today, today).all(),
-    db.prepare("SELECT title, poster_path FROM posters WHERE poster_path IS NOT NULL").all(),
+    loadArt(db),
     db.prepare("SELECT * FROM photos").all(),
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
@@ -625,7 +625,7 @@ async function homePage(db) {
     ${ruralStrip(today)}
     ${fireStrip(common.fire)}
     ${airStrip(common.weather)}
-    ${homeCinema(shows.results, posters.results, today)}
+    ${homeCinema(shows.results, posters, today)}
     ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
     ${homeTrip(photos.results, today)}
     <nav class="tiles tiles-4" aria-label="Περισσότερα">
@@ -2058,6 +2058,42 @@ const SHOW_KINDS = { film: ["🎬", "Ταινία"], theatre: ["🎭", "Θέατ
   exhibition: ["🖼️", "Έκθεση"], workshop: ["✏️", "Εργαστήρι"], other: ["📅", "Εκδήλωση"] };
 const SHOW_FILTERS = [["", "Όλα"], ["film", "🎬 Σινεμά"], ["theatre", "🎭 Θέατρο"], ["kids", "🧸 Παιδικά"], ["music", "🎵 Μουσική"],
   ["ekd", "📅 Εκδηλώσεις"]];
+// Line glyphs for the designed poster a show gets when neither TMDB nor the venue's page has a picture.
+const KIND_GLYPH = {
+  theatre: '<path d="M6 10h22v12a11 11 0 0 1-22 0z"/><path d="M11 17h3M20 17h3M12 24q5 4 10 0"/><path d="M30 18h12v10a10 10 0 0 1-16 8"/><path d="M33 25h2M38 25h2M33 33q3.5-3 7 0"/>',
+  film: '<rect x="6" y="18" width="36" height="22" rx="3"/><path d="M6 18l34-8 2 7M14 16l5 3M24 13l5 4M34 11l5 4"/><path d="M20 25v9l8-4.5z"/>',
+  music: '<path d="M18 36V10l20-4v26"/><circle cx="13" cy="36" r="5"/><circle cx="33" cy="32" r="5"/>',
+  kids: '<path d="M24 6l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z"/>',
+  exhibition: '<rect x="6" y="8" width="36" height="32" rx="3"/><path d="M6 34l11-11 8 8 6-6 11 11"/><circle cx="32" cy="17" r="3"/>',
+  workshop: '<path d="M10 38l4-12 20-20 8 8-20 20z"/><path d="M28 12l8 8M10 38l12-4"/>',
+  other: '<rect x="7" y="10" width="34" height="30" rx="4"/><path d="M7 19h34M16 6v8M32 6v8"/>',
+};
+
+// A show's poster: TMDB first, then the picture on the venue's own programme page (linked, never copied), and
+// under both a designed poster in the site's style, which stays if a linked picture fails to load.
+function posterArt(r, art, size, cls) {
+  const tmdb = art.tmdb[r.title];
+  const src = tmdb ? `https://image.tmdb.org/t/p/${size}${tmdb}` : art.src[`${r.venue}\u0001${r.title}`];
+  const label = (SHOW_KINDS[r.kind] || SHOW_KINDS.other)[1];
+  const venue = VENUES.find((v) => v.key === r.venue);
+  return `<span class="${cls} poster-art k-${esc(r.kind in KIND_GLYPH ? r.kind : "other")}">
+    <span class="pa-label">${esc(label)}</span>
+    <svg class="pa-glyph" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KIND_GLYPH[r.kind] || KIND_GLYPH.other}</svg>
+    <b class="pa-title">${esc(r.title)}</b><span class="pa-venue">${esc(venue ? venue.name : "")}</span>
+    ${src ? `<img src="${safeUrl(src)}" alt="Αφίσα: ${esc(r.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
+}
+
+const artNote = (art) => art.anyTmdb || art.anySrc ? `<p class="note">Αφίσες: ${[art.anySrc ? "από τις σελίδες των αιθουσών" : "",
+  art.anyTmdb ? `<a href="https://www.themoviedb.org/" rel="noopener">TMDB</a> (This product uses the TMDB API but is not endorsed or certified by TMDB.)` : ""].filter(Boolean).join(" και ")}.</p>` : "";
+
+async function loadArt(db) {
+  const [{ results: t }, { results: s }] = await Promise.all([
+    db.prepare("SELECT title, poster_path FROM posters WHERE poster_path IS NOT NULL").all(),
+    db.prepare("SELECT venue, title, url FROM show_images").all()]);
+  return { tmdb: Object.fromEntries(t.map((p) => [p.title, p.poster_path])),
+    src: Object.fromEntries(s.map((p) => [`${p.venue}\u0001${p.title}`, p.url])), anyTmdb: t.length > 0, anySrc: s.length > 0 };
+}
+
 const showHref = (venue, title) => `/sinema/t?v=${encodeURIComponent(venue)}&t=${encodeURIComponent(title)}`;
 
 // One film / show at one venue: every date and time in the next two weeks, and the venue's details.
@@ -2068,12 +2104,14 @@ async function showPage(db, venueKey, title) {
   const { results } = await db.prepare("SELECT * FROM shows WHERE venue = ? AND title = ? AND date >= ? ORDER BY date, time")
     .bind(venueKey, title, today).all();
   if (!results.length) return null;
+  const art = await loadArt(db);
   const [icon, label] = SHOW_KINDS[results[0].kind] || SHOW_KINDS.other;
   const info = results.find((r) => r.info)?.info;
   const dates = [...new Set(results.map((r) => r.date))];
   const dayName = (d) => (d === today ? "Σήμερα" : d === addDays(today, 1) ? "Αύριο"
     : `${DAYS[new Date(d + "T12:00:00Z").getUTCDay()]} ${d.split("-").reverse().slice(0, 2).join("/")}`);
   const body = `
+    <div class="show-hero">${posterArt(results[0], art, "w500", "poster-img")}</div>
     <p class="banner">${icon} ${esc(label)}${info ? ` · ${esc(info)}` : ""}</p>
     <h2 class="section-head">Προβολές &amp; ώρες</h2>
     <div class="group">${dates.map((d) => `<div class="row"><span class="row-main"><span class="row-title">${dayName(d)}</span>
@@ -2085,7 +2123,7 @@ async function showPage(db, venueKey, title) {
         ${v.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(v.phone)}" aria-label="Κλήση ${esc(v.name)}">${ICON.phone}</a></span>` : ""}</div>
       ${v.url ? `<a class="row row-link" href="${safeUrl(v.url)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">Πρόγραμμα &amp; εισιτήρια στη σελίδα της αίθουσας</span></span><span class="chev">↗</span></a>` : ""}
     </div>
-    <p class="note">Ώρες όπως τις δημοσιεύει η αίθουσα· μπορεί να αλλάξουν. <a href="/sinema">Όλο το πρόγραμμα ›</a></p>`;
+    <p class="note">Ώρες όπως τις δημοσιεύει η αίθουσα· μπορεί να αλλάξουν. <a href="/sinema">Όλο το πρόγραμμα ›</a></p>${artNote(art)}`;
   return layout({ title: `${title} — ${v.name}`, heading: title, sub: `${v.name} · ${v.town}`, body, path: showHref(venueKey, title), active: "events",
     description: `${title}: ώρες προβολών στο ${v.name}, ${v.town}.` });
 }
@@ -2103,14 +2141,10 @@ async function showsPage(db, kind) {
       <a class="more-link" href="/ekdiloseis">Όλες οι εκδηλώσεις ανά δήμο ›</a>`;
     return layout({ title: "Σινεμά & Θέατρο — Εκδηλώσεις", heading: "Σινεμά & Θέατρο", sub: "Αργολίδα", body, path: "/sinema?k=ekd", active: "events" });
   }
-  const [{ results }, { results: posterRows }] = await Promise.all([
+  const [{ results }, art] = await Promise.all([
     db.prepare(`SELECT * FROM shows WHERE date >= ? AND date <= ? ${k ? "AND kind = ?" : ""}
                 ORDER BY date, time`).bind(...[today, addDays(today, 13), k].filter(Boolean)).all(),
-    db.prepare("SELECT title, poster_path FROM posters WHERE poster_path IS NOT NULL").all()]);
-  const posterOf = Object.fromEntries(posterRows.map((p) => [p.title, p.poster_path]));
-  const poster = (title, kind, size, cls) => posterOf[title]
-    ? `<img class="${cls}" src="https://image.tmdb.org/t/p/${size}${esc(posterOf[title])}" alt="Αφίσα: ${esc(title)}" loading="lazy">`
-    : `<span class="${cls} poster-none" aria-hidden="true">${(SHOW_KINDS[kind] || SHOW_KINDS.other)[0]}</span>`;
+    loadArt(db)]);
   const byVenue = Object.fromEntries(VENUES.map((v) => [v.key, v]));
   const days = [...new Set(results.map((r) => r.date))];
   const dayName = (d) => (d === today ? "Σήμερα" : d === addDays(today, 1) ? "Αύριο"
@@ -2125,7 +2159,7 @@ async function showsPage(db, kind) {
       const v = byVenue[g.venue] || { name: g.venue, town: "", url: "#" };
       const [, label] = SHOW_KINDS[g.kind] || SHOW_KINDS.other;
       return `<a class="row row-link show-row" href="${showHref(g.venue, g.title)}">
-        ${poster(g.title, g.kind, "w154", "show-thumb")}
+        ${posterArt(g, art, "w154", "show-thumb")}
         <span class="row-main"><span class="row-kicker">${esc(label)} · ${esc(v.name)} · ${esc(v.town)}</span>
           <span class="row-title">${esc(g.title)}</span>
           ${g.info ? `<span class="row-sub">${esc(g.info)}</span>` : ""}
@@ -2141,7 +2175,7 @@ async function showsPage(db, kind) {
     rail.push({ ...r, times: [...new Set(same.map((x) => x.time))] });
   }
   const railHtml = rail.length ? `<div class="poster-rail" aria-label="Επόμενες προβολές">${rail.map((r) => `<a class="poster-card" href="${showHref(r.venue, r.title)}">
-      ${poster(r.title, r.kind, "w342", "poster-img")}
+      ${posterArt(r, art, "w342", "poster-img")}
       <span class="poster-info"><b>${esc(r.title)}</b><small>${esc(dayName(r.date))} · ${esc((byVenue[r.venue] || { name: r.venue }).name)}</small>
       <span class="show-times">${r.times.map((t) => `<span>${esc(t)}</span>`).join("")}</span></span></a>`).join("")}</div>` : "";
   const dayChips = days.length > 1 ? `<nav class="day-chips" aria-label="Ημέρες">${days.slice(0, 7).map((d) => {
@@ -2151,7 +2185,7 @@ async function showsPage(db, kind) {
     ${chips}
     ${railHtml}${dayChips}
     ${sections || `<p class="empty">Δεν βρέθηκε πρόγραμμα για τις επόμενες ημέρες.</p>`}
-    ${posterRows.length ? `<p class="note">Αφίσες: <a href="https://www.themoviedb.org/" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>` : ""}
+    ${artNote(art)}
     <a class="strip strip-teal" href="/imerologio"><span class="strip-icon">📅</span>
       <span class="strip-text">Παραστάσεις αργότερα<small>Θέατρο, συναυλίες και φεστιβάλ για όλη τη χρονιά στο Ημερολόγιο</small></span><span class="chev">›</span></a>
     <h2 class="section-head">Αίθουσες &amp; χώροι</h2>
@@ -3063,8 +3097,7 @@ function dashCards(pharmacies, outages, deadlines, today) {
 }
 
 // Front page: tonight's (else the next day's) titles as a poster rail, Movie Ticket style.
-function homeCinema(shows, posters, today) {
-  const posterOf = Object.fromEntries(posters.map((p) => [p.title, p.poster_path]));
+function homeCinema(shows, art, today) {
   const day = shows.some((x) => x.date === today) ? today : shows[0]?.date;
   if (!day) return "";
   const list = [];
@@ -3074,8 +3107,7 @@ function homeCinema(shows, posters, today) {
   }
   return `<h2 class="section-head"><a href="/sinema">${day === today ? "Σινεμά &amp; θέατρο σήμερα" : "Σινεμά &amp; θέατρο αύριο"} ›</a></h2>
     <div class="poster-rail sm">${list.slice(0, 10).map((r) => `<a class="poster-card" href="${showHref(r.venue, r.title)}">
-      ${posterOf[r.title] ? `<img class="poster-img" src="https://image.tmdb.org/t/p/w342${esc(posterOf[r.title])}" alt="Αφίσα: ${esc(r.title)}" loading="lazy">`
-        : `<span class="poster-img poster-none" aria-hidden="true">${(SHOW_KINDS[r.kind] || SHOW_KINDS.other)[0]}</span>`}
+      ${posterArt(r, art, "w342", "poster-img")}
       <span class="poster-info"><b>${esc(r.title)}</b><span class="show-times">${r.times.map((t) => `<span>${esc(t)}</span>`).join("")}</span></span></a>`).join("")}</div>`;
 }
 
