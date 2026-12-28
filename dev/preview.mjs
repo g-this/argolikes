@@ -140,6 +140,7 @@ const dayIso = (n) => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 
  [1, "cinevalia", "Το σόι της συμφοράς", "film", "Κωμωδία, 1ω38", ["19:30"]], [1, "fougaro", "Κουκλοθέατρο", "kids", "Βιβλιοθήκη", ["12:30"]],
  [215, "aefestival", "Αντιγόνη", "theatre", "Αρχαίο Θέατρο Επιδαύρου", ["21:00"]]]
   .forEach(([d, v, t, k, i, times]) => times.forEach((tm) => sh.run(v, t, k, i, dayIso(d), tm, iso(0))));
+sqlite.prepare("INSERT INTO show_images VALUES (?,?,?,?)").run("cine-nafplio", "Άγρια Νύχτα 2", "https://invalid.example/poster.jpg", iso(0)); // fails to load: designed poster stays
 const qk = sqlite.prepare("INSERT INTO quakes VALUES (?,?,?,?,?,?,?)");
 [["q1", 0.5, 4.6, 10, 31, "Σεισμός 4,6 — 31 χλμ. νοτιοανατολικά του Κρανιδίου"],
  ["q2", 20, 2.8, 8, 64, "Σεισμός 2,8 — 64 χλμ. βόρεια του Άργους"],

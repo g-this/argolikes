@@ -8,7 +8,11 @@ A page is read again only when its text changed or after MAX_AGE_HOURS.
 import hashlib
 import json
 import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urljoin
+
+from bs4 import BeautifulSoup
 
 import summarize
 from config import VENUES
@@ -24,6 +28,7 @@ SCHEMA = {
         "title": {"type": "STRING"},
         "kind": {"type": "STRING", "enum": list(KINDS)},
         "info": {"type": "STRING"},
+        "image": {"type": "INTEGER"},
         "times": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
             "date": {"type": "STRING"}, "time": {"type": "STRING"}}, "required": ["date", "time"]}},
     }, "required": ["title", "kind", "info", "times"]}}},
@@ -31,7 +36,62 @@ SCHEMA = {
 }
 
 
-def prompt(venue: dict, text: str, today: str) -> str:
+MAX_IMAGES = 40
+SKIP_IMG = re.compile(r"logo|icon|sprite|banner|facebook|instagram|twitter|youtube|avatar-default|placeholder|blank|pixel", re.I)
+
+
+def _fold(s: str) -> str:
+    s = "".join(c for c in unicodedata.normalize("NFD", s or "") if unicodedata.category(c) != "Mn").lower()
+    return re.sub(r"[^\w]+", " ", s).strip()
+
+
+def page_images(html: str, base: str) -> list[dict]:
+    """Pictures on a programme page that may be posters: absolute src (lazy-load attributes first), alt, and the
+    text around them, so the model can say which belongs to which show. Logos, icons and SVGs are left out."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    out, seen = [], set()
+    for img in soup.find_all("img"):
+        src = next((img.get(a) for a in ("data-src", "data-lazy-src", "data-original", "src")
+                    if img.get(a) and not img.get(a).startswith("data:")), None)
+        if not src:
+            continue
+        src = urljoin(base, src.strip())
+        alt = (img.get("alt") or "").strip()
+        if not src.startswith("http") or src.lower().split("?")[0].endswith(".svg") or SKIP_IMG.search(src + " " + alt) or src in seen:
+            continue
+        seen.add(src)
+        box = img.parent
+        for _ in range(2):
+            if box is not None and len(box.get_text(" ", strip=True)) < 15 and box.parent is not None:
+                box = box.parent
+        near = re.sub(r"\s+", " ", box.get_text(" ", strip=True) if box is not None else "")[:100]
+        out.append({"src": src, "alt": alt[:100], "near": near})
+        if len(out) >= MAX_IMAGES:
+            break
+    return out
+
+
+def images_from_ai(ai: dict, imgs: list[dict]) -> dict:
+    """Title -> picture URL: the model's choice, else a picture whose alt text or file name contains the title."""
+    out = {}
+    for s in ai.get("shows", []):
+        title = (s.get("title") or "").strip()[:150]
+        if not title:
+            continue
+        i = s.get("image")
+        if isinstance(i, int) and 0 <= i < len(imgs):
+            out[title] = imgs[i]["src"]
+            continue
+        t = _fold(title)
+        if len(t) < 4:
+            continue
+        hit = next((im for im in imgs if t in _fold(im["alt"]) or t in _fold(im["src"].rsplit("/", 1)[-1])), None)
+        if hit:
+            out[title] = hit["src"]
+    return out
+
+
+def prompt(venue: dict, text: str, today: str, imgs: list | None = None) -> str:
     return f"""Below is the text of the programme page of "{venue['name']}" ({venue['town']}, Greece). Today is {today}.
 List every film screening, theatre play, concert, children's show, exhibition or workshop with its dates and times,
 as far ahead as the page announces, up to 12 months. Only dates the page states; nothing without a date.
@@ -41,12 +101,16 @@ Return JSON only.
 - info: at most 6 words of facts such as genre, duration or language (e.g. "Κωμωδία, 1ω38, μεταγλωττισμένη"). No description.
 - times: one entry per screening/performance: date as YYYY-MM-DD (infer the year from today), time as HH:MM (24h).
   For a weekly repeating activity, list each date in the next 30 days. Skip items without a date.
+- image: the number of the picture below that is this show's poster or photo, judging by its file name, alt text
+  and nearby text; -1 if none clearly belongs to it. Never a logo or a picture of another show.
+Pictures on the page:
+{chr(10).join(f"[{i}] {im['src'].rsplit('/', 1)[-1][:80]} | alt: {im['alt']} | near: {im['near']}" for i, im in enumerate(imgs or [])) or "(none)"}
 Page text:
 {text}"""
 
 
 # Bump when the prompt or the parsing changes, so every venue is read again at once.
-EXTRACT_VERSION = "2"
+EXTRACT_VERSION = "3"
 
 
 def fix_year(d: str, today: str, limit: str) -> str:
@@ -89,8 +153,8 @@ def rows_from_ai(venue: dict, ai: dict, today: str) -> list[dict]:
     return rows
 
 
-def extract(venue: dict, text: str, today: str) -> dict:
-    body = {"contents": [{"parts": [{"text": prompt(venue, text, today)}]}],
+def extract(venue: dict, text: str, today: str, imgs: list | None = None) -> dict:
+    body = {"contents": [{"parts": [{"text": prompt(venue, text, today, imgs)}]}],
             "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMA, "temperature": 0.1}}
     r = summarize._post(body)
     if r.status_code == 429:
@@ -108,18 +172,21 @@ def run(db) -> int:
         if v.get("months") and now.month not in v["months"]:
             continue  # seasonal venue (e.g. Epidaurus festival in summer)
         try:
-            text = html_to_text(http_get(v["url"]).text)[:MAX_TEXT]
+            html = http_get(v["url"]).text
+            text = html_to_text(html)[:MAX_TEXT]
+            imgs = page_images(html, v["url"])
         except Exception as e:
             print(f"[venues] {v['key']}: {e}")
             continue
-        digest = hashlib.sha1((EXTRACT_VERSION + text).encode()).hexdigest()
+        digest = hashlib.sha1((EXTRACT_VERSION + text + " ".join(i["src"] for i in imgs)).encode()).hexdigest()
         seen = json.loads(db.get_meta(f"venue:{v['key']}") or "{}")
         fresh = seen.get("at") and now - datetime.fromisoformat(seen["at"]) < timedelta(hours=MAX_AGE_HOURS)
         if seen.get("hash") == digest and fresh:
             print(f"[venues] {v['key']}: page unchanged")
             continue
         try:
-            rows = rows_from_ai(v, extract(v, text, today), today)
+            ai = extract(v, text, today, imgs)
+            rows = rows_from_ai(v, ai, today)
         except summarize.RateLimited as e:
             print(f"[venues] Gemini rate limit ({e}); next run")
             break
@@ -135,6 +202,9 @@ def run(db) -> int:
         for r in rows:
             db.query("INSERT INTO shows (venue, title, kind, info, date, time, fetched_at) VALUES (?,?,?,?,?,?,?)",
                      [r["venue"], r["title"], r["kind"], r["info"], r["date"], r["time"], stamp])
+        db.query("DELETE FROM show_images WHERE venue = ?", [v["key"]])
+        for title, url in images_from_ai(ai, imgs).items():
+            db.query("INSERT OR REPLACE INTO show_images (venue, title, url, fetched_at) VALUES (?,?,?,?)", [v["key"], title, url, stamp])
         db.set_meta(f"venue:{v['key']}", json.dumps({"hash": digest, "at": now.isoformat()}))
         print(f"[venues] {v['key']}: {len(rows)} screening(s)/performance(s)")
         total += len(rows)

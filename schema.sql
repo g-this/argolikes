@@ -402,6 +402,16 @@ CREATE TABLE IF NOT EXISTS posters (
   fetched_at   TEXT NOT NULL
 );
 
+-- Poster/photo of a show as the venue's own programme page shows it (linked to the venue's server, never copied);
+-- used when TMDB has no poster (all theatre, music and kids' shows).
+CREATE TABLE IF NOT EXISTS show_images (
+  venue       TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  url         TEXT NOT NULL,
+  fetched_at  TEXT NOT NULL,
+  PRIMARY KEY (venue, title)
+);
+
 -- Wikimedia Commons photo per place on /ekdromes (author and licence shown with it).
 CREATE TABLE IF NOT EXISTS photos (
   name        TEXT PRIMARY KEY,
