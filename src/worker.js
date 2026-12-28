@@ -724,7 +724,11 @@ async function dutiesPage(db, mun) {
   const groups = shown.map((m) => `<h2 class="section-head">${esc(m.name)}</h2>
       <div class="group">${pharmacies.filter((p) => p.municipality === m.slug).map(pharmacyRow).join("")}</div>`).join("")
     || `<div class="group"><p class="row muted">Δεν υπάρχουν στοιχεία για σήμερα.</p></div>`;
+  const hero = pharmacies.length ? `<div class="duty-hero glass"><span class="duty-icon"><span class="strip-icon">💊</span></span>
+      <span class="duty-txt"><b>${pharmacies.length}</b><span>φαρμακεία εφημερεύουν σήμερα</span></span>
+      <span class="duty-muns">${withDuty.map((m) => `<span>${esc(m.short || m.name)} <b>${pharmacies.filter((p) => p.municipality === m.slug).length}</b></span>`).join("")}</span></div>` : "";
   const body = `
+    ${hero}
     ${chips(mun?.slug ?? "all", withDuty)}
     <p class="banner">Στοιχεία από τον <a href="https://fsargolidas.gr/efimeries-farmakeion/" rel="noopener">Φαρμακευτικό Σύλλογο Αργολίδας</a>.
       Επιβεβαιώστε τηλεφωνικά πριν μετακινηθείτε.</p>
@@ -1220,8 +1224,10 @@ async function benefitsPage(db) {
                 WHERE a.status = 'published' AND p.pay_date >= ? ORDER BY p.pay_date LIMIT 20`).bind(today).all();
   const fixed = upcomingDeadlines(today);
   const due = (date, kind) => `<b class="due${date <= addDays(today, 3) ? " soon" : ""}">${kind === "πληρωμή" ? "" : "έως "}${esc(longDate(date))}</b>`;
+  const left = (date) => Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400e3);
+  const ring = (date) => { const n = left(date); return `<span class="cd-ring${n <= 3 ? " soon" : ""}" style="--p:${Math.max(4, 100 - Math.min(n, 60) * 100 / 60)}"><b>${n}</b><small>${n === 1 ? "ημέρα" : "ημέρες"}</small></span>`; };
   const fixedRow = (d) => `<a class="row row-link" href="${safeUrl(d.url)}" rel="noopener" target="_blank">
-      <span class="row-main"><span class="row-kicker">${due(d.date, d.kind)}</span>
+      ${ring(d.date)}<span class="row-main"><span class="row-kicker">${due(d.date, d.kind)}</span>
         <span class="row-title">${esc(d.title)}</span><span class="row-sub">${esc(d.sub)}</span></span><span class="chev">↗</span></a>`;
   const autoRow = (a) => `<a class="row row-link" href="${storyHref(a)}"${linkAttrs(a)}>
       <span class="row-main"><span class="row-kicker">${due(a.pay_date, "πληρωμή")} · ${esc(a.source_name)}</span>

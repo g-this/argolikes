@@ -75,7 +75,9 @@ const ph = sqlite.prepare("INSERT INTO pharmacies VALUES (?,?,?,?,?,?,?,?)");
  ["Φαρμακείο Παράδειγμα Β", "Ναύπλιο", "nafplieon", "Οδός Παραδείγματος 2, Ναύπλιο", "2752000000", "08:00–08:00"],
  ["Φαρμακείο Παράδειγμα Γ", "Λυγουριό", "epidavrou", "Λυγουριό", "2753000000", "08:00–23:00"],
  ["Φαρμακείο Παράδειγμα Δ", "Κρανίδι", "ermionidas", "Κρανίδι", "2754000000", "08:00–23:00"]]
-  .forEach((r) => ph.run(today, r[0], r[1], r[2], r[3], r[4], r[5], iso(0)));
+  // today and yesterday: before 08:00 the duty day is still yesterday's
+  .forEach((r) => [today, new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens" }).format(new Date(Date.now() - 86400e3))]
+    .forEach((d) => ph.run(d, r[0], r[1], r[2], r[3], r[4], r[5], iso(0))));
 const w = sqlite.prepare("INSERT INTO weather VALUES (?,?,?,?,?,?,?)");
 [["Άργος", "argous-mykinon", 14.2, 1, 17, 8], ["Ναύπλιο", "nafplieon", 15.1, 2, 17, 10],
  ["Λυγουριό", "epidavrou", 12.8, 3, 15, 7], ["Κρανίδι", "ermionidas", 15.6, 61, 16, 11],
