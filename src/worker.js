@@ -4,6 +4,7 @@ import { BOT_RE, looksHuman, refPage } from "./visits.js";
 import { CAMS, suggestions } from "./today.js";
 import { hoursText, openState, parseHours } from "./business.js";
 import { dayType, nextDepartures } from "./bus.js";
+import { WX_DEFS, wxIcon } from "./wxicons.js";
 import { CENTER, MIN_MAG, coastAlerts } from "./quakewatch.js";
 import { ISSUE_CATS, POST_KINDS, cleanPost, fold as foldText, matches, snippet } from "./community.js";
 import { calendarEntries, namedaysOn, schoolClosed } from "./calendar.js";
@@ -2917,27 +2918,44 @@ async function weatherPage(db, wanted, ownPage = false) {
       d.air?.pollen?.length && ["Γύρη", `Υψηλή: ${d.air.pollen.join(", ")}`],
     ].filter(Boolean);
     const seat = MUNICIPALITIES.some((m) => m.town === w.place);  // anchor once per municipality
-    return `<section class="wx" data-place="${esc(w.place)}"${seat ? ` id="${esc(w.municipality)}"` : ""}${w.place === chosen ? "" : " hidden"}>
-      <div class="wx-now">
-        <div><p class="w-label">${esc(w.place)}</p><p class="wx-temp">${r0(w.temp_c)}°</p>
-          <p class="wx-label">${esc(label)} · ${r0(w.temp_min)}°/${r0(w.temp_max)}°</p></div>
-        <span class="wx-icon">${icon}</span>
-      </div>
-      ${facts.length ? `<div class="wx-facts">${facts.map(([k, v]) => `<span><small>${k}</small><b>${esc(v)}</b></span>`).join("")}</div>` : ""}
-      ${d.hours?.length ? `<div class="wx-hours">${d.hours.map((h) => `<span class="wx-h"><small>${esc(h.t)}</small>
-        <span>${weatherOf(h.code, h.day)[1]}</span><b>${r0(h.temp)}°</b>${h.pop >= 20 ? `<small class="pop">${h.pop}%</small>` : "<small>&nbsp;</small>"}</span>`).join("")}</div>` : ""}
-      ${d.days?.length ? `<div class="wx-days">${d.days.map((x, i) => {
+    const days = d.days || [];
+    const lo = Math.min(...days.map((x) => x.min)), hi = Math.max(...days.map((x) => x.max));
+    const span = Math.max(1, hi - lo);
+    const mins = (t) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : null);
+    const nowM = mins(nowAthensIso().slice(11, 16)), rise = mins(d.sunrise), set = mins(d.sunset);
+    const sunF = rise != null && set > rise ? Math.min(1, Math.max(0, (nowM - rise) / (set - rise))) : null;
+    const tiles = [
+      d.humidity != null && `<div class="wx2-tile"><small>Υγρασία</small><svg viewBox="0 0 86 86" width="78" height="78" aria-hidden="true"><circle cx="43" cy="43" r="34" fill="none" stroke="var(--fill)" stroke-width="9"/>
+        <circle cx="43" cy="43" r="34" fill="none" stroke="var(--tint)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${Math.round(2.136 * d.humidity)} 214" transform="rotate(-90 43 43)"/></svg><b class="wx2-ring">${d.humidity}%</b></div>`,
+      d.wind_bft != null && `<div class="wx2-tile"><small>Άνεμος</small><b class="wx2-big">${d.wind_bft} Bf</b><span>${WIND_DIR[Math.round((d.wind_dir || 0) / 45) % 8]}${d.feels != null ? ` · αίσθηση ${r0(d.feels)}°` : ""}</span></div>`,
+      d.sunrise && `<div class="wx2-tile"><small>Ανατολή · Δύση</small><b class="wx2-mid">${esc(d.sunrise)} · ${esc(d.sunset)}</b>
+        <svg viewBox="0 0 140 40" width="100%" height="38" aria-hidden="true"><path d="M4 36 Q70 -14 136 36" fill="none" stroke="var(--sep)" stroke-width="2" stroke-dasharray="4 5"/>
+        ${sunF != null && sunF > 0 && sunF < 1 ? `<circle cx="${(4 + 132 * sunF).toFixed(1)}" cy="${(36 - 50 * 2 * sunF * (1 - sunF) * 1).toFixed(1)}" r="6" fill="#FFB83D"/>` : ""}</svg></div>`,
+      d.air?.aqi != null && `<div class="wx2-tile"><small>Αέρας${d.uv_today != null ? " · UV" : ""}</small><b class="wx2-mid">${esc(airLabel(d.air))}</b>
+        <span>${esc([d.air.dust >= 50 && "σκόνη", d.uv_today != null && `UV ${r0(d.uv_today)} ${uvLabel(d.uv_today)}`].filter(Boolean).join(" · "))}</span></div>`,
+      d.sea?.temp != null && `<div class="wx2-tile"><small>Θάλασσα</small><b class="wx2-big">${r0(d.sea.temp)}°</b><span>${d.sea.wave != null ? `κύμα ${d.sea.wave.toFixed(1).replace(".", ",")} μ.` : ""}</span></div>`,
+      d.pop_today != null && `<div class="wx2-tile"><small>Βροχή σήμερα</small><b class="wx2-big">${d.pop_today}%</b><span>πιθανότητα</span></div>`,
+      d.air?.pollen?.length && `<div class="wx2-tile"><small>Γύρη</small><b class="wx2-mid">Υψηλή</b><span>${esc(d.air.pollen.join(", "))}</span></div>`,
+    ].filter(Boolean);
+    return `<section class="wx wx2" data-place="${esc(w.place)}"${seat ? ` id="${esc(w.municipality)}"` : ""}${w.place === chosen ? "" : " hidden"}>
+      <div class="wx2-hero">${wxIcon(w.code, d.is_day ?? 1, 150, d.precip || 0)}
+        <p class="wx2-temp">${r0(w.temp_c)}°</p><p class="wx2-label">${esc(label)}</p>
+        <p class="wx2-sub">${esc(w.place)} · Μέγ. ${r0(w.temp_max)}° · Ελάχ. ${r0(w.temp_min)}°</p></div>
+      ${d.hours?.length ? `<div class="glass wx2-hours"><div class="wx2-cap"><span>Ανά ώρα</span><span>Σήμερα</span></div><div class="wx2-hrow">${d.hours.map((h, i) => `<span class="wx2-h${i === 0 ? " on" : ""}"><small>${i === 0 ? "Τώρα" : esc(h.t)}</small>
+        ${wxIcon(h.code, h.day, 26)}<b>${r0(h.temp)}°</b>${h.pop >= 20 ? `<small class="pop">${h.pop}%</small>` : ""}</span>`).join("")}</div></div>` : ""}
+      ${tiles.length ? `<div class="wx2-grid">${tiles.join("")}</div>` : ""}
+      ${days.length ? `<div class="glass wx2-days">${days.map((x, i) => {
         const [y, m, dd] = x.date.split("-").map(Number);
         const name = i === 0 ? "Σήμερα" : i === 1 ? "Αύριο" : DAYS[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()];
-        return `<div class="wx-d"><span class="wx-dn">${name}</span><span>${weatherOf(x.code)[1]}</span>
-          <span class="pop">${x.pop >= 20 ? `☔ ${x.pop}%` : ""}</span><span class="muted">${r0(x.min)}°</span><b>${r0(x.max)}°</b></div>`;
+        return `<div class="wx2-d"><span class="wx2-dn">${name}</span>${wxIcon(x.code, 1, 26)}<span class="pop">${x.pop >= 20 ? `${x.pop}%` : ""}</span>
+          <span class="muted">${r0(x.min)}°</span><span class="wx2-bar"><i style="left:${Math.round(((x.min - lo) / span) * 100)}%;right:${Math.round(((hi - x.max) / span) * 100)}%"></i></span><b>${r0(x.max)}°</b></div>`;
       }).join("")}</div>` : ""}
     </section>`;
   }).join("");
   const picker = weather.length ? `<label class="wx-pick">Περιοχή
       <select id="wx-place">${weather.map((w) => `<option${w.place === chosen ? " selected" : ""}>${esc(w.place)}</option>`).join("")}</select></label>
     <button type="button" class="wb-locate" id="wx-locate">📍 Η περιοχή μου</button>` : "";
-  const body = `${picker}${towns || `<p class="empty">Δεν υπάρχουν ακόμη στοιχεία καιρού.</p>`}${fireSection(fire)}
+  const body = `${WX_DEFS}${picker}${towns || `<p class="empty">Δεν υπάρχουν ακόμη στοιχεία καιρού.</p>`}${fireSection(fire)}
     <h2 class="section-head">Ζωντανές κάμερες</h2>${camsGroup()}
     <script>(function(){${WX_CLIENT}
       var sel=document.getElementById("wx-place");if(!sel)return;
