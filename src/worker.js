@@ -36,6 +36,10 @@ const CAT_SLUG = {
   "Διακοπές": "diakopes", "Αστυνομικά & Ατυχήματα": "astynomika-atyximata", "Επιδόματα & Προθεσμίες": "epidomata-prothesmies",
 };
 const BENEFITS = "Επιδόματα & Προθεσμίες";
+// Icon per category for the chips (turned into glass icons by glassify).
+const CAT_ICON = { "Κοινωνία": "👨‍👩‍👧", "Αυτοδιοίκηση & Πολιτική": "🏛️", "Οικονομία & Αγροτικά": "🌾", "Πολιτισμός & Τουρισμός": "🎭",
+  "Υγεία & Παιδεία": "💊", "Καιρός & Περιβάλλον": "🌦️", "Αθλητικά": "⚽", "Εκδηλώσεις": "📅", "Εγγραφές & Voucher": "🏷️",
+  "Αιτήσεις & Προσλήψεις": "💼", "Έκτακτο": "⚠️", "Διακοπές": "⚡", "Αστυνομικά & Ατυχήματα": "🛡️", "Επιδόματα & Προθεσμίες": "💶" };
 // Old category links (before the merge) keep working.
 const OLD_SLUG = {
   aftodioikisi: "aftodioikisi-politiki", politiki: "aftodioikisi-politiki", oikonomia: "oikonomia-agrotika",
@@ -459,6 +463,13 @@ function departuresBoard(rows, hhmm, origins, apo, pros) {
     tick();setInterval(tick,20000)})()</script>`;
 }
 
+// Emergency numbers as big glowing call buttons (112 first and wider).
+function callGrid(items) {
+  return `<div class="call-grid">${items.map((e, i) => `<a class="call-tile${i === 0 ? " main" : ""}${e.phone.length > 5 ? " long" : ""}" href="tel:${e.phone}">
+    <span class="call-num">${esc(e.phone.length > 5 ? fmtPhone(e.phone) : e.phone)}</span><span class="call-label">${esc(e.label)}</span>
+    <span class="call-btn" aria-hidden="true">${ICON.phone}</span></a>`).join("")}</div>`;
+}
+
 // ---------- beaches ----------
 // March–October: the beaches tile shows on the front page and sea weather is kept fresh.
 function beachSeason(d = new Date()) {
@@ -570,12 +581,18 @@ async function beachesPage(db, dimos, filter) {
   const flags = results.filter((b) => b.blue_flag).length;
   const lastDate = results.map((b) => (safeJson(b.samples) || [])[0]?.date).filter(Boolean).sort().pop();
   const chipItems = [["", "Όλες"], ...MUNICIPALITIES.map((m) => [m.slug, m.short])];
+  const seas = results.map((b) => safeJson(b.weather)?.sea).filter((v) => typeof v === "number");
+  const seaAvg = seas.length ? Math.round(seas.reduce((x, y) => x + y, 0) / seas.length) : null;
   const body = `
     <nav class="chips" aria-label="Δήμοι">${chipItems.map(([slug, label]) =>
       `<a class="chip" href="/paralies${slug ? `?dimos=${slug}` : ""}"${(mun?.slug || "") === slug && !blueOnly ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("")}
       ${flags ? `<a class="chip" href="/paralies?f=blue"${blueOnly ? ' aria-current="page"' : ""}>🔵 Γαλάζιες Σημαίες</a>` : ""}</nav>
-    <p class="banner">${results.length} επίσημες ακτές κολύμβησης${flags ? ` · ${flags} με Γαλάζια Σημαία` : ""}${lastDate ? ` · τελευταίος έλεγχος νερού ${ddmm(lastDate)}/${lastDate.slice(2, 4)}` : ""}.
-      ${season ? "" : "Εκτός κολυμβητικής περιόδου: εμφανίζονται τα αποτελέσματα της τελευταίας περιόδου."}</p>
+    <div class="stat-hero">
+      <span class="stat"><span class="strip-icon">🏖️</span><b>${results.length}</b><small>επίσημες ακτές</small></span>
+      <span class="stat"><span class="strip-icon">🛡️</span><b>${flags}</b><small>Γαλάζιες Σημαίες</small></span>
+      <span class="stat"><span class="strip-icon">🌊</span><b>${seaAvg != null ? `${seaAvg}°` : "—"}</b><small>θάλασσα τώρα</small></span>
+    </div>
+    <p class="banner">${lastDate ? `Τελευταίος έλεγχος νερού ${ddmm(lastDate)}/${lastDate.slice(2, 4)}. ` : ""}${season ? "Κολυμβητική περίοδος." : "Εκτός κολυμβητικής περιόδου: εμφανίζονται τα αποτελέσματα της τελευταίας περιόδου."}</p>
     ${groups}
     <p class="note">Ποιότητα νερού: δειγματοληψίες του <a href="https://bathingwaterprofiles.gr/" rel="noopener">Υπουργείου Περιβάλλοντος</a>
       (περίπου μία τον μήνα, Μάιο–Οκτώβριο). «Εντός ορίων» σημαίνει E. coli έως 500 και εντερόκοκκοι έως 200 ανά 100 ml.
@@ -700,7 +717,7 @@ async function newsPage(db) {
   ]);
   const [lead, ...rest] = articles.results;
   const body = `
-    ${catSelect()}
+    ${catChips(null, true)}
     <a class="strip" href="/evdomada"><span class="strip-icon">🗞️</span>
       <span class="strip-text">Η εβδομάδα στην Αργολίδα<small>Τα σημαντικότερα 7 ημερών</small></span><span class="chev">›</span></a>
     ${lead ? leadCard(lead) : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις. Η πρώτη ενημέρωση έρχεται σύντομα.</p>`}
@@ -1203,9 +1220,7 @@ async function alertsPage(db) {
     <div class="group">${HEALTH.map(healthRow).join("")}</div>
 
     <h2 class="section-head">Τηλέφωνα ανάγκης</h2>
-    <div class="group">${EMERGENCY.map((e) => `<a class="row row-link" href="tel:${e.phone}">
-      <span class="row-main"><span class="row-title">${esc(e.label)}</span></span>
-      <span class="badge-num">${e.phone}</span></a>`).join("")}</div>`;
+    ${callGrid(EMERGENCY)}`;
   return layout({ title: "Έκτακτα", heading: "Έκτακτα", sub: "Σεισμοί, πυρκαγιές, 112, κλειστοί δρόμοι", body,
     path: "/ektakta", active: "alerts" });
 }
@@ -1316,11 +1331,11 @@ async function usefulPage(db) {
       <span class="strip-text">Ανακλήσεις τροφίμων &amp; προϊόντων<small>Ειδοποιήσεις ΕΦΕΤ και ποιότητα νερού στο asfales.gr</small></span><span class="chev">›</span></a>
 
     <h2 class="section-head" id="kausima">Καύσιμα — μέση τιμή Αργολίδας</h2>
-    ${f ? `<div class="group">
-      ${[["Αμόλυβδη 95", "unl95", "unl95_gr"], ["Αμόλυβδη 100", "unl100", null], ["Diesel κίνησης", "diesel", "diesel_gr"], ["Υγραέριο κίνησης", "lpg", null]]
-        .map(([label, k, gr]) => `<div class="row"><span class="row-main"><span class="row-title">${label}</span>
-          ${gr && f[gr] ? `<span class="row-sub">Μέσος όρος χώρας ${euro(f[gr])}</span>` : ""}</span>
-          <span class="badge-num plain">${euro(f[k])}${trend(f[k], prev?.[k])}</span></div>`).join("")}
+    ${f ? `<div class="fuel-grid">
+      ${[["Αμόλυβδη 95", "unl95", "unl95_gr", "#3fd47e"], ["Αμόλυβδη 100", "unl100", null, "#4b8dff"], ["Diesel κίνησης", "diesel", "diesel_gr", "#ffc23d"], ["Υγραέριο κίνησης", "lpg", null, "#8d6bff"]]
+        .map(([label, k, gr, color]) => `<div class="fuel-card" style="--fc:${color}"><small>${label}</small>
+          <b>${f[k] == null ? "—" : f[k].toFixed(3).replace(".", ",")}<span>€/λ</span>${trend(f[k], prev?.[k])}</b>
+          ${gr && f[gr] ? `<small class="fuel-gr">χώρα ${euro(f[gr])}</small>` : ""}</div>`).join("")}
     </div>
     <p class="note">Τιμές ${fmt(f.date)}, ▲▼ σε σχέση με μία εβδομάδα πριν. Πηγή: Παρατηρητήριο Τιμών Υγρών Καυσίμων (ΥΠΑΝ),
       δεδομένα <a href="https://lab.imedd.org/" rel="noopener">iMEdD Lab</a> (CC BY 4.0).</p>`
@@ -1569,9 +1584,8 @@ async function englishPage(db) {
     ${fireTop ? `<p class="banner error" lang="en">🔥 <b>${["", "Low", "Moderate", "High", "Very high", "Extreme"][fireTop.level]} wildfire risk</b>
       ${fireTop.day === today ? "today" : "tomorrow"} (Civil Protection category ${fireTop.level}/5). No fires or barbecues outdoors; report any fire on <a href="tel:199">199</a>.</p>` : ""}
     <h2 class="section-head" lang="en">Emergency numbers</h2>
-    <div class="group" lang="en">${[["Emergency (all services)", "112"], ["Ambulance", "166"], ["Police", "100"], ["Fire brigade", "199"],
-      ["Coast guard", "108"], ["Tourist police Nafplio", "2752098728"]].map(([l, n]) => `<a class="row row-link" href="tel:${n}">
-      <span class="row-main"><span class="row-title">${l}</span></span><span class="badge-num">${n.length > 5 ? fmtPhone(n) : n}</span></a>`).join("")}</div>
+    <div lang="en">${callGrid([["Emergency (all services)", "112"], ["Ambulance", "166"], ["Police", "100"], ["Fire brigade", "199"],
+      ["Coast guard", "108"], ["Tourist police Nafplio", "2752098728"]].map(([label, phone]) => ({ label, phone })))}</div>
     <h2 class="section-head" lang="en">Earthquakes &amp; tsunami</h2>
     <div class="group prose" lang="en"><p><b>Android:</b> Settings → Safety &amp; emergency → Earthquake alerts (location on) gives a few seconds' warning before shaking.
       Keep <b>emergency alerts</b> on (Android and iPhone): official tsunami warnings come from Civil Protection via 112.
@@ -2239,24 +2253,12 @@ async function showsPage(db, kind) {
     description: "Ταινίες και παραστάσεις στην Αργολίδα: Cine Valia Άργος, Cine Nafplio, Φουγάρο, Φεστιβάλ Επιδαύρου." });
 }
 
-// Front page: categories as one dropdown (opens the chosen category's page).
-function catSelect() {
-  const cats = Object.keys(CAT_SLUG).filter((c) => !["Διακοπές", "Έκτακτο"].includes(c));
-  return `<form class="cat-select" action="/kat/ola" method="get" onsubmit="return false">
-    <label><span class="sr">Κατηγορία</span>
-      <select onchange="if(this.value)location.href=this.value" aria-label="Κατηγορία ειδήσεων">
-        <option value="">Όλες οι κατηγορίες</option>
-        ${cats.map((c) => `<option value="/kat/${CAT_SLUG[c]}">${esc(c)}</option>`).join("")}
-      </select></label>
-    <a class="chip" href="/kat/ola">Αρχείο ›</a>
-  </form>`;
-}
 
 function catChips(active, top = false) {
   const cats = Object.keys(CAT_SLUG).filter((c) => !top || !["Διακοπές", "Έκτακτο"].includes(c));
   return `<nav class="chips cat-chips${top ? " top" : ""}" aria-label="Κατηγορίες">
     <a href="/kat/ola" class="chip"${active === "ola" ? ' aria-current="page"' : ""}>Όλες</a>
-    ${cats.map((c) => `<a href="/kat/${CAT_SLUG[c]}" class="chip"${active === CAT_SLUG[c] ? ' aria-current="page"' : ""}>${esc(c)}</a>`).join("")}
+    ${cats.map((c) => `<a href="/kat/${CAT_SLUG[c]}" class="chip"${active === CAT_SLUG[c] ? ' aria-current="page"' : ""}>${CAT_ICON[c] ? `${CAT_ICON[c]} ` : ""}${esc(c)}</a>`).join("")}
   </nav>${active ? `<script>(function(){var c=document.querySelector(".cat-chips [aria-current]");if(c)c.parentNode.scrollLeft=c.offsetLeft-16})()</script>` : ""}`;
 }
 
@@ -2672,8 +2674,8 @@ async function electionsPage(db) {
   const tool = (icon, title, sub, href) => `<a class="row row-link" href="${href}" rel="noopener" target="_blank"><span class="row-icon">${icon}</span>
     <span class="row-main"><span class="row-title">${title}</span><span class="row-sub">${sub}</span></span><span class="chev">↗</span></a>`;
   const body = `
-    ${next ? `<p class="banner"><b>${esc(next.title)}</b>: ${esc(next.date.split("-").reverse().join("/"))}${days >= 0 ? ` · σε ${days} ${days === 1 ? "ημέρα" : "ημέρες"}` : ""}
-      <br><small>Όπως ανακοινώθηκε (${esc(next.source_name)}).</small></p>`
+    ${next ? `<div class="count-hero glass"><span class="count-num">${days}</span><span class="count-txt"><small>${days === 1 ? "ημέρα" : "ημέρες"} μέχρι τις</small>
+      <b>${esc(next.title)}</b><small>${esc(longDate(next.date))} · όπως ανακοινώθηκε (${esc(next.source_name)})</small></span></div>`
       : `<p class="banner">Δεν έχει ανακοινωθεί ακόμη ημερομηνία εκλογών. Μόλις ανακοινωθεί, θα εμφανιστεί εδώ και στο <a href="/imerologio">ημερολόγιο</a>.</p>`}
     ${results.length > 1 ? `<div class="group">${results.slice(1).map((r) => `<a class="row row-link" href="${esc(r.url)}" rel="noopener"><span class="row-main"><span class="row-title">${esc(r.title)}</span></span>
       <span class="badge-num plain">${esc(r.date.split("-").reverse().join("/"))}</span></a>`).join("")}</div>` : ""}

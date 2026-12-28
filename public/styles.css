@@ -557,12 +557,6 @@ ul.todo li { margin: 2px 0; }
 .feed { grid-template-columns: minmax(0, 1fr); }
 .card, .lead, .row-main, .group, .strip-text { min-width: 0; overflow-wrap: anywhere; }
 
-/* Front page: category dropdown */
-.cat-select { display: flex; gap: 10px; align-items: center; margin: 4px 0 12px; }
-.cat-select label { flex: 1; min-width: 0; }
-.cat-select select { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sep);
-  background: var(--card); color: var(--label); font: inherit; font-weight: 600; }
-.cat-select .chip { flex: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Front page: two-week events calendar */
@@ -1033,3 +1027,43 @@ body::after { width: 460px; height: 460px; left: -220px; top: 45vh; background: 
 .card h3 { font-size: 18px; line-height: 1.25; margin: 6px 0 4px; }
 .card .src, .lead .src { margin-top: 8px; padding-top: 8px; font-size: 12.5px; }
 @media (min-width: 700px) { .lead h2 { font-size: 28px; } }
+
+/* ---------- page elements: emergency call grid, quake rings, fuel cards, countdown hero ---------- */
+.call-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.call-tile { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 20px; color: var(--label);
+  background: var(--card); border: 1px solid var(--glass-border); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.call-tile.main { grid-column: 1 / -1; background: linear-gradient(160deg, #ff5a5f, #c41d3a); color: #fff; border-color: transparent; box-shadow: 0 10px 30px rgba(224, 48, 63, .45); }
+.call-num { font-size: 28px; font-weight: 300; letter-spacing: -.02em; line-height: 1.1; }
+.call-tile.main .call-num { font-size: 40px; }
+.call-label { font-size: 13px; color: var(--label-2); padding-right: 40px; }
+.call-tile.main .call-label { color: rgba(255, 255, 255, .9); }
+.call-btn { position: absolute; right: 12px; bottom: 12px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(180deg, #40d483, #1fa45f); box-shadow: 0 0 14px rgba(47, 191, 127, .55); }
+.call-tile.main .call-btn { background: rgba(255, 255, 255, .25); box-shadow: 0 0 14px rgba(255, 255, 255, .4); }
+.call-btn svg { width: 18px; height: 18px; }
+.mag { width: 46px; height: 46px; border-radius: 50%; font-weight: 700; color: var(--label);
+  background: radial-gradient(closest-side, var(--card) 72%, transparent 75%), conic-gradient(#5aa6ff 0 100%); box-shadow: 0 0 12px rgba(90, 166, 255, .35); }
+.mag.mid { background: radial-gradient(closest-side, var(--card) 72%, transparent 75%), conic-gradient(#ffb43d 0 100%); box-shadow: 0 0 14px rgba(255, 180, 61, .5); }
+.mag.hi { color: #fff; background: radial-gradient(circle at 35% 30%, #ff8a80, #e0303f 70%); box-shadow: 0 0 18px rgba(224, 48, 63, .65); }
+.fuel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fuel-card { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 20px; background: var(--card); border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-top: 3px solid var(--fc); }
+.fuel-card small { font-size: 12px; color: var(--label-2); }
+.fuel-card b { font-size: 26px; font-weight: 300; letter-spacing: -.02em; }
+.fuel-card b span:not(.up):not(.down) { font-size: 12px; color: var(--label-2); margin-left: 3px; }
+.fuel-card .up, .fuel-card .down { font-size: 13px; margin-left: 4px; }
+.count-hero { display: flex; align-items: center; gap: 16px; margin-top: 12px; padding: 16px 18px;
+  background: linear-gradient(160deg, rgba(120, 170, 255, .26), rgba(255, 255, 255, 0) 55%), var(--card); }
+.count-num { font-size: 64px; font-weight: 200; letter-spacing: -.05em; line-height: 1; background: linear-gradient(180deg, #5aa6ff, #2559d9);
+  -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 12px rgba(90, 166, 255, .4)); }
+.count-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.count-txt b { font-size: 17px; }
+.count-txt small { font-size: 12.5px; color: var(--label-2); }
+.cat-chips { margin-bottom: 10px; }
+.stat-hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.stat { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; border-radius: 20px; background: var(--card);
+  border: 1px solid var(--glass-border); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.stat .strip-icon { width: 34px; height: 34px; margin-bottom: 4px; }
+.stat b { font-size: 26px; font-weight: 300; letter-spacing: -.02em; line-height: 1.1; }
+.stat small { font-size: 11.5px; color: var(--label-2); }
+.call-tile.long .call-num { font-size: 20px; padding-right: 40px; }
