@@ -102,16 +102,21 @@ const MAP = {
   "🎁": ["gift", "pink"], "ℹ️": ["info", "blue"], "🌿": ["leaf", "green"], "🏥": ["pill", "red"], "🚗": ["bus", "blue"],
 };
 
+// Three stops per colour (light, main, deep) for a weather-icon-like depth.
 const COLORS = {
-  blue: ["#5aa6ff", "#2559d9"], sky: ["#7fd4ff", "#2f8fe0"], teal: ["#4fe0c8", "#119a9a"], green: ["#6ee59a", "#1fa45f"],
-  amber: ["#ffd36b", "#f08a1c"], orange: ["#ffb057", "#ec5f2a"], red: ["#ff8a80", "#e0303f"], pink: ["#ff9ad1", "#d6337f"],
-  violet: ["#b9a2ff", "#6b46e0"], gray: ["#c3cbe0", "#66728f"],
+  blue: ["#9fd0ff", "#4b8dff", "#1f45c9"], sky: ["#bff0ff", "#4fb6ff", "#1f6fd1"], teal: ["#a6fff0", "#2fd1bd", "#0b7f86"],
+  green: ["#b8ffcf", "#3fd47e", "#11804a"], amber: ["#fff1a8", "#ffc23d", "#e8740f"], orange: ["#ffd9a0", "#ff8f45", "#d9461e"],
+  red: ["#ffc2bb", "#ff5a5f", "#c41d3a"], pink: ["#ffd0ea", "#ff5fae", "#b8236f"], violet: ["#ddd2ff", "#8d6bff", "#4e2bc4"],
+  gray: ["#eef1f8", "#a3adc6", "#566079"],
 };
 
 // Gradients once per page (in layout).
-export const GI_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(COLORS).map(([k, [a, b]]) =>
-  `<linearGradient id="gi-${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join("")}
-  <linearGradient id="gi-shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs></svg>`;
+export const GI_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(COLORS).map(([k, [a, b, c]]) =>
+  `<linearGradient id="gi-${k}" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`).join("")}
+  <linearGradient id="gi-shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <radialGradient id="gi-glow" cx=".3" cy=".2" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gi-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient>
+  <filter id="gi-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.2" stdDeviation="1" flood-color="#000" flood-opacity=".28"/></filter></defs></svg>`;
 
 const KEYS = Object.keys(MAP).sort((a, b) => b.length - a.length);
 const norm = (e) => (MAP[e] ? e : MAP[e + "\uFE0F"] ? e + "\uFE0F" : MAP[e.replace(/\uFE0F/g, "")] ? e.replace(/\uFE0F/g, "") : null);
@@ -120,16 +125,23 @@ export function glassTile(emoji) {
   const k = norm(emoji);
   if (!k) return null;
   const [g, c] = MAP[k];
-  return `<svg class="gi" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="url(#gi-${c})"/>`
-    + `<rect x="1" y="1" width="38" height="38" rx="12" fill="url(#gi-shine)"/><rect x="1.5" y="1.5" width="37" height="37" rx="11.5" fill="none" stroke="#fff" stroke-opacity=".45"/>`
-    + `<g transform="translate(8 8)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${G[g]}</g></svg>`;
+  return tile(g, c, "gi");
+}
+
+// A gradient tile with gloss, a soft light spot and a bright rim; the glyph is filled with translucent white
+// under a white outline and a small shadow, so it reads as an object rather than a line drawing.
+function tile(g, c, cls) {
+  return `<svg class="${cls}" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="url(#gi-${c})"/>`
+    + `<rect x="1" y="1" width="38" height="38" rx="12" fill="url(#gi-glow)"/><path d="M2 13a11 11 0 0 1 11-11h14a11 11 0 0 1 11 11v3c-6 3-30 3-36 0z" fill="url(#gi-shine)"/>`
+    + `<rect x="1.5" y="1.5" width="37" height="37" rx="11.5" fill="none" stroke="#fff" stroke-opacity=".55"/>`
+    + `<g transform="translate(8 8)" fill="url(#gi-fill)" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#gi-sh)">${G[g]}</g></svg>`;
 }
 
 export function glassInline(emoji) {
   const k = norm(emoji);
   if (!k) return null;
   const [g, c] = MAP[k];
-  return `<svg class="gi-i" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="url(#gi-${c})" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${G[g]}</g></svg>`;
+  return tile(g, c, "gi-i");
 }
 
 const EMOJI = new RegExp(`(${KEYS.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\uFE0F?`, "gu");

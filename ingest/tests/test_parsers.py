@@ -514,12 +514,12 @@ class Cleanup(unittest.TestCase):
                                  ("DELETE FROM event_submissions WHERE created_at < ?", ["2025-12-09T00:00:00Z"])])
 
 
-class NewsSitesOnlyEvents(unittest.TestCase):
-    def test_news_sites_give_only_events_alerts_and_police_and_no_police_feed(self):
+class NewsSitesAllCategories(unittest.TestCase):
+    def test_news_sites_give_every_category_and_no_police_feed(self):
         import config
         by_key = {s["key"]: s for s in config.SOURCES}
         for k in ("argolika", "anagnostis", "argolikeseidhseis", "argolida24", "argolidaplanet", "argonafplia"):
-            self.assertEqual(by_key[k]["only_categories"], ["Εκδηλώσεις", "Έκτακτο", "Αστυνομικά & Ατυχήματα"], k)
+            self.assertNotIn("only_categories", by_key[k], k)  # opinion, ads, obituaries are still skipped by kind
         self.assertNotIn("gnews-police", by_key)
         self.assertNotIn("only_categories", by_key["argos-gov"])  # official sources keep everything
 
@@ -1067,7 +1067,7 @@ class PoliceNews(unittest.TestCase):
                                                      "argolidaplanet", "argonafplia")]
         self.assertEqual(len(sites), 6)
         for s in sites:
-            self.assertIn("Αστυνομικά & Ατυχήματα", s["only_categories"])
+            self.assertNotIn("only_categories", s)  # every category, police and accidents included
 
     def test_bare_deaths_are_skipped_but_crashes_and_robberies_are_not(self):
         from news import skip_without_ai

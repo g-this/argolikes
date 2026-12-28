@@ -267,7 +267,12 @@ async function mountainsPage(db) {
         <span></span><span class="muted">${r0(x.min)}°</span><b>${r0(x.max)}°</b></div>`;
     }).join("");
     const maps = `https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lon}`;
+    const camRail = (m.cams || []).length ? `<div class="cam-rail">${m.cams.map((c) => `<a class="cam-card" href="${safeUrl(c.url)}" rel="noopener" target="_blank">
+        ${c.img ? `<img src="${safeUrl(c.img)}" alt="Κάμερα: ${esc(c.label)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+        <span class="cam-ph"><span class="strip-icon">📹</span></span>
+        <b class="cam-live"><i></i>LIVE</b><span class="cam-label">${esc(c.label)}<small>${c.img ? "τελευταίο στιγμιότυπο · πατήστε για live" : "live στη σελίδα του παρόχου"} ↗</small></span></a>`).join("")}</div>` : "";
     return `<h2 class="section-head" id="v-${m.key}">${esc(m.name)}</h2>
+      ${camRail}
       <div class="group">
         <div class="row"><span class="row-main"><span class="row-kicker">${esc([m.place, m.distance].filter(Boolean).join(" · "))}</span>
           ${snow ? `<span class="row-title">${esc(snow)}</span>` : `<span class="row-title">Τα στοιχεία χιονιού ενημερώνονται σύντομα</span>`}
@@ -276,8 +281,6 @@ async function mountainsPage(db) {
           ${coming ? `<span class="row-sub">${esc(coming)}</span>` : ""}${now ? `<span class="row-sub">${esc(now)}</span>` : ""}</span></div>
         ${days ? `<div class="wx-days">${days}</div>` : ""}
         <ul class="todo">${m.todo.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
-        ${(m.cams || []).map((c) => `<a class="row row-link" href="${safeUrl(c.url)}" rel="noopener" target="_blank">
-          <span class="row-main"><span class="row-title">📹 Live κάμερα · ${esc(c.label)}</span></span><span class="chev">↗</span></a>`).join("")}
         <a class="row row-link" href="${esc(maps)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">Οδηγίες στον χάρτη</span></span><span class="chev">↗</span></a>
       </div>`;
   }).join("");
@@ -286,7 +289,7 @@ async function mountainsPage(db) {
     <nav class="chips wrap" aria-label="Βουνά">${MOUNTAIN_INFO.map((m) => `<a class="chip" href="#v-${m.key}">${esc(m.name.replace("Χιονοδρομικό Κέντρο ", ""))}${m.cams?.length ? " 📹" : ""}</a>`).join("")}</nav>
     ${cards}
     <p class="note">Χιόνι &amp; πρόγνωση: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (μοντέλο, όχι μέτρηση στο κέντρο), ανανέωση κάθε ώρα.
-      Κάμερες: <a href="https://www.snowreport.gr/" rel="noopener">snowreport.gr</a>, meteology.gr, Windy· ανοίγουν στη σελίδα του παρόχου.
+      Κάμερες: <a href="https://www.snowreport.gr/" rel="noopener">snowreport.gr</a> (στιγμιότυπα και live), meteology.gr, Windy· το live παίζει στη σελίδα του παρόχου.
       Οδικές συνθήκες και αλυσίδες: ανακοινώσεις της Αστυνομίας, που δείχνουμε στις ειδήσεις. <a href="/ekdromes">Περισσότερες εκδρομές ›</a></p>`;
   return layout({ title: "Βουνό & χιόνι", heading: "Βουνό & χιόνι", sub: "Χιονοδρομικά Πελοποννήσου", body, path: "/vouna", active: "events",
     description: "Χιόνι, καιρός και live κάμερες στα χιονοδρομικά Μαινάλου, Καλαβρύτων και Ζήρειας και στα βουνά της Πελοποννήσου." });
@@ -617,7 +620,7 @@ async function homePage(db) {
   const hiddenMarks = hidden.map(() => "?").join(",");
   const nowLocal = nowAthensIso();
   const since = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const [articles, events, alerts, nameday, outageCount, common, shows, announced, posters, photos] = await Promise.all([
+  const [articles, events, alerts, nameday, outageCount, common, shows, announced] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks}) AND event_date IS NULL
                 ORDER BY published_at DESC LIMIT 40`).bind(...hidden).all(),
     db.prepare(`SELECT *, (SELECT 1 FROM featured_events f WHERE f.article_id = articles.id AND f.until >= ?) AS featured FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
@@ -637,12 +640,10 @@ async function homePage(db) {
                 SELECT a.title, p.pay_date AS deadline, 'πληρωμή' AS kind FROM payments p JOIN articles a ON a.id = p.article_id
                 WHERE a.status = 'published' AND p.pay_date >= ?
                 ORDER BY deadline LIMIT 8`).bind(today, today).all(),
-    loadArt(db),
-    db.prepare("SELECT * FROM photos").all(),
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
-  // Front page news = announcements of public bodies (municipalities, Region, ΔΕΥΑ, schools...): serious and not under copyright.
-  const latest = articles.results.filter((a) => !alertIds.has(a.id) && indexable(a) && a.category !== BENEFITS).slice(0, 5);
+  // Front page news: the latest stories from every source (alerts and benefits have their own places).
+  const latest = articles.results.filter((a) => !alertIds.has(a.id) && a.category !== BENEFITS).slice(0, 6);
 
   // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
   const body = `
@@ -652,28 +653,24 @@ async function homePage(db) {
     ${ruralStrip(today)}
     ${fireStrip(common.fire)}
     ${airStrip(common.weather)}
-    ${homeCinema(shows.results, posters, today)}
     ${eventsCalendar(events.results, today, shows.results, nameday.results[0]?.value)}
-    ${homeTrip(photos.results, today)}
     <nav class="tiles tiles-4" aria-label="Περισσότερα">
-      <a class="tile" href="/simera"><span>✨</span>Τι κάνουμε σήμερα</a>
       <a class="tile" href="/nea"><span>📰</span>Ειδήσεις</a>
       ${beachSeason() ? `<a class="tile" href="/paralies"><span>🏖️</span>Παραλίες</a>` : ""}
       ${mountainSeason() ? `<a class="tile" href="/vouna"><span>⛷️</span>Βουνό</a>` : ""}
       <a class="tile" href="/ekdromes"><span>🧭</span>Εκδρομές</a>
       <a class="tile" href="/sinema"><span>🎬</span>Σινεμά</a>
-      <a class="tile" href="/dromologia"><span>🚌</span>ΚΤΕΛ</a>
       <a class="tile" href="/xartis"><span>🗺️</span>Χάρτης</a>
       <a class="tile" href="/xrisima"><span>☎️</span>Χρήσιμα</a>
       <a class="tile" href="/odigos"><span>🏪</span>Οδηγός</a>
       <a class="tile" href="/douleies"><span>💼</span>Δουλειές</a>
       <a class="tile" href="https://asfales.gr" rel="noopener" target="_blank"><span>🛡️</span>Ανακλήσεις</a>
     </nav>
-    <h2 class="section-head"><a href="/nea">Ανακοινώσεις ›</a></h2>
+    <h2 class="section-head"><a href="/nea">Ειδήσεις ›</a></h2>
     ${latest.length ? `<div class="group headlines">${latest.map(headlineRow).join("")}
       <a class="row row-link more-row" href="/nea"><span class="row-main"><span class="row-title">Όλες οι ειδήσεις</span></span><span class="chev">›</span></a></div>
-      <p class="note">Από δήμους, Περιφέρεια, ΔΕΥΑ και σχολεία. Τίτλοι και περιλήψεις γράφονται με τη βοήθεια τεχνητής νοημοσύνης. <a href="/oroi">Πώς δουλεύουμε</a></p>`
-      : `<p class="empty">Δεν υπάρχουν νέες ανακοινώσεις.</p>`}`;
+      <p class="note">Δικοί μας τίτλοι και περιλήψεις, με τη βοήθεια τεχνητής νοημοσύνης, και σύνδεσμος στην πηγή. <a href="/oroi">Πώς δουλεύουμε</a></p>`
+      : `<p class="empty">Δεν υπάρχουν νέες ειδήσεις.</p>`}`;
   return layout({ body, active: "home", path: "/", head: jsonLd([
     { "@context": "https://schema.org", "@type": "WebSite", name: SITE.name, url: `${SITE.url}/`, inLanguage: "el" },
     { "@context": "https://schema.org", "@type": "NewsMediaOrganization", name: SITE.name, url: `${SITE.url}/`,
@@ -2746,8 +2743,9 @@ async function todayPage(db) {
 }
 
 function camsGroup(lang = "el") {
-  return `<div class="group">${CAMS.map((c) => `<a class="row row-link" href="${c.url}" rel="noopener" target="_blank"><span class="row-icon">📹</span>
-    <span class="row-main"><span class="row-title">${esc(c.label)}</span><span class="row-sub">${esc(c.provider)}${lang === "en" ? " · opens the provider's page" : " · ανοίγει στη σελίδα του παρόχου"}</span></span><span class="chev">↗</span></a>`).join("")}</div>`;
+  return `<div class="cam-rail">${CAMS.map((c) => `<a class="cam-card" href="${safeUrl(c.url)}" rel="noopener" target="_blank">
+    <span class="cam-ph"><span class="strip-icon">📹</span></span><b class="cam-live"><i></i>LIVE</b>
+    <span class="cam-label">${esc(c.label)}<small>${esc(c.provider)}${lang === "en" ? " · opens the provider's page" : " · ανοίγει στη σελίδα του παρόχου"} ↗</small></span></a>`).join("")}</div>`;
 }
 
 // ---------- Search (/anazitisi): news, events, businesses, readers' posts ----------
@@ -3137,31 +3135,7 @@ function dashCards(pharmacies, outages, deadlines, today) {
       arc.setAttribute("stroke-dasharray",Math.max(6,145*(1-Math.min(d[0].minutes,60)/60))+" 145")})}catch(e){}})()</script>`;
 }
 
-// Front page: tonight's (else the next day's) titles as a poster rail, Movie Ticket style.
-function homeCinema(shows, art, today) {
-  const day = shows.some((x) => x.date === today) ? today : shows[0]?.date;
-  if (!day) return "";
-  const list = [];
-  for (const r of shows.filter((x) => x.date === day)) {
-    const g = list.find((x) => x.title === r.title);
-    g ? g.times.includes(r.time) || g.times.push(r.time) : list.push({ ...r, times: [r.time] });
-  }
-  return `<h2 class="section-head"><a href="/sinema">${day === today ? "Σινεμά &amp; θέατρο σήμερα" : "Σινεμά &amp; θέατρο αύριο"} ›</a></h2>
-    <div class="poster-rail sm">${list.slice(0, 10).map((r) => `<a class="poster-card" href="${showHref(r.venue, r.title)}">
-      ${posterArt(r, art, "w342", "poster-img")}
-      <span class="poster-info"><b>${esc(r.title)}</b><span class="show-times">${r.times.map((t) => `<span>${esc(t)}</span>`).join("")}</span></span></a>`).join("")}</div>`;
-}
 
-// Front page: one place to visit, as a big photo card (Traveling style). Changes every day.
-function homeTrip(photos, today) {
-  const withPhoto = SITES.filter((x) => photos.some((p) => p.name === x.name));
-  if (!withPhoto.length) return "";
-  const x = withPhoto[Number(today.slice(8, 10)) % withPhoto.length];
-  const ph = photos.find((p) => p.name === x.name);
-  return `<h2 class="section-head"><a href="/ekdromes">Εκδρομές ›</a></h2>
-    <a class="trip-card wide" href="/ekdromes#mouseia"><img src="${safeUrl(ph.url)}" alt="${esc(x.name)}" loading="lazy">
-      <span class="trip-label"><b>${esc(x.name)}</b><small>${esc(x.place)} · Φωτ.: ${esc(ph.artist)}${ph.license ? `, ${esc(ph.license)}` : ""}</small></span></a>`;
-}
 
 function weatherBar(weather) {
   const seats = MUNICIPALITIES.map((m) => m.town);
