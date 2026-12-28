@@ -401,3 +401,13 @@ CREATE TABLE IF NOT EXISTS posters (
   tmdb_id      INTEGER,
   fetched_at   TEXT NOT NULL
 );
+
+-- Wikimedia Commons photo per place on /ekdromes (author and licence shown with it).
+CREATE TABLE IF NOT EXISTS photos (
+  name        TEXT PRIMARY KEY,
+  url         TEXT NOT NULL,
+  page        TEXT,
+  artist      TEXT,
+  license     TEXT,
+  fetched_at  TEXT NOT NULL
+);
