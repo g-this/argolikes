@@ -1,17 +1,19 @@
-/* iOS-style, mobile-first. System fonts only (SF Pro on Apple, Roboto on Android) — no external requests. */
+/* Glass style (dark/light), mobile-first. System fonts only (SF Pro on Apple, Roboto on Android) — no external requests. */
 :root {
-  --bg: #f2f2f7;
-  --card: #ffffff;
-  --fill: #e9e9ee;
-  --label: #000000;
-  --label-2: rgba(60, 60, 67, .62);
-  --sep: rgba(60, 60, 67, .16);
-  --tint: #007aff;
+  --bg: #eef3fc;
+  --card: rgba(255, 255, 255, .66);
+  --fill: rgba(14, 26, 51, .06);
+  --label: #0e1a33;
+  --label-2: #4e5b77;
+  --sep: rgba(14, 26, 51, .09);
+  --tint: #2563eb;
+  --glass-border: rgba(255, 255, 255, .85);
+  --orb-1: rgba(120, 170, 255, .55); --orb-2: rgba(180, 160, 255, .42); --orb-3: rgba(130, 230, 255, .4);
   --green: #34c759;
   --red: #ff3b30;
-  --bar: rgba(249, 249, 251, .78);
-  --radius: 18px;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 20px rgba(0, 0, 0, .05);
+  --bar: rgba(244, 247, 253, .66);
+  --radius: 22px;
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 10px 30px rgba(37, 72, 160, .10);
   /* category colours */
   --c-blue: #007aff; --c-indigo: #5856d6; --c-teal: #30b0c7; --c-green: #34a853; --c-purple: #af52de;
   --c-pink: #ff2d55; --c-orange: #ff9500; --c-red: #ff3b30; --c-gray: #8e8e93; --c-brown: #a2845e;
@@ -19,9 +21,11 @@
 /* Light by default; dark only when the reader picks it (button in the top bar). */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #000000; --card: #1c1c1e; --fill: #2c2c2e; --label: #ffffff;
-  --label-2: rgba(235, 235, 245, .6); --sep: rgba(84, 84, 88, .55); --tint: #0a84ff;
-  --bar: rgba(22, 22, 24, .78); --shadow: none;
+  --bg: #070d1c; --card: rgba(255, 255, 255, .07); --fill: rgba(255, 255, 255, .08); --label: #eef3ff;
+  --label-2: #a9b7d6; --sep: rgba(255, 255, 255, .10); --tint: #5aa6ff;
+  --bar: rgba(10, 18, 38, .62); --glass-border: rgba(255, 255, 255, .12);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 14px 40px rgba(0, 0, 0, .35);
+  --orb-1: rgba(53, 119, 232, .55); --orb-2: rgba(124, 92, 255, .38); --orb-3: rgba(0, 200, 255, .28);
 }
 :root { color-scheme: light; }
 
@@ -681,3 +685,28 @@ ul.todo li { margin: 2px 0; }
 .offer b { color: var(--label); }
 .offer code { font-weight: 700; letter-spacing: .05em; }
 .feat { color: #f5a623; }
+
+/* ---------- glass style: glowing background, frosted cards ---------- */
+body { background: var(--bg); min-height: 100vh; }
+body::before, body::after {
+  content: ""; position: fixed; z-index: -1; pointer-events: none; border-radius: 50%; filter: blur(80px);
+}
+body::before { width: 520px; height: 520px; right: -200px; top: -160px; background: var(--orb-1); }
+body::after { width: 460px; height: 460px; left: -220px; top: 45vh; background: var(--orb-2); box-shadow: 900px 300px 0 0 var(--orb-3); }
+.card, .group, .strip, .tile, .wx, .story, .event, .ev-box, .chip, .yc-names, .search-form input {
+  border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+}
+.chip[aria-current="page"] { background: linear-gradient(180deg, #3577e8, #2559d9); color: #fff; border-color: transparent; box-shadow: 0 0 18px rgba(76, 155, 255, .5); }
+.wbar { background: linear-gradient(145deg, #3577e8 0%, #1e48b8 60%, #14307a 100%); border: 1px solid rgba(255, 255, 255, .22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 16px 40px rgba(46, 107, 230, .38); }
+.topbar { border-bottom: 1px solid var(--glass-border); }
+.tabbar { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 6px 4px; border-radius: 24px;
+  border: 1px solid var(--glass-border); box-shadow: var(--shadow); }
+.tab[aria-current="page"] { color: var(--tint); }
+.tab[aria-current="page"] svg { filter: drop-shadow(0 0 8px rgba(76, 155, 255, .7)); }
+.theme-btn { border: 1px solid var(--glass-border); background: var(--card); }
+.brand img { filter: drop-shadow(0 6px 14px rgba(46, 107, 230, .4)); border-radius: 10px; }
+@media (prefers-reduced-transparency: reduce) {
+  .card, .group, .strip, .tile, .wx, .story, .event, .ev-box, .chip, .tabbar, .topbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
