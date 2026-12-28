@@ -1,4 +1,5 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
+import { glassify, GI_DEFS } from "./glassicons.js";
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
 import { BOT_RE, looksHuman, refPage } from "./visits.js";
 import { CAMS, suggestions } from "./today.js";
@@ -3339,7 +3340,7 @@ function layout({ title, heading = "", sub = "", body, active = null, descriptio
     ["/ektakta", "Έκτακτα", "alerts", ICON.alert]];
   const tabLinks = (cls) => tabs.map(([href, label, key, icon]) =>
     `<a href="${href}" class="${cls}"${key === active ? ' aria-current="page"' : ""}>${icon}<span>${label}</span></a>`).join("");
-  return `<!DOCTYPE html>
+  return glassify(`<!DOCTYPE html>
 <html lang="el">
 <head>
 <meta charset="utf-8">
@@ -3367,7 +3368,7 @@ ${head}
 <link rel="stylesheet" href="/styles.css">
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>
-<body>
+<body>${GI_DEFS}
 <div id="splash" class="splash-screen" aria-hidden="true" onclick="this.remove()">
   <img src="/favicon.svg" alt="" width="112" height="112">
   <span class="sp-wm">argolikes<span>.gr</span></span>
@@ -3442,7 +3443,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
 }catch(e){}})();
 </script>
 </body>
-</html>`;
+</html>`);
 }
 
 // ---------- helpers ----------
