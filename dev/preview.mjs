@@ -96,7 +96,10 @@ const tt = sqlite.prepare("INSERT INTO timetables (page_id,idx,page_title,link,m
  [1, 1, "Ναύπλιο", "Τολό", "Άρια, Ασίνη", "sunday_holidays", ["10:30", "14:30", "18:30"], ""],
  [2, 0, "Ναύπλιο", "Αθήνα (Κηφισός)", "Άργος, Ισθμός", "daily", ["05:00", "06:30", "08:00", "09:00", "11:00", "13:00", "15:00", "17:00", "19:30"], ""],
  [3, 0, "Άργος", "Μύλοι", "", "weekdays", ["07:15", "13:30", "17:00"], "Μόνο σχολικές ημέρες το πρωί"],
- [4, 0, "Κρανίδι", "Ναύπλιο", "Λυγουριό", "mon_sat", ["06:15", "10:30", "14:35"], ""]]
+ [4, 0, "Κρανίδι", "Ναύπλιο", "Λυγουριό", "mon_sat", ["06:15", "10:30", "14:35"], ""],
+ // preview only: departures at any hour so the board has rows whenever the preview runs
+ ...["Άργος", "Λυγουριό", "Κρανίδι", "Δρέπανο", "Επίδαυρος"].map((d, j) => [5 + j, 0, "Ναύπλιο", d, "", "daily",
+   Array.from({ length: 48 }, (_, k) => `${String(Math.floor(k / 2)).padStart(2, "0")}:${k % 2 ? 31 + j * 5 : 2 + j * 6}`.replace(/:(\d)$/, ":0$1")), ""])]
   .forEach(([pid, i, o, d, via, days, times, notes]) => tt.run(pid, i, "Δρομολόγια", "https://www.ktelargolida.gr/", "2026-12-01", o, d, via, days, JSON.stringify(times), notes, "", "", iso(0)));
 // Beaches (FICTIONAL sample values).
 const bs = sqlite.prepare("INSERT INTO beaches (code,name,municipality,lat,lon,blue_flag,rating,rating_year,samples,info,weather,water_at,profile_at,updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");

@@ -406,19 +406,12 @@ async function timetablesPage(db, params) {
   const qs = (o) => { const u = new URLSearchParams({ apo, pros, mera: day, ...o }); [...u].forEach(([k, v]) => !v && u.delete(k)); return `?${u}`; };
   const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
   const body = `
+    ${isToday ? departuresBoard(rows, hhmm, origins, apo, pros) : ""}
     <form class="tt-form" method="get" action="/dromologia">
       <label>Από<select name="apo" onchange="this.form.pros.value='';this.form.submit()">${opt("", apo, "Όλες")}${origins.map((o) => opt(o, apo, o)).join("")}</select></label>
       <label>Προς<select name="pros" onchange="this.form.submit()">${opt("", pros, "Όλοι")}${dests.map((d) => opt(d, pros, d)).join("")}</select></label>
       <input type="hidden" name="mera" value="${esc(day)}"><noscript><button>Εμφάνιση</button></noscript>
     </form>
-    ${apo && isToday ? (() => {
-      const next = nextDepartures(rows.map((r) => ({ ...r, times: safeJson(r.times) || [] })), hhmm, { origin: apo, destination: pros }, 6);
-      return `<h2 class="section-head">Επόμενα λεωφορεία από ${esc(apo)}</h2><div class="group">${next.length ? next.map((d) => `<div class="row"><span class="row-main">
-        <span class="row-title">${d.time} → ${esc(d.destination)}</span></span><span class="badge-num${d.minutes <= 15 ? "" : " plain"}">${d.minutes < 60 ? `σε ${d.minutes}′` : `σε ${Math.floor(d.minutes / 60)}ω ${d.minutes % 60}′`}</span></div>`).join("")
-        : `<p class="row muted">Δεν υπάρχει άλλο δρομολόγιο σήμερα.</p>`}</div>
-        <button type="button" class="wb-locate" id="bus-save" data-apo="${esc(apo)}" data-pros="${esc(pros)}">⭐ Να φαίνεται στην αρχική</button>
-        <script>document.getElementById("bus-save").onclick=function(){try{localStorage.setItem("busRoute",JSON.stringify({apo:this.dataset.apo,pros:this.dataset.pros}))}catch(e){}this.textContent="✓ Αποθηκεύτηκε"}</script>`;
-    })() : ""}
     <nav class="chips" aria-label="Ημέρα">${DAY_TABS.map(([k, label]) =>
       `<a class="chip" href="/dromologia${qs({ mera: k })}"${k === day ? ' aria-current="page"' : ""}>${label}${k === todayType ? " · σήμερα" : ""}</a>`).join("")}</nav>
     ${groups}
@@ -427,6 +420,38 @@ async function timetablesPage(db, params) {
       Γραφείο κίνησης: <a href="tel:2752027423">27520 27423</a> · <a href="https://ktelbus.gr/arg/ticketweb/#/" rel="noopener">εισιτήρια online</a>.</p>`;
   return layout({ title: "Δρομολόγια ΚΤΕΛ", heading: "Δρομολόγια ΚΤΕΛ", sub: "Λεωφορεία Αργολίδας", body, path: "/dromologia", active: "home",
     description: "Δρομολόγια ΚΤΕΛ Αργολίδας: ώρες αναχώρησης από Ναύπλιο, Άργος, Κρανίδι, Επίδαυρο και όλα τα χωριά." });
+}
+
+// Airport-style departures board for today: one origin (the chosen one, else the main hub), next departures
+// with a live clock and minutes that count down in the page; "ΕΠΙΒΙΒΑΣΗ" in the last two minutes.
+// Greek capitals carry no accent marks (diaeresis stays).
+const upperGr = (t) => (t || "").normalize("NFD").replace(/\u0301/g, "").toUpperCase().normalize("NFC");
+
+function departuresBoard(rows, hhmm, origins, apo, pros) {
+  const HUBS = ["Ναύπλιο", "Άργος", "Κρανίδι", "Λυγουριό"];
+  const hub = apo || HUBS.find((h) => origins.includes(h)) || origins[0];
+  if (!hub) return "";
+  const next = nextDepartures(rows.map((r) => ({ ...r, times: safeJson(r.times) || [] })), hhmm, { origin: hub, destination: apo ? pros : "" }, 10);
+  const status = (m) => (m <= 2 ? `<b class="db-st go">ΕΠΙΒΙΒΑΣΗ</b>` : `<b class="db-st${m <= 15 ? " soon" : ""}">${m < 60 ? `σε ${m}′` : `σε ${Math.floor(m / 60)}ω ${m % 60}′`}</b>`);
+  const tabs = [...new Set([...HUBS.filter((h) => origins.includes(h)), ...(apo && !HUBS.includes(apo) ? [apo] : [])])];
+  return `<section class="db" aria-label="Αναχωρήσεις από ${esc(hub)}">
+    <div class="db-head"><span class="db-title"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21l1-3M16 21l-1-3"/><circle cx="8" cy="14.5" r=".8" fill="currentColor"/><circle cx="16" cy="14.5" r=".8" fill="currentColor"/></svg>
+      ΑΝΑΧΩΡΗΣΕΙΣ<small>${esc(upperGr(hub))}${apo && pros ? ` → ${esc(upperGr(pros))}` : ""}</small></span><time class="db-clock" id="db-clock">${hhmm}</time></div>
+    <nav class="db-tabs" aria-label="Αφετηρία">${tabs.map((h) => `<a href="/dromologia?apo=${encodeURIComponent(h)}"${h === hub ? ' aria-current="page"' : ""}>${esc(h)}</a>`).join("")}</nav>
+    <div class="db-row db-cols" aria-hidden="true"><span>ΩΡΑ</span><span>ΠΡΟΣ</span><span>ΚΑΤΑΣΤΑΣΗ</span></div>
+    ${next.length ? next.map((d, i) => `<div class="db-row" data-t="${d.time}" style="--i:${i}"><span class="db-time">${d.time}</span>
+      <span class="db-dest">${esc(upperGr(d.destination))}</span>${status(d.minutes)}</div>`).join("")
+      : `<div class="db-row db-empty"><span>ΔΕΝ ΥΠΑΡΧΕΙ ΑΛΛΟ ΔΡΟΜΟΛΟΓΙΟ ΣΗΜΕΡΑ</span></div>`}
+    ${next.length ? `<button type="button" class="db-save" id="bus-save" data-apo="${esc(hub)}" data-pros="${esc(apo ? pros : "")}">⭐ Να φαίνεται στην αρχική</button>` : ""}
+  </section>
+  <script>(function(){var c=document.getElementById("db-clock"),s=document.getElementById("bus-save");
+    if(s)s.onclick=function(){try{localStorage.setItem("busRoute",JSON.stringify({apo:this.dataset.apo,pros:this.dataset.pros}))}catch(e){}this.textContent="✓ Αποθηκεύτηκε"};
+    function tick(){var n=new Date(new Date().toLocaleString("en-US",{timeZone:"Europe/Athens"})),now=n.getHours()*60+n.getMinutes();
+      c.textContent=("0"+n.getHours()).slice(-2)+":"+("0"+n.getMinutes()).slice(-2);
+      document.querySelectorAll(".db-row[data-t]").forEach(function(r){var t=r.dataset.t,m=t.slice(0,2)*60+ +t.slice(3)-now,b=r.querySelector(".db-st");
+        if(m<0){r.classList.add("gone");b.textContent="ΑΝΑΧΩΡΗΣΕ";b.className="db-st";return}
+        b.className="db-st"+(m<=2?" go":m<=15?" soon":"");b.textContent=m<=2?"ΕΠΙΒΙΒΑΣΗ":m<60?"σε "+m+"′":"σε "+Math.floor(m/60)+"ω "+m%60+"′"})}
+    tick();setInterval(tick,20000)})()</script>`;
 }
 
 // ---------- beaches ----------
