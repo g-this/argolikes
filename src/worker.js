@@ -1105,7 +1105,11 @@ async function yearCalendarPage(db) {
   };
   const body = `
     <nav class="chips wrap" aria-label="Μήνες">${months.map(({ y, m }) => `<a class="chip" href="#m-${y}-${pad(m)}">${MONTH_CHIP[m - 1]}${m === 1 ? ` ${y}` : ""}</a>`).join("")}</nav>
-    ${namedaysOn(today).length ? `<p class="banner">🎂 Σήμερα γιορτάζουν: ${esc(namedaysOn(today).join(", "))}</p>` : ""}
+    ${(() => { const h = calendarEntries(today, addDays(today, 370)).find((e) => e.kind === "argia" && e.date >= today); if (!h) return "";
+      const n = Math.round((Date.parse(`${h.date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400e3);
+      return `<div class="count-hero glass"><span class="count-num">${n}</span><span class="count-txt"><small>${n === 0 ? "σήμερα" : n === 1 ? "ημέρα μέχρι την αργία" : "ημέρες μέχρι την αργία"}</small>
+        <b>${esc(h.title)}</b><small>${esc(longDate(h.date))}</small></span></div>`; })()}
+    ${namedaysOn(today).length ? `<div class="nameday glass"><span class="strip-icon">🎂</span><span><small>Σήμερα γιορτάζουν</small><b>${esc(namedaysOn(today).join(", "))}</b></span></div>` : ""}
     <p class="yc-legend"><span><i class="argia"></i>Αργία</span><span><i class="off"></i>Σχολεία κλειστά</span><span><i class="ev"></i>Εκδήλωση, θέατρο, σινεμά</span><span><i class="gd"></i>Γιορτή, σχολεία, ανακοίνωση</span></p>
     ${months.map(monthHtml).join("")}
     <p class="note">Αργίες, γιορτές και σχολικές διακοπές με βάση τους γενικούς κανόνες· οι ακριβείς μέρες για τα σχολεία
@@ -3427,6 +3431,7 @@ const SECTIONS = [
   [/^\/ypaithros/, "green", "🌾"], [/^\/douleies/, "brown", "💼"], [/^\/epidomata/, "amber", "💶"], [/^\/xrisima/, "blue", "📋"],
   [/^\/odigos/, "orange", "🏪"], [/^\/dimos/, "blue", "🏛️"], [/^\/ekloges/, "violet", "📊"], [/^\/(xamena|provlima|steile)/, "orange", "📣"],
   [/^\/eidopoiiseis/, "orange", "🔔"], [/^\/simera/, "violet", "✨"], [/^\/en/, "blue", "🌐"],
+  [/^\/xartis/, "teal", "🗺️"], [/^\/(oroi|sxetika)/, "blue", "ℹ️"],
 ];
 const sectionOf = (path) => (SECTIONS.find(([re]) => re.test(path || "")) || [null, "blue", "✨"]).slice(1);
 
