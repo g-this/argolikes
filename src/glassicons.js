@@ -99,7 +99,7 @@ const MAP = {
   "🌾": ["wheat", "amber"], "⛔": ["noentry", "red"], "✏️": ["pencil", "orange"], "📦": ["box", "orange"], "✉️": ["mail", "blue"],
   "📊": ["chart", "blue"], "🔌": ["plug", "amber"], "🌧️": ["rain", "blue"], "⛈️": ["storm", "violet"], "🌙": ["moon", "violet"],
   "🌼": ["flower", "amber"], "☕": ["coffee", "orange"], "🌅": ["sunrise", "orange"], "🚶": ["walk", "green"], "🚂": ["train", "blue"],
-  "🎁": ["gift", "pink"], "ℹ️": ["info", "blue"], "🌿": ["leaf", "green"], "🏥": ["pill", "red"], "🚗": ["bus", "blue"],
+  "🎁": ["gift", "pink"], "💧": ["drop", "sky"], "⛱": ["beach", "sky"], "⛱️": ["beach", "sky"], "🚻": ["wc", "blue"], "🚿": ["shower", "sky"], "🛟": ["lifebuoy", "red"], "ℹ️": ["info", "blue"], "🌿": ["leaf", "green"], "🏥": ["pill", "red"], "🚗": ["bus", "blue"],
 };
 
 
@@ -143,7 +143,7 @@ const ART = {
   briefcase: `<rect x="5" y="12" width="30" height="21" rx="4" fill="${f("brown")}"/><path d="M15 12V9a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3" stroke="#9A5B25" stroke-width="2.5" fill="none"/><rect x="5" y="19" width="30" height="3" fill="#7A4318" opacity=".5"/><rect x="17.5" y="18" width="5" height="5" rx="1" fill="${f("yellow")}"/>`,
   star: `<path d="M20 4l4.6 9.6 10.4 1.4-7.6 7.2 1.9 10.3L20 27.6l-9.3 4.9 1.9-10.3L5 15l10.4-1.4z" fill="${f("yellow")}"/>`,
   people: `<circle cx="14" cy="13" r="6" fill="${f("violet")}"/><path d="M3 34a11 11 0 0 1 22 0z" fill="${f("violet")}"/><circle cx="28" cy="16" r="4.6" fill="${f("pink")}"/><path d="M20 34a8.5 8.5 0 0 1 17 0z" fill="${f("pink")}"/>`,
-  landmark: `<path d="M4 14 20 5l16 9z" fill="${f("yellow")}"/><g fill="${f("white")}"><rect x="7" y="16" width="4" height="15"/><rect x="14" y="16" width="4" height="15"/><rect x="22" y="16" width="4" height="15"/><rect x="29" y="16" width="4" height="15"/></g><rect x="4" y="31" width="32" height="4" rx="1" fill="${f("gray")}"/>`,
+  landmark: `<path d="M4 14 20 5l16 9z" fill="${f("yellow")}"/><g fill="${f("gray")}"><rect x="7" y="16" width="4" height="15"/><rect x="14" y="16" width="4" height="15"/><rect x="22" y="16" width="4" height="15"/><rect x="29" y="16" width="4" height="15"/></g><rect x="4" y="31" width="32" height="4" rx="1" fill="${f("gray")}"/>`,
   wheat: `<path d="M20 37V10" stroke="#C98A1E" stroke-width="2"/><g fill="${f("yellow")}"><ellipse cx="15.5" cy="15" rx="3" ry="5" transform="rotate(-30 15.5 15)"/><ellipse cx="24.5" cy="15" rx="3" ry="5" transform="rotate(30 24.5 15)"/><ellipse cx="15.5" cy="23" rx="3" ry="5" transform="rotate(-30 15.5 23)"/><ellipse cx="24.5" cy="23" rx="3" ry="5" transform="rotate(30 24.5 23)"/><ellipse cx="20" cy="8" rx="3" ry="5"/></g>`,
   leaf: `<path d="M7 33C7 16 17 6 34 5c-1 17-11 27-27 28z" fill="${f("green")}"/><path d="M7 33C13 25 19 19 27 13" stroke="#fff" stroke-opacity=".7" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
   check: `<circle cx="20" cy="20" r="15" fill="${f("green")}"/><path d="M13 20.5l5 5 9.5-10" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
@@ -192,6 +192,10 @@ const ART = {
   train: `<rect x="9" y="4" width="22" height="25" rx="6" fill="${f("blue")}"/><rect x="12" y="8" width="16" height="9" rx="2" fill="${f("sky")}"/><circle cx="14.5" cy="23" r="2" fill="#fff"/><circle cx="25.5" cy="23" r="2" fill="#fff"/><path d="M13 30l-3 6M27 30l3 6" stroke="#7D8FB3" stroke-width="2.4" stroke-linecap="round"/>`,
   info: `<circle cx="20" cy="20" r="15" fill="${f("blue")}"/><rect x="18" y="17" width="4" height="12" rx="2" fill="#fff"/><circle cx="20" cy="12" r="2.4" fill="#fff"/>`,
   gift: `<rect x="6" y="15" width="28" height="7" rx="1.5" fill="${f("red")}"/><rect x="8" y="22" width="24" height="13" rx="1.5" fill="${f("red")}"/><rect x="18" y="15" width="4" height="20" fill="${f("yellow")}"/><path d="M20 15c-2-5-8-6-8-2.5 0 2.5 8 2.5 8 2.5zm0 0c2-5 8-6 8-2.5 0 2.5-8 2.5-8 2.5z" fill="${f("yellow")}"/>`,
+  drop: `<path d="M20 4C14 13 9 19 9 25a11 11 0 0 0 22 0c0-6-5-12-11-21z" fill="${f("sky")}"/><path d="M14 25a6 6 0 0 0 4 6" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".8"/>`,
+  wc: `<circle cx="12" cy="8" r="3.4" fill="${f("blue")}"/><path d="M8 14h8l-1 10h-2l-.5 11h-1l-.5-11H9z" fill="${f("blue")}"/><circle cx="28" cy="8" r="3.4" fill="${f("pink")}"/><path d="M28 13l6 13h-3.5l-.5 9h-4l-.5-9H22z" fill="${f("pink")}"/><path d="M20 5v30" stroke="#A9B6D3" stroke-width="1.5"/>`,
+  shower: `<path d="M10 36V12a6 6 0 0 1 12 0" stroke="#5A6888" stroke-width="3" fill="none"/><path d="M15 15h14a7 7 0 0 0-14 0z" fill="${f("dark")}"/><g fill="${f("sky")}"><circle cx="18" cy="20" r="1.4"/><circle cx="22" cy="20" r="1.4"/><circle cx="26" cy="20" r="1.4"/><circle cx="17" cy="25" r="1.4"/><circle cx="22" cy="26" r="1.4"/><circle cx="27" cy="25" r="1.4"/><circle cx="18" cy="31" r="1.4"/><circle cx="26" cy="31" r="1.4"/></g>`,
+  lifebuoy: `<circle cx="20" cy="20" r="15" fill="${f("white")}"/><circle cx="20" cy="20" r="7" fill="var(--bg, #eef3fc)"/><g fill="${f("red")}"><path d="M20 5a15 15 0 0 1 10.6 4.4l-5.6 5.6A7 7 0 0 0 20 13z"/><path d="M35 20a15 15 0 0 1-4.4 10.6l-5.6-5.6A7 7 0 0 0 27 20z"/><path d="M20 35a15 15 0 0 1-10.6-4.4l5.6-5.6A7 7 0 0 0 20 27z"/><path d="M5 20a15 15 0 0 1 4.4-10.6l5.6 5.6A7 7 0 0 0 13 20z"/></g>`,
   ski: `<path d="M3 31l34-11" stroke="${f("red")}" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="7" r="3.4" fill="${f("blue")}"/><path d="M12 23l5-8 7 3 5-4M17 15l3 9" stroke="${f("blue")}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 36h36" stroke="#DCE2EE" stroke-width="2.4" stroke-linecap="round"/>`,
 };
 const KEYS = Object.keys(MAP).sort((a, b) => b.length - a.length);
