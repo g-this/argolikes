@@ -22,3 +22,9 @@ test("variation selector forms map the same", () => {
   assert.ok(glassTile("⚠️"));
   assert.equal(glassInline("🦄"), null);
 });
+
+test("an empty state gets a picture instead of bare text", () => {
+  const out = glassify('<p class="empty">Δεν υπάρχουν αγγελίες.</p>');
+  assert.ok(/<p class="empty"><span class="empty-icon"><svg class="gi"/.test(out), out.slice(0, 120));
+  assert.ok(out.includes("Δεν υπάρχουν αγγελίες."));
+});
