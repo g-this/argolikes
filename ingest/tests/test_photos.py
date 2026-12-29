@@ -32,3 +32,18 @@ class PhotosTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PickFileTest(unittest.TestCase):
+    def test_a_chosen_file_wins_over_the_article_image(self):
+        self.assertEqual(photos.pick_file("Χιονοδρομικό Καλαβρύτων", {"originalimage": {"source": "https://upload.wikimedia.org/wikipedia/commons/b/ba/DE_Aroanias.svg"}}),
+                         "Kalavryta ski resort panoramic.JPG")
+        self.assertEqual(photos.pick_file("Σπήλαιο των Λιμνών", {}), "Σπήλαιο Λιμνών.jpg")
+
+    def test_maps_and_drawings_are_not_photos(self):
+        self.assertIsNone(photos.pick_file("Αλεπού", {"originalimage": {"source": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Map.svg"}}))
+        self.assertEqual(photos.pick_file("Αλεπού", {"originalimage": {"source": "https://upload.wikimedia.org/wikipedia/commons/c/ce/Fox.jpg"}}), "Fox.jpg")
+
+    def test_every_chosen_file_is_for_a_place_on_the_site(self):
+        for name in photos.FILES:
+            self.assertIn(name, photos.PLACES)
