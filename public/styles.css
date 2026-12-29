@@ -1562,3 +1562,28 @@ h1, h2, .section-head { text-wrap: balance; }
   .dash-card.cb-green .dash-big, .dash-card.cb-amber .dash-big { font-size: 30px; }
 }
 @media (max-width: 480px) { .mun-card b { font-size: 17px; } }
+
+/* section heroes inside a page (fire, hunting): colour blocks with one big fact */
+.sec-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; margin: 0 0 var(--s-2); padding: 14px 16px;
+  border-radius: 24px; color: #fff; box-shadow: 0 18px 32px -22px var(--sh, #000); }
+.sec-hero-icon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 18px; background: rgba(255, 255, 255, .92); }
+.sec-hero-icon svg { width: 44px; height: 44px; }
+.sec-hero-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sec-hero-txt small { font-size: 13px; font-weight: 600; opacity: .9; }
+.sec-hero-txt b { font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
+.sec-hero-txt b span { font-size: 15px; font-weight: 600; letter-spacing: 0; }
+.sec-hero-txt > span { font-size: 13px; opacity: .92; }
+.sec-hero.cb-fire { background: linear-gradient(150deg, #f08a24, #c2410c); --sh: #c2410c; }
+.sec-hero.cb-red { background: linear-gradient(150deg, #e0303f, #8f1424); --sh: #8f1424; }
+.sec-hero.cb-hunt { background: linear-gradient(150deg, #3e9a2b, #1c5a15); --sh: #1c5a15; }
+.sec-hero.cb-grey { background: linear-gradient(150deg, #6b7280, #374151); --sh: #374151; }
+.rule-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: var(--s-2); }
+.rule { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 10px; border-radius: 16px; background: var(--card);
+  border: 1px solid var(--glass-border); font-size: 13.5px; font-weight: 600; line-height: 1.25; color: var(--label); }
+.rule .row-icon { flex: none; width: 32px; height: 32px; }
+.rule .row-icon svg { width: 32px; height: 32px; }
+.rule-call { grid-column: 1 / -1; justify-content: center; background: #0e8a4f; color: #fff; border-color: transparent; text-decoration: none; }
+.rule-call .row-icon { background: rgba(255, 255, 255, .92); border-radius: 10px; }
+@media (max-width: 480px) { .sec-hero-txt b { font-size: 20px; } }
+.group[hidden], .prose[hidden] { display: none; }
+#dash-bus .dash-mins { position: static; display: block; inset: auto; font-size: 30px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
