@@ -1,5 +1,5 @@
 // Cloudflare Worker: renders the pages from D1. No dependencies.
-import { glassify, GI_DEFS } from "./glassicons.js";
+import { glassify, glassTile, GI_DEFS } from "./glassicons.js";
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
 import { BOT_RE, looksHuman, refPage } from "./visits.js";
 import { CAMS, suggestions } from "./today.js";
@@ -3405,6 +3405,17 @@ function aboutPage() {
     description: "Από πού προέρχονται οι ειδήσεις και τα στοιχεία του argolikes.gr, όλες οι σελίδες και οι αναφορές δημιουργών." });
 }
 
+// Each part of the site has its colour block and its object in the full-bleed page hero.
+const SECTIONS = [
+  [/^\/(nea|kat|evdomada|anazitisi|a\/)/, "news", "📰"], [/^\/(ekdiloseis|imerologio)/, "events", "📅"], [/^\/sinema/, "events", "🎭"],
+  [/^\/efimeries/, "pharm", "💊"], [/^\/ektakta/, "alert", "⚠️"], [/^\/diakopes/, "alert", "⚡"], [/^\/kairos/, "sky", "🌤️"],
+  [/^\/dromologia/, "amber", "🚌"], [/^\/vouna/, "sky", "❄️"], [/^\/paralies/, "teal", "🏖️"], [/^\/ekdromes/, "teal", "🧭"],
+  [/^\/ypaithros/, "green", "🌾"], [/^\/douleies/, "brown", "💼"], [/^\/epidomata/, "amber", "💶"], [/^\/xrisima/, "blue", "📋"],
+  [/^\/odigos/, "orange", "🏪"], [/^\/dimos/, "blue", "🏛️"], [/^\/ekloges/, "violet", "📊"], [/^\/(xamena|provlima|steile)/, "orange", "📣"],
+  [/^\/eidopoiiseis/, "orange", "🔔"], [/^\/simera/, "violet", "✨"], [/^\/en/, "blue", "🌐"],
+];
+const sectionOf = (path) => (SECTIONS.find(([re]) => re.test(path || "")) || [null, "blue", "✨"]).slice(1);
+
 function layout({ title, heading = "", sub = "", body, active = null, description = DEFAULT_DESC, path = null, ogType = "website", head = "", noindex = false }) {
   const pageTitle = title ? `${title} — ${SITE.name}` : `${SITE.name} — Ειδήσεις Αργολίδας`;
   const canonical = path ? `${SITE.url}${path}` : null;
@@ -3468,9 +3479,16 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
   </div>
 </header>
 <script>function toggleTheme(){var d=document.documentElement,dark=d.dataset.theme!=="dark";if(dark){d.dataset.theme="dark"}else{delete d.dataset.theme}document.querySelector('meta[name=theme-color]').content=dark?"#070d1c":"#eef3fc";try{localStorage.setItem("theme",dark?"dark":"light")}catch(e){}}</script>
-<main class="page">
-  ${heading ? `<div class="hero"><p class="hero-sub">${esc(sub)}</p><h1>${esc(heading)}</h1></div>` : ""}
+<main class="page hero-${sectionOf(path)[0]}">
+  ${heading ? (() => { const [sec, obj] = sectionOf(path); return `<div class="hero hero-${sec}">
+    <span class="hero-light" aria-hidden="true"></span><span class="hero-beam" aria-hidden="true"></span>
+    <div class="hero-copy"><p class="hero-sub">${esc(sub)}</p><h1>${esc(heading)}</h1></div>
+    <div class="hero-obj" aria-hidden="true" data-parallax=".18"><span class="hero-obj-in">${glassTile(obj) || ""}</span><span class="hero-shadow"></span></div>
+  </div>`; })() : ""}
   ${body}
+  <script>(function(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;var els=[].slice.call(document.querySelectorAll("[data-parallax]")),t=0;
+    if(!els.length)return;function f(){t=0;var y=scrollY;els.forEach(function(e){e.style.transform="translate3d(0,"+(y*e.dataset.parallax).toFixed(1)+"px,0)"})}
+    addEventListener("scroll",function(){if(!t)t=requestAnimationFrame(f)},{passive:true})})()</script>
   <footer class="foot">
     <p><a href="/sxetika">Πηγές, σύνδεσμοι &amp; πληροφορίες</a> · <a href="/oroi">Όροι &amp; απόρρητο</a> ·
       Κατασκευή: <a href="https://argolix.gr/?utm_source=argolikes&amp;utm_medium=footer" rel="noopener">argolix.gr</a></p>
