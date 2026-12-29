@@ -195,3 +195,9 @@ export function clearingSeason(today) {
 // Words that mark a farming notice (spraying, pests, burning) or a hunting notice in official announcements.
 export const FARM_WORDS = /ψεκασ|δακοκτον|ακριδ|μελισσ|φυτοπροστ|αλευρωδ|κλαδεμ|καυση|καψιμο|οπεκεπε|ενιαια αιτηση|ελαιοπαραγ|καλλιεργητ/;
 export const HUNT_WORDS = /θηρα|κυνηγ/;
+
+// Days left in a period, today and the last day included (0 once it has ended).
+export function daysLeft(today, end) {
+  const d = Math.round((Date.parse(end + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400e3) + 1;
+  return Math.max(0, d);
+}

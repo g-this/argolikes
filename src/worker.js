@@ -9,7 +9,7 @@ import { WX_DEFS, wxIcon } from "./wxicons.js";
 import { CENTER, MIN_MAG, coastAlerts } from "./quakewatch.js";
 import { ISSUE_CATS, POST_KINDS, cleanPost, fold as foldText, matches, snippet } from "./community.js";
 import { calendarEntries, namedaysOn, schoolClosed } from "./calendar.js";
-import { EXCURSIONS, FARM_WORDS, GAME, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, fireSeason, gameToday } from "./outdoors.js";
+import { EXCURSIONS, FARM_WORDS, GAME, HUNTING, HUNT_WORDS, MOUNTAIN_INFO, clearingSeason, daysLeft, fireSeason, gameToday } from "./outdoors.js";
 import { EMERGENCY, HEALTH } from "./health.js";
 import { FERRIES, HOLIDAY_HOURS, MARKETS, PHONES, SITES, SITES_URL, TRANSPORT, freeEntry, nextFreeEntry, upcomingDeadlines } from "./useful.js";
 
@@ -2038,21 +2038,30 @@ async function ruralPage(db) {
     <nav class="chips" aria-label="Ενότητες"><a class="chip" href="#fotia">Φωτιά &amp; κάψιμο</a><a class="chip" href="#kynigi">Κυνήγι</a><a class="chip" href="#agrotika">Αγροτικά</a></nav>
 
     <h2 class="section-head" id="fotia">Φωτιά, κάψιμο &amp; ψησταριά</h2>
-    <p class="banner ${f.season ? "warn" : "ok"}">${esc(f.line)}</p>
-    <div class="group prose">${f.season ? `
+    <div class="sec-hero ${f.season ? "cb-red" : "cb-fire"}"><span class="sec-hero-icon">🔥</span>
+      <span class="sec-hero-txt"><small>${f.season ? "Αντιπυρική περίοδος" : "Κάψιμο κλαδεμάτων και χόρτων"}</small>
+        <b>${f.season ? "Καμία φωτιά στην ύπαιθρο" : "Επιτρέπεται με προϋποθέσεις"}</b>
+        <span>${f.season ? "1 Μαΐου – 31 Οκτωβρίου" : "Νοέμβριος – Απρίλιος"}</span></span></div>
+    ${f.season ? "" : `<div class="rule-grid">
+      <span class="rule"><span class="row-icon">📦</span>Σωρός κάτω από 10 m³</span>
+      <span class="rule"><span class="row-icon">👨‍👩‍👧</span>Ενήλικας να επιβλέπει συνέχεια</span>
+      <span class="rule"><span class="row-icon">🌬️</span>Όχι όταν φυσάει</span>
+      <span class="rule"><span class="row-icon">🌿</span>Μακριά από δάσος και ξερά χόρτα</span>
+      <a class="rule rule-call" href="tel:199"><span class="row-icon">📞</span>Πυροσβεστική 199</a></div>`}
+    <div class="group prose"${f.season || clearingSeason(today) ? "" : " hidden"}>${f.season ? `
       <p>Από 1 Μαΐου έως 31 Οκτωβρίου απαγορεύεται το άναμμα φωτιάς στην ύπαιθρο για οποιονδήποτε λόγο:
         κάψιμο κλαδεμάτων και χόρτων, σκουπίδια, ψήσιμο σε δάση, χωράφια και ακτές με βλάστηση.</p>
       <p>Τις μέρες υψηλού κινδύνου απαγορεύονται και εργασίες που βγάζουν σπίθα ή φλόγα (κοπή, συγκόλληση, τροχός) στην ύπαιθρο.
-        Δείτε τον <a href="https://civilprotection.gov.gr/" rel="noopener">χάρτη κινδύνου πυρκαγιάς της ημέρας</a>.</p>` : `
-      <p>Εκτός αντιπυρικής περιόδου (Νοέμβριος–Απρίλιος) το κάψιμο κλαδεμάτων επιτρέπεται με προϋποθέσεις, για παράδειγμα:</p>
-      <ul><li>σωρός μικρότερος από 10 κυβικά μέτρα,</li><li>συνεχής επίβλεψη από υπεύθυνο ενήλικα σε όλη τη διάρκεια.</li></ul>
-      <p>Καλύτερα όχι με αέρα, και ποτέ κοντά σε δάσος. Αν δεν είστε σίγουροι για την περιοχή σας, ρωτήστε την Πυροσβεστική στο <a href="tel:199">199</a>.</p>`}
+        Δείτε τον <a href="https://civilprotection.gov.gr/" rel="noopener">χάρτη κινδύνου πυρκαγιάς της ημέρας</a>.</p>` : ""}
       ${clearingSeason(today) ? `<p><b>Καθαρισμός οικοπέδων:</b> πριν από την αντιπυρική περίοδο, με δήλωση στο
         <a href="https://akatharista.apps.gov.gr/" rel="noopener">Εθνικό Μητρώο</a>. Την ακριβή προθεσμία της χρονιάς την ανακοινώνει ο δήμος σας.</p>` : ""}
     </div>
 
     <h2 class="section-head" id="kynigi">Κυνήγι</h2>
-    <p class="banner ${h.main ? "ok" : ""}">Κυνηγετική περίοδος ${esc(HUNTING.season)}: ${esc(h.line)}</p>
+    <div class="sec-hero ${h.main ? "cb-hunt" : "cb-grey"}"><span class="sec-hero-icon">🌾</span>
+      <span class="sec-hero-txt"><small>Κυνηγετική περίοδος ${esc(HUNTING.season)}</small>
+        ${h.main ? `<b>${daysLeft(today, HUNTING.end)} <span>ημέρες ακόμα</span></b><span>Ανοιχτό έως ${esc(longDate(HUNTING.end))} · σήμερα ${gameToday(today).length} από ${GAME.length} είδη</span>`
+          : `<b>Κλειστό</b><span>${esc(h.line)}</span>`}</span></div>
     ${h.main ? `<h3 class="sub-head">Επιτρέπεται σήμερα</h3>
     <div class="game-grid">${[...GAME].sort((a, b) => gameToday(today).includes(b) - gameToday(today).includes(a)).map((g) => {
       const ok = gameToday(today).includes(g);
@@ -3172,22 +3181,19 @@ function dashCards(pharmacies, outages, deadlines, today) {
     <a class="dash-card cb-green" href="/efimeries"><span class="dash-top"><small>💊 Φαρμακεία</small><span class="dash-toggle${pharmacies.length ? " on" : ""}"></span></span>
       ${pharmacies.length ? `<b class="dash-big">${pharmacies.length}</b><span class="dash-sub">εφημερεύουν σήμερα</span>` : `<b class="dash-line">Εφημερεύοντα</b><span class="dash-sub">δείτε τη λίστα</span>`}</a>
     <a class="dash-card cb-amber" href="/dromologia" id="dash-bus"><span class="dash-top"><small>🚌 ΚΤΕΛ</small></span>
-      <span class="dash-ring"><svg viewBox="0 0 58 58" width="54" height="54" aria-hidden="true"><circle cx="29" cy="29" r="23" fill="none" stroke="var(--fill)" stroke-width="6"/>
-        <circle class="dash-arc" cx="29" cy="29" r="23" fill="none" stroke="var(--tint)" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 145" transform="rotate(-90 29 29)"/></svg>
-        <b class="dash-mins">🚌</b></span><span class="dash-sub dash-bus-txt">Διαλέξτε διαδρομή</span></a>
+      <b class="dash-big dash-mins">—</b><span class="dash-sub dash-bus-txt">Επόμενη αναχώρηση</span></a>
     <a class="dash-card" href="/diakopes"><span class="dash-top"><small>⚡ Διακοπές</small></span>
       <b class="dash-big">${outages || "0"}</b><span class="dash-sub">${outages === 1 ? "νερού ή ρεύματος σήμερα" : outages ? "νερού ή ρεύματος σήμερα" : "καμία γνωστή σήμερα"}</span></a>
     <a class="dash-card" href="/epidomata"><span class="dash-top"><small class="amber">⏳ Προθεσμία</small></span>
       ${next ? `<span class="dash-line">${esc(next.title)}</span><span class="dash-cd"><b class="amber">${days}</b> <span class="dash-sub">${days === 1 ? "ημέρα" : "ημέρες"} · ${esc(dm(next.date))}</span></span>`
         : `<span class="dash-sub">Καμία κοντινή προθεσμία</span>`}</a>
   </div>
-  <script>(function(){try{var r=JSON.parse(localStorage.getItem("busRoute")||"null");if(!r||!r.apo)return;
+  <script>(function(){try{var r=JSON.parse(localStorage.getItem("busRoute")||"null");if(!r||!r.apo)r={apo:"Ναύπλιο",pros:""};
     fetch("/api/next-bus?apo="+encodeURIComponent(r.apo)+"&pros="+encodeURIComponent(r.pros||"")).then(function(x){return x.json()}).then(function(d){
       var a=document.getElementById("dash-bus");a.href="/dromologia?apo="+encodeURIComponent(r.apo)+(r.pros?"&pros="+encodeURIComponent(r.pros):"");
-      var t=a.querySelector(".dash-bus-txt"),m=a.querySelector(".dash-mins"),arc=a.querySelector(".dash-arc");
-      if(!d.length){t.textContent="Κανένα άλλο σήμερα";m.textContent="—";return}
-      m.textContent=d[0].minutes<100?d[0].minutes+"′":d[0].time;t.textContent=d[0].origin+" → "+d[0].destination;
-      arc.setAttribute("stroke-dasharray",Math.max(6,145*(1-Math.min(d[0].minutes,60)/60))+" 145")})}catch(e){}})()</script>`;
+      var t=a.querySelector(".dash-bus-txt"),m=a.querySelector(".dash-mins");
+      if(!d.length){t.textContent="Κανένα άλλο σήμερα από "+r.apo;m.textContent="—";return}
+      m.textContent=d[0].time;t.textContent=(d[0].minutes<100?"σε "+d[0].minutes+"′ · ":"")+d[0].origin+" → "+d[0].destination})}catch(e){}})()</script>`;
 }
 
 

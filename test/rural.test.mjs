@@ -43,3 +43,10 @@ test("Christmas payments: pensions 22/12 and 24/12, ΟΠΕΚΑ 22/12, δώρο",
   assert.ok(d.some((x) => x.date === "2026-12-22" && x.title.startsWith("ΟΠΕΚΑ")));
   assert.ok(d.some((x) => x.title.startsWith("Δώρο Χριστουγέννων")));
 });
+
+test("days left in the hunting season counts the last day", async () => {
+  const { daysLeft } = await import("../src/outdoors.js");
+  assert.equal(daysLeft("2026-12-29", "2027-02-28"), 62);
+  assert.equal(daysLeft("2027-02-28", "2027-02-28"), 1);
+  assert.equal(daysLeft("2027-03-01", "2027-02-28"), 0);
+});
