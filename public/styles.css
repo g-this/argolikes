@@ -1362,3 +1362,22 @@ main.page[class*="hero-"] { background: none; box-shadow: none; border-radius: 0
 .wx-hero .chev { color: #fff; }
 .wx-hero .wh-temp { font-size: 64px; font-weight: 250; text-shadow: 0 8px 32px rgba(0, 0, 0, .2); }
 @media (min-width: 700px) { .wx-hero .wh-temp { font-size: 88px; } }
+
+/* ---------- municipalities as colour blocks; municipality stat tiles; phone group icons ---------- */
+.mun-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); margin-top: var(--s-2); }
+.mun-card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: 128px; padding: 12px; border-radius: 20px; color: #fff;
+  background: radial-gradient(70% 90% at 15% 0%, rgba(255, 255, 255, .35), transparent 60%), linear-gradient(135deg, var(--hb-1), var(--hb-2) 60%, var(--hb-3));
+  box-shadow: 0 16px 32px -16px var(--hb-2); }
+.mun-card b { font-size: var(--t-lg); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.mun-card small { font-size: 12.5px; opacity: .85; }
+.mun-card .chev { position: absolute; right: 12px; bottom: 12px; color: #fff; }
+.mun-obj { position: absolute; right: 10px; top: 10px; width: 48px; height: 48px; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .3)); transform: perspective(300px) rotateY(-14deg); }
+.mun-obj svg { width: 100%; height: 100%; }
+.stat-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.stat-4 .stat { padding: 8px; color: var(--label); }
+.stat-4 .stat b { font-size: 20px; }
+.stat-4 .stat small { font-size: 10.5px; line-height: 1.2; }
+.stat-4 .strip-icon { width: 28px; height: 28px; }
+.ph-head { display: flex; align-items: center; gap: var(--s-2); }
+.ph-head .strip-icon { width: 24px; height: 24px; background: none; }
+.ph-head .strip-icon svg { width: 24px; height: 24px; }

@@ -1322,6 +1322,8 @@ async function weekPage(db) {
 }
 
 // ---------- Χρήσιμα ----------
+const PHONE_ICON = { "Δήμοι": "🏛️", "Αστυνομία": "🛡️", "Λιμάνια": "⛴️", "Νερό & ρεύμα": "💧", "Συγκοινωνίες": "🚌" };
+
 async function usefulPage(db) {
   const today = todayAthens();
   const since36 = new Date(Date.now() - 36 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
@@ -1361,7 +1363,7 @@ async function usefulPage(db) {
       : `<div class="group"><p class="row muted">Δεν υπάρχουν ακόμη στοιχεία.</p></div>`}
 
     <h2 class="section-head" id="tilefona">Τηλέφωνα</h2>
-    ${PHONES.map((g) => `<p class="sub-head">${esc(g.group)}</p><div class="group">${g.items.map(phoneRow).join("")}</div>`).join("")}
+    ${PHONES.map((g) => `<p class="sub-head ph-head"><span class="strip-icon">${PHONE_ICON[g.group] || (/^Δήμος /.test(g.group) ? "🏛️" : "📞")}</span>${esc(g.group)}</p><div class="group">${g.items.map(phoneRow).join("")}</div>`).join("")}
     <p class="note">Νοσοκομεία και κέντρα υγείας: <a href="/ektakta#nosokomeia">Έκτακτα ›</a>. Βρήκατε λάθος αριθμό;
       Γράψτε μας στο <a href="mailto:${esc(SITE.contactEmail)}">${esc(SITE.contactEmail)}</a>.</p>
 
@@ -1539,9 +1541,11 @@ async function submitLead(request, env) {
 }
 
 // ---------- Δήμοι ----------
+// Each municipality its own colour block (color blocking), with its town and a landmark.
+const MUN_COLOR = ["blue", "teal", "violet", "orange"];
 function municipalitiesPage() {
-  const body = `<div class="group">${MUNICIPALITIES.map((m) => `<a class="row row-link" href="/dimos/${m.slug}">
-    <span class="row-main"><span class="row-title">${esc(m.name)}</span><span class="row-sub">${esc(m.town)}</span></span><span class="chev">›</span></a>`).join("")}</div>`;
+  const body = `<div class="mun-grid">${MUNICIPALITIES.map((m, i) => `<a class="mun-card hero-${MUN_COLOR[i % 4]}" href="/dimos/${m.slug}">
+    <span class="mun-obj">${glassTile("🏛️")}</span><b>${esc(m.short)}</b><small>${esc(m.town)}</small><span class="chev">›</span></a>`).join("")}</div>`;
   return layout({ title: "Δήμοι", heading: "Ο δήμος μου", sub: "Αργολίδα", body, path: "/dimos", active: "home" });
 }
 
@@ -1564,18 +1568,25 @@ async function municipalityPage(db, mun) {
   ]);
   const w = common.weather.filter((x) => x.municipality === mun.slug);
   const ph = common.pharmacies.filter((x) => x.municipality === mun.slug);
+  const stat = (href, icon, n, label) => `<a class="stat" href="${href}"><span class="strip-icon">${icon}</span><b>${n}</b><small>${label}</small></a>`;
   const body = `
     ${w.length ? weatherBar(w) : ""}
+    <div class="stat-hero stat-4">
+      ${stat(`/efimeries?dimos=${mun.slug}`, "💊", ph.length, "φαρμακεία σήμερα")}
+      ${stat("#diakopes", "⚡", power.results.length + notices.results.length, "διακοπές")}
+      ${stat(`/ekdiloseis?dimos=${mun.slug}`, "📅", events.results.length, "εκδηλώσεις")}
+      ${stat("#diavgeia", "📋", decisions.results.length, "αποφάσεις")}
+    </div>
     ${ph.length ? `<h2 class="section-head"><a href="/efimeries?dimos=${mun.slug}">Εφημερεύοντα φαρμακεία ›</a></h2>
       <div class="group">${ph.map(pharmacyRow).join("")}</div>` : ""}
-    ${power.results.length || notices.results.length ? `<h2 class="section-head">Διακοπές νερού &amp; ρεύματος</h2>
+    ${power.results.length || notices.results.length ? `<h2 class="section-head" id="diakopes">Διακοπές νερού &amp; ρεύματος</h2>
       <div class="group">${power.results.map(powerRow).join("")}${notices.results.map(noticeRow).join("")}</div>` : ""}
     ${events.results.length ? `<h2 class="section-head"><a href="/ekdiloseis?dimos=${mun.slug}">Εκδηλώσεις ›</a></h2>
       <div class="group">${events.results.map((e) => eventRow(e)).join("")}</div>` : ""}
     ${councils.results.length ? `<h2 class="section-head">Δημοτικό συμβούλιο</h2><div class="group">${councils.results.map((c) => `<a class="row row-link" href="${esc(c.url)}" rel="noopener">
       <span class="row-main"><span class="row-title">${esc(c.title)}</span><span class="row-sub">${esc(abstract(c.summary))}</span></span>
       <span class="badge-num plain">${esc(c.date.split("-").reverse().slice(0, 2).join("/"))}</span></a>`).join("")}</div>` : ""}
-    ${decisions.results.length ? `<h2 class="section-head">Αποφάσεις στη Διαύγεια</h2><div class="group">${decisions.results.map(decisionRow).join("")}</div>
+    ${decisions.results.length ? `<h2 class="section-head" id="diavgeia">Αποφάσεις στη Διαύγεια</h2><div class="group">${decisions.results.map(decisionRow).join("")}</div>
       <p class="note">Διαγωνισμοί, αναθέσεις και συμβάσεις του δήμου από τη <a href="https://diavgeia.gov.gr/" rel="noopener">Διαύγεια</a>. Ο απλός τίτλος είναι δικός μας· ισχύει το επίσημο κείμενο.</p>` : ""}
     <h2 class="section-head">Ειδήσεις</h2>
     ${news.results.length ? `<div class="feed">${news.results.map(card).join("")}</div>` : `<p class="empty">Δεν υπάρχουν ακόμη ειδήσεις για τον δήμο.</p>`}`;
