@@ -537,7 +537,10 @@ def _norm(s: str) -> str:
 # Cinemas, theatres and cultural venues. Their programme pages are read by venues.py (AI extraction).
 # Keep "key" in sync with VENUES in src/config.js.
 VENUES = [
-    {"key": "cinevalia", "name": "Cine Valia", "town": "Άργος", "url": "https://www.cinevalia.gr/"},
+    # Cine Valia: the weekly programme page lists every screening as text; the home page adds shows further ahead.
+    {"key": "cinevalia", "name": "Cine Valia", "town": "Άργος",
+     "url": "https://cinevalia.gr/%cf%80%cf%81%cf%8c%ce%b3%cf%81%ce%b1%ce%bc%ce%bc%ce%b1-%ce%b5%ce%b2%ce%b4%ce%bf%ce%bc%ce%b1%ce%b4%ce%b1%cf%82/",
+     "extra_urls": ["https://cinevalia.gr/"]},
     {"key": "cine-nafplio", "name": "Cine Nafplio", "town": "Ναύπλιο", "url": "https://www.cine-nafplio.gr/"},
     {"key": "fougaro", "name": "Φουγάρο", "town": "Ναύπλιο", "url": "https://fougaro.gr/el/events"},
     # Ancient Theatre and Little Theatre of Epidaurus: read all year, so the summer programme shows up in the

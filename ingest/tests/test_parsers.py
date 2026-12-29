@@ -1005,6 +1005,9 @@ class Relay(unittest.TestCase):
             self.assertTrue(url.startswith("https://argolikes.gr/api/relay?url=https%3A%2F%2Fwww.ktelargolida.gr"))
             self.assertEqual(headers["X-Relay-Token"], "t")
             self.assertEqual(feeds.route("https://argos.gov.gr/feed/")[0], "https://argos.gov.gr/feed/")
+            # aade.gr and nafplio.gr answer 403 to GitHub's runners but not to other clients
+            for u in ("https://aade.gr/deltia-typoy-anakoinoseis", "https://nafplio.gr/wp-json/wp/v2/posts?categories=6"):
+                self.assertTrue(feeds.route(u)[0].startswith("https://argolikes.gr/api/relay?url="), u)
         with mock.patch.dict(os.environ, {}, clear=True):  # no relay configured: direct
             self.assertEqual(feeds.route("https://www.ktelargolida.gr/")[0], "https://www.ktelargolida.gr/")
 

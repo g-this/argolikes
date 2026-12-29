@@ -43,3 +43,20 @@ class ShowImagesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompactTextTest(unittest.TestCase):
+    def test_repeated_lines_and_bare_links_dropped(self):
+        text = "ΑΡΧΙΚΗ\nΤΑΙΝΙΕΣ\nΑΡΧΙΚΗ\nΤΑΙΝΙΕΣ\nΠρόγραμμα Εβδομάδας\nΣΟΥΕΛ\nΤρίτη\n29 Δεκεμβρίου 2026\n19h00\nΑΡΧΙΚΗ\nΤΑΙΝΙΕΣ\nhttps://cinevalia.gr/x\nΣΟΥΕΛ 2\nΤρίτη\n29 Δεκεμβρίου 2026\n21h30"
+        out = venues.compact_text(text)
+        self.assertEqual(out.count("ΑΡΧΙΚΗ"), 1)
+        self.assertNotIn("https://", out)
+        # schedule lines repeat across shows and must stay
+        self.assertEqual(out.count("29 Δεκεμβρίου 2026"), 2)
+        self.assertIn("21h30", out)
+
+    def test_cinevalia_reads_weekly_programme_and_home(self):
+        import config
+        v = next(x for x in config.VENUES if x["key"] == "cinevalia")
+        self.assertIn("%cf%80%cf%81%cf%8c%ce%b3%cf%81%ce%b1%ce%bc%ce%bc%ce%b1", v["url"])  # "πρόγραμμα εβδομάδας"
+        self.assertEqual(v["extra_urls"], ["https://cinevalia.gr/"])

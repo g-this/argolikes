@@ -236,7 +236,7 @@ async function handle(request, env) {
   }
 }
 
-const RELAY_HOSTS = ["www.ktelargolida.gr", "ktelargolida.gr"];
+const RELAY_HOSTS = ["www.ktelargolida.gr", "ktelargolida.gr", "aade.gr", "www.aade.gr", "nafplio.gr", "www.nafplio.gr"];
 
 // ---------- mountains (winter) & excursions ----------
 function mountainSeason(d = new Date()) {

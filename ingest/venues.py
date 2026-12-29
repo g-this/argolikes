@@ -18,7 +18,7 @@ import summarize
 from config import VENUES
 from feeds import html_to_text, http_get
 
-MAX_TEXT = 14000
+MAX_TEXT = 20000  # two pages for some venues, after compact_text
 MAX_AGE_HOURS = 24
 KINDS = ("film", "theatre", "music", "kids", "exhibition", "workshop", "other")
 
@@ -34,6 +34,27 @@ SCHEMA = {
     }, "required": ["title", "kind", "info", "times"]}}},
     "required": ["shows"],
 }
+
+
+DAY_NAMES = {"Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο", "Κυριακή"}
+
+
+def compact_text(text: str) -> str:
+    """Drops what menus and footers repeat (a line without digits seen three or more times, after its first
+    appearance) and bare links, so the programme fits in MAX_TEXT. Dates, times and day names always stay."""
+    lines = [l.strip() for l in (text or "").splitlines()]
+    counts = {}
+    for l in lines:
+        counts[l] = counts.get(l, 0) + 1
+    out, seen = [], set()
+    for l in lines:
+        if not l or re.fullmatch(r"https?://\S+", l):
+            continue
+        if l in seen and counts[l] >= 3 and not re.search(r"\d", l) and l not in DAY_NAMES:
+            continue
+        seen.add(l)
+        out.append(l)
+    return "\n".join(out)
 
 
 MAX_IMAGES = 40
@@ -100,6 +121,7 @@ Return JSON only.
 - kind: film | theatre | music | kids (children's shows/films for kids) | exhibition | workshop | other.
 - info: at most 6 words of facts such as genre, duration or language (e.g. "Κωμωδία, 1ω38, μεταγλωττισμένη"). No description.
 - times: one entry per screening/performance: date as YYYY-MM-DD (infer the year from today), time as HH:MM (24h).
+  Pages may write times like "21h30" or "12h00 & 16h00" (two screenings), and dates like "29 Δεκεμβρίου 2026".
   For a weekly repeating activity, list each date in the next 30 days. Skip items without a date.
 - image: the number of the picture below that is this show's poster or photo, judging by its file name, alt text
   and nearby text; -1 if none clearly belongs to it. Never a logo or a picture of another show.
@@ -110,7 +132,7 @@ Page text:
 
 
 # Bump when the prompt or the parsing changes, so every venue is read again at once.
-EXTRACT_VERSION = "3"
+EXTRACT_VERSION = "4"
 
 
 def fix_year(d: str, today: str, limit: str) -> str:
@@ -172,9 +194,12 @@ def run(db) -> int:
         if v.get("months") and now.month not in v["months"]:
             continue  # seasonal venue (e.g. Epidaurus festival in summer)
         try:
-            html = http_get(v["url"]).text
-            text = html_to_text(html)[:MAX_TEXT]
-            imgs = page_images(html, v["url"])
+            text, imgs = "", []
+            for url in [v["url"], *v.get("extra_urls", [])]:  # e.g. weekly programme first, then the home page
+                html = http_get(url).text
+                text += compact_text(html_to_text(html)) + "\n"
+                imgs += [i for i in page_images(html, url) if i["src"] not in {x["src"] for x in imgs}]
+            text, imgs = text[:MAX_TEXT], imgs[:MAX_IMAGES]
         except Exception as e:
             print(f"[venues] {v['key']}: {e}")
             continue
