@@ -322,7 +322,7 @@ async function excursionsPage(db) {
   const row = (e) => {
     const link = e.href || e.url;
     const ph = photoOf[e.name];
-    return `<div class="row trip-row">${ph ? `<figure class="trip-photo"><img src="${safeUrl(ph.url)}" alt="${esc(e.name)}" loading="lazy">${credit(ph)}</figure>` : ""}<span class="row-main">
+    return `<div class="row trip-row">${ph ? `<figure class="trip-photo"><img src="${safeUrl(ph.url)}" alt="${esc(e.name)}" loading="lazy" ${IMG_RETRY}>${credit(ph)}</figure>` : ""}<span class="row-main">
       <span class="row-kicker">${esc(e.place)}</span>
       <span class="row-title">${esc(e.name)}</span>
       <span class="row-sub">${esc(e.text)}</span>
@@ -343,7 +343,7 @@ async function excursionsPage(db) {
     <p class="banner ${free ? "ok" : ""}">${free ? "<b>Σήμερα η είσοδος είναι ελεύθερη</b> στους κρατικούς αρχαιολογικούς χώρους και μουσεία."
       : `Επόμενη ημέρα ελεύθερης εισόδου: <b>${next ? `${DAYS[new Date(next + "T12:00:00Z").getUTCDay()]} ${fmt(next)}` : "—"}</b>.`}</p>
     <div class="trip-rail">${SITES.map((x) => { const ph = photoOf[x.name];
-      return `<a class="trip-card" href="${SITES_URL}" rel="noopener" target="_blank">${ph ? `<img src="${safeUrl(ph.url)}" alt="${esc(x.name)}" loading="lazy">` : `<span class="trip-none" aria-hidden="true">🏛️</span>`}
+      return `<a class="trip-card" href="${SITES_URL}" rel="noopener" target="_blank"><span class="trip-none" aria-hidden="true">🏛️</span>${ph ? `<img src="${safeUrl(ph.url)}" alt="${esc(x.name)}" loading="lazy" ${IMG_RETRY}>` : ""}
       <span class="trip-label"><b>${esc(x.name)}</b><small>${esc(x.place)}</small></span></a>`; }).join("")}</div>
     ${SITES.some((x) => photoOf[x.name]) ? `<p class="note">Φωτογραφίες: ${SITES.filter((x) => photoOf[x.name]).map((x) => credit(photoOf[x.name])).join(" · ")} (Wikimedia Commons).</p>` : ""}
     <p class="note">Ελεύθερη είσοδος: 1η και 3η Κυριακή Νοεμβρίου–Μαρτίου, 6/3, 25/3, 18/4, 18/5, 28/10 και το τελευταίο
@@ -2056,7 +2056,7 @@ async function ruralPage(db) {
       const when = `${dm(g.from)} – ${dm(g.to)}${g.days === "wss" ? " · Τετ, Σάβ, Κυρ" : ""}`;
       const ph = photoOf[g.name];
       return `<div class="game-card${ok ? " ok" : ""}">
-        <span class="game-photo">${ph ? `<img src="${safeUrl(ph.url)}" alt="${esc(g.name)}" loading="lazy">` : `<span class="strip-icon">🌾</span>`}
+        <span class="game-photo"><span class="strip-icon">🌾</span>${ph ? `<img src="${safeUrl(ph.url)}" alt="${esc(g.name)}" loading="lazy" ${IMG_RETRY}>` : ""}
           <b class="game-badge">${ok ? "Σήμερα ναι" : inSeason ? "Όχι σήμερα" : "Εκτός περιόδου"}</b></span>
         <span class="game-body"><b>${esc(g.name)}</b><small>${esc(when)}</small>
           ${g.limit ? `<small>Έως ${esc(g.limit)} ανά έξοδο</small>` : ""}${g.note ? `<small class="game-note">${esc(g.note)}</small>` : ""}
@@ -3471,7 +3471,7 @@ ${head}
 <link rel="stylesheet" href="/styles.css">
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>
-<body>${GI_DEFS}
+<body class="amb hero-${sectionOf(path)[0]}">${GI_DEFS}
 <div id="splash" class="splash-screen" aria-hidden="true" onclick="this.remove()">
   <img src="/favicon.svg" alt="" width="112" height="112">
   <span class="sp-wm">argolikes<span>.gr</span></span>
@@ -3571,6 +3571,8 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
+// hotlinked photos: retry once (Wikimedia throttles bursts of thumbnails), then remove so the icon behind shows
+const IMG_RETRY = `onerror="if(!this.dataset.r){this.dataset.r=1;this.src+=(this.src.includes('?')?'&amp;':'?')+'r=1'}else{this.remove()}"`;
 function safeUrl(u) {
   return /^https?:\/\//i.test(u || "") ? esc(u) : "#";
 }

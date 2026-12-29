@@ -224,11 +224,13 @@ const EMOJI = new RegExp(`(${KEYS.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\
 // Rewrites a rendered page: emoji alone in an icon slot (strip, tile, card icon) become glass tiles; an emoji that
 // starts a text (chips, headings, labels, rows) becomes an inline glyph. Text inside <script>/<style>/attributes is untouched.
 export function glassify(html) {
+  // empty states: a picture above the message (words → images)
+  html = html.replace(/<p class="empty">/g, '<p class="empty"><span class="empty-icon">📦</span>');
   return html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>)/).map((part, i, arr) => {
     if (i % 2 === 1 || !part) return part;
     const prev = arr[i - 1] || "";
     const t = part.trim();
-    if (/class="[^"]*(strip-icon|tile-icon|ev-icon|row-icon|card-icon)[^"]*"|^<span>$/.test(prev) && EMOJI.test(t) && t.replace(EMOJI, "") === "") {
+    if (/class="[^"]*(strip-icon|tile-icon|ev-icon|row-icon|card-icon|empty-icon)[^"]*"|^<span>$/.test(prev) && EMOJI.test(t) && t.replace(EMOJI, "") === "") {
       EMOJI.lastIndex = 0;
       return part.replace(EMOJI, (m) => glassTile(m) || m);
     }
