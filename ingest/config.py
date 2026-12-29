@@ -271,16 +271,8 @@ SOURCES = [
         "full_text_in_feed": True,
         "municipality": "argous-mykinon",
     },
-    {
-        "key": "nafplio-gov",
-        "backfill_days": 90,  # official announcements stay valid for weeks
-        "name": "Δήμος Ναυπλιέων",
-        # The WordPress API answers 403 to us; the RSS feed is read instead (many items are only a PDF link).
-        "feed": "https://nafplio.gr/feed/",
-        "full_text_in_feed": True,
-        "allow_short_text": True,
-        "municipality": "nafplieon",
-    },
+    # Δήμος Ναυπλιέων: nafplio.gr answers 403 to our runners and relay on both its API and its RSS feed,
+    # so its announcements come through Google News only.
     {
         "key": "gnews-nafplio-gov",
         "name": "Δήμος Ναυπλιέων",

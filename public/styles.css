@@ -1262,3 +1262,73 @@ body::after { animation: amb-2 34s ease-in-out infinite alternate; }
 main.page[class*="hero-"] { background: none; box-shadow: none; border-radius: 0; color: inherit; min-height: 0; padding-top: 0; display: block; overflow: visible; margin: 0 auto; }
 .hero h1 { font-size: clamp(34px, 10vw, var(--t-5xl)); overflow-wrap: normal; word-break: normal; hyphens: manual; }
 @media (min-width: 700px) { .hero h1 { font-size: 72px; } }
+
+/* =====================================================================
+   COMPACT PASS — same system, tighter: one step down on the 8-pt grid and the type scale
+   ===================================================================== */
+/* hero */
+.hero { min-height: 136px; padding-top: var(--s-4); padding-bottom: var(--s-3); margin-bottom: var(--s-2); border-radius: 0 0 var(--s-4) var(--s-4); gap: var(--s-2); }
+.hero h1 { font-size: clamp(30px, 8.6vw, var(--t-4xl)); }
+.hero-obj { width: 76px; height: 76px; margin-bottom: 0; }
+@media (min-width: 700px) { .hero { min-height: 176px; padding-top: var(--s-5); } .hero h1 { font-size: 56px; } .hero-obj { width: 120px; height: 120px; } }
+/* rhythm */
+.section-head { font-size: var(--t-lg); margin: var(--s-4) var(--s-1) var(--s-2); }
+@media (min-width: 700px) { .section-head { font-size: var(--t-xl); } }
+.sub-head { margin: var(--s-3) var(--s-1) var(--s-1); }
+.row { padding: 12px var(--s-3); gap: 12px; min-height: 0; }
+.row-title { font-size: 15px; }
+.row-sub { font-size: 13px; }
+.row-icon:has(.gi), .row-icon .gi { width: 32px; height: 32px; }
+.strip { padding: 6px 12px; min-height: 52px; }
+.strip-icon:has(.gi) { width: 32px; height: 32px; }
+.strip-text { font-size: 15px; }
+.strip-text small { font-size: 12.5px; }
+.banner { padding: var(--s-2) 12px; font-size: 13.5px; margin-top: var(--s-2); }
+.note { margin: var(--s-2) var(--s-1); }
+.chips { padding-block: 6px; }
+.chip { padding: 6px 12px; font-size: 13.5px; }
+.card, .lead { padding: 12px var(--s-3); }
+.card h3 { font-size: 17px; margin: 4px 0 2px; }
+.lead h2 { font-size: var(--t-xl); }
+@media (min-width: 700px) { .lead h2 { font-size: var(--t-2xl); } }
+.lead p, .card p { font-size: 14px; -webkit-line-clamp: 2; }
+/* front page */
+.wx-hero { padding: 12px var(--s-3); gap: 6px; margin-top: var(--s-2); }
+.wh-temp { font-size: 52px; }
+.wh-icon svg { width: 76px; height: 76px; }
+.wh-h { padding: 5px 0; border-radius: 14px; }
+.dash { margin-top: var(--s-2); }
+.dash-card { min-height: 96px; padding: 12px; border-radius: 20px; }
+.dash-big { font-size: 26px; }
+.ev-head { padding: 10px 14px 4px; }
+.ev-head b { font-size: 19px; }
+.ev-box .ev-cal { padding: 4px 10px 10px; gap: 4px; }
+.ev-day { padding: 4px 0 3px; border-radius: 14px; }
+.ev-line { padding: 6px 14px; }
+.tiles-4 .tile { padding: 6px 4px; font-size: 12.5px; }
+/* pages */
+.wx2-temp { font-size: 72px; }
+.db { padding: 10px; margin-top: var(--s-2); }
+.db-row { padding: 7px 10px; font-size: 14px; }
+.db-clock { font-size: 19px; }
+.tb { padding: 10px; margin-top: var(--s-2); }
+.tb-route { padding: 8px 4px 10px; }
+.tb-t { padding: 4px 6px; font-size: 13px; }
+.duty-hero { padding: 12px 14px; margin-top: var(--s-2); }
+.duty-txt b { font-size: 36px; }
+.snow-card { padding: 12px; margin: 0 0 var(--s-2); }
+.snow-tube, .snow-bars { height: 64px; }
+.cam-card { width: 210px; height: 128px; border-radius: 18px; }
+.call-tile { padding: 10px 12px; }
+.call-num { font-size: 24px; }
+.call-tile.main .call-num { font-size: 32px; }
+.fuel-card { padding: 10px 12px; }
+.fuel-card b { font-size: 22px; }
+.stat { padding: 10px; }
+.stat b { font-size: 22px; }
+.count-hero { padding: 12px var(--s-3); }
+.count-num { font-size: 52px; }
+.game-body { padding: var(--s-2) 10px 10px; }
+.poster-card { width: 156px; }
+.poster-img { width: 156px; height: 232px; }
+.foot { margin-top: var(--s-4); }

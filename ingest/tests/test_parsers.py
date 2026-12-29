@@ -975,7 +975,7 @@ class OfficialBackfill(unittest.TestCase):
         keys = {s["key"]: s for s in SOURCES}
         self.assertEqual(source_cutoff(keys["argos-gov"], now), "2026-09-08T12:00:00Z")
         self.assertEqual(source_cutoff(keys["argolika"], now), "2026-12-04T12:00:00Z")  # news sites: 3 days
-        for k in ("argos-gov", "nafplio-gov", "epidavros-gov", "ermionida-gov", "ppel-argolida", "arcci", "ktel-argolida"):
+        for k in ("argos-gov", "epidavros-gov", "ermionida-gov", "ppel-argolida", "arcci", "ktel-argolida"):
             self.assertGreaterEqual(keys[k].get("backfill_days", 0), 90, k)
 
     def test_deep_wp_url(self):
@@ -1175,11 +1175,10 @@ def test_gnews_gov_only_official_sites_and_programmes():
 
 
 class BlockedOfficialSources(unittest.TestCase):
-    def test_nafplio_by_rss_and_both_by_google_news(self):
+    def test_both_by_google_news(self):
         import config
         by_key = {s["key"]: s for s in config.SOURCES}
-        self.assertEqual(by_key["nafplio-gov"]["feed"], "https://nafplio.gr/feed/")
-        self.assertNotIn("wp_api", by_key["nafplio-gov"])
+        self.assertNotIn("nafplio-gov", by_key)  # its API and RSS both answer 403 to us: Google News only
         self.assertIn("site%3Aaade.gr", by_key["aade"]["feed"])
         self.assertNotIn("html_list", by_key["aade"])
         self.assertIn("site%3Anafplio.gr", by_key["gnews-nafplio-gov"]["feed"])
