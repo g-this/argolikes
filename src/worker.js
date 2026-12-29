@@ -396,12 +396,9 @@ async function timetablesPage(db, params) {
   const card = (p) => {
     const times = [...p.times].sort();
     const next = isToday ? times.find((t) => t >= hhmm) : null;
-    return `<div class="row"><span class="row-main">
-      <span class="row-title">${esc(p.origin)} → ${esc(p.destination)}</span>
-      ${p.via ? `<span class="row-sub">μέσω ${esc(p.via)}</span>` : ""}
-      <span class="times">${times.map((t) => `<span class="time-chip${isToday && t < hhmm ? " past" : ""}${t === next ? " next" : ""}">${t}</span>`).join("")}</span>
-      ${p.notes.size ? `<span class="row-sub muted">${esc([...p.notes].join(" · "))}</span>` : ""}
-    </span></div>`;
+    return `<div class="tb-route"><div class="tb-dest"><b>${esc(upperGr(p.destination))}</b>${p.via ? `<small>μέσω ${esc(p.via)}</small>` : ""}</div>
+      <div class="tb-times">${times.map((t) => `<span class="tb-t${isToday && t < hhmm ? " past" : ""}${t === next ? " next" : ""}">${t}</span>`).join("")}</div>
+      ${p.notes.size ? `<small class="tb-note">${esc([...p.notes].join(" · "))}</small>` : ""}</div>`;
   };
   const byOrigin = new Map();
   for (const p of pairs.values()) byOrigin.set(p.origin, [...(byOrigin.get(p.origin) || []), p]);
@@ -409,20 +406,25 @@ async function timetablesPage(db, params) {
   const HUBS = ["Ναύπλιο", "Άργος", "Κρανίδι", "Λυγουριό"];
   const rank = (o) => (HUBS.indexOf(o) + 1) || 99;
   const groups = [...byOrigin.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b, "el")).map(([o, list], i) =>
-    `<details class="tt-group"${apo || i < 2 ? " open" : ""}><summary class="section-head">Από ${esc(o)} <small>${list.length}</small></summary>
-      <div class="group">${list.map(card).join("")}</div></details>`).join("")
+    `<details class="tb"${apo || i < 2 ? " open" : ""}><summary class="tb-head"><span class="db-title">ΑΠΟ<small>${esc(upperGr(o))}</small></span>
+      <span class="tb-count">${list.length} ${list.length === 1 ? "ΠΡΟΟΡΙΣΜΟΣ" : "ΠΡΟΟΡΙΣΜΟΙ"}</span></summary>
+      ${list.map(card).join("")}</details>`).join("")
     || `<p class="empty">${results.length ? "Δεν βρέθηκαν δρομολόγια για αυτή την επιλογή." : "Τα δρομολόγια ενημερώνονται σύντομα."}</p>`;
   const qs = (o) => { const u = new URLSearchParams({ apo, pros, mera: day, ...o }); [...u].forEach(([k, v]) => !v && u.delete(k)); return `?${u}`; };
   const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
   const body = `
     ${isToday ? departuresBoard(rows, hhmm, origins, apo, pros) : ""}
-    <form class="tt-form" method="get" action="/dromologia">
-      <label>Από<select name="apo" onchange="this.form.pros.value='';this.form.submit()">${opt("", apo, "Όλες")}${origins.map((o) => opt(o, apo, o)).join("")}</select></label>
-      <label>Προς<select name="pros" onchange="this.form.submit()">${opt("", pros, "Όλοι")}${dests.map((d) => opt(d, pros, d)).join("")}</select></label>
+    <form class="tb tb-form" method="get" action="/dromologia">
+      <div class="tb-head"><span class="db-title">ΑΝΑΖΗΤΗΣΗ<small>ΔΡΟΜΟΛΟΓΙΟΥ</small></span></div>
+      <div class="tb-fields">
+        <label><small>ΑΠΟ</small><select name="apo" onchange="this.form.pros.value='';this.form.submit()">${opt("", apo, "Όλες")}${origins.map((o) => opt(o, apo, o)).join("")}</select></label>
+        ${apo && pros ? `<a class="tb-swap" href="/dromologia${qs({ apo: pros, pros: apo })}" aria-label="Αντίστροφη διαδρομή">⇄</a>` : `<span class="tb-swap off" aria-hidden="true">→</span>`}
+        <label><small>ΠΡΟΣ</small><select name="pros" onchange="this.form.submit()">${opt("", pros, "Όλοι")}${dests.map((d) => opt(d, pros, d)).join("")}</select></label>
+      </div>
       <input type="hidden" name="mera" value="${esc(day)}"><noscript><button>Εμφάνιση</button></noscript>
+      <nav class="db-tabs tb-days" aria-label="Ημέρα">${DAY_TABS.map(([k, label]) =>
+        `<a href="/dromologia${qs({ mera: k })}"${k === day ? ' aria-current="page"' : ""}>${label}${k === todayType ? " · σήμερα" : ""}</a>`).join("")}</nav>
     </form>
-    <nav class="chips" aria-label="Ημέρα">${DAY_TABS.map(([k, label]) =>
-      `<a class="chip" href="/dromologia${qs({ mera: k })}"${k === day ? ' aria-current="page"' : ""}>${label}${k === todayType ? " · σήμερα" : ""}</a>`).join("")}</nav>
     ${groups}
     <p class="note">Ώρες αναχώρησης από την αφετηρία, όπως τις δημοσιεύει η <a href="https://www.ktelargolida.gr/" rel="noopener">ΚΤΕΛ Αργολίδας</a>.
       Τις αργίες και σε έκτακτες αλλαγές ισχύουν οι ανακοινώσεις της ΚΤΕΛ (τις δείχνουμε στις ειδήσεις και στις Διακοπές).
