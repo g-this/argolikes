@@ -25,3 +25,10 @@ class PostersTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EmptyReleaseDateTest(unittest.TestCase):
+    def test_result_with_empty_release_date_does_not_crash(self):
+        results = [{"poster_path": "/a.jpg", "release_date": "", "id": 1}, {"poster_path": "/b.jpg", "release_date": "2026-11-01", "id": 2}]
+        self.assertEqual(posters.pick(results, 2026)["id"], 2)
+        self.assertEqual(posters.pick(results[:1], 2026)["id"], 1)
