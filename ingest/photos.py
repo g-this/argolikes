@@ -30,9 +30,9 @@ PLACES = {
     "Ασκληπιείο & θέατρο Επιδαύρου": "Ancient Theatre of Epidaurus",
     "Τίρυνθα — αρχαιολογικός χώρος": "Tiryns",
     "Παλαμήδι": "Palamidi",
-    "Αρχαιολογικό Μουσείο Ναυπλίου": "Archaeological Museum of Nafplio",
+    "Αρχαιολογικό Μουσείο Ναυπλίου": "Archaeological Museum of Nafplion",
     "Αρχαιολογικό Μουσείο Άργους": "Archaeological Museum of Argos",
-    "Αρχαίο θέατρο Άργους": "Theatre of Argos",
+    "Αρχαίο θέατρο Άργους": "Argos Theater",
     # Game species (names exactly as in GAME, src/outdoors.js); a group shows its first species.
     "Λαγός": "European hare",
     "Αγριόχοιρος": "Wild boar",
@@ -55,7 +55,7 @@ COMMONS = "https://commons.wikimedia.org/w/api.php"
 
 
 def commons_file(url: str):
-    m = re.search(r"/wikipedia/commons/(?:thumb/)?[0-9a-f]/[0-9a-f]{2}/([^/]+)", url or "")
+    m = re.search(r"/wikipedia/commons/(?:thumb/)?[0-9a-f]/[0-9a-f]{2}/([^/?#]+)", url or "")
     return unquote(m.group(1)) if m else None
 
 
