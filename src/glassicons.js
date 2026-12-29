@@ -99,7 +99,7 @@ const MAP = {
   "🌾": ["wheat", "amber"], "⛔": ["noentry", "red"], "✏️": ["pencil", "orange"], "📦": ["box", "orange"], "✉️": ["mail", "blue"],
   "📊": ["chart", "blue"], "🔌": ["plug", "amber"], "🌧️": ["rain", "blue"], "⛈️": ["storm", "violet"], "🌙": ["moon", "violet"],
   "🌼": ["flower", "amber"], "☕": ["coffee", "orange"], "🌅": ["sunrise", "orange"], "🚶": ["walk", "green"], "🚂": ["train", "blue"],
-  "🎁": ["gift", "pink"], "💧": ["drop", "sky"], "⛱": ["beach", "sky"], "⛱️": ["beach", "sky"], "🚻": ["wc", "blue"], "🚿": ["shower", "sky"], "🛟": ["lifebuoy", "red"], "ℹ️": ["info", "blue"], "🌿": ["leaf", "green"], "🏥": ["pill", "red"], "🚗": ["bus", "blue"],
+  "🎁": ["gift", "pink"], "💧": ["drop", "sky"], "🛏️": ["bed", "blue"], "🛏": ["bed", "blue"], "⛱": ["beach", "sky"], "⛱️": ["beach", "sky"], "🚻": ["wc", "blue"], "🚿": ["shower", "sky"], "🛟": ["lifebuoy", "red"], "ℹ️": ["info", "blue"], "🌿": ["leaf", "green"], "🏥": ["pill", "red"], "🚗": ["bus", "blue"],
 };
 
 
@@ -196,6 +196,7 @@ const ART = {
   wc: `<circle cx="12" cy="8" r="3.4" fill="${f("blue")}"/><path d="M8 14h8l-1 10h-2l-.5 11h-1l-.5-11H9z" fill="${f("blue")}"/><circle cx="28" cy="8" r="3.4" fill="${f("pink")}"/><path d="M28 13l6 13h-3.5l-.5 9h-4l-.5-9H22z" fill="${f("pink")}"/><path d="M20 5v30" stroke="#A9B6D3" stroke-width="1.5"/>`,
   shower: `<path d="M10 36V12a6 6 0 0 1 12 0" stroke="#5A6888" stroke-width="3" fill="none"/><path d="M15 15h14a7 7 0 0 0-14 0z" fill="${f("dark")}"/><g fill="${f("sky")}"><circle cx="18" cy="20" r="1.4"/><circle cx="22" cy="20" r="1.4"/><circle cx="26" cy="20" r="1.4"/><circle cx="17" cy="25" r="1.4"/><circle cx="22" cy="26" r="1.4"/><circle cx="27" cy="25" r="1.4"/><circle cx="18" cy="31" r="1.4"/><circle cx="26" cy="31" r="1.4"/></g>`,
   lifebuoy: `<circle cx="20" cy="20" r="15" fill="${f("white")}"/><circle cx="20" cy="20" r="7" fill="var(--bg, #eef3fc)"/><g fill="${f("red")}"><path d="M20 5a15 15 0 0 1 10.6 4.4l-5.6 5.6A7 7 0 0 0 20 13z"/><path d="M35 20a15 15 0 0 1-4.4 10.6l-5.6-5.6A7 7 0 0 0 27 20z"/><path d="M20 35a15 15 0 0 1-10.6-4.4l5.6-5.6A7 7 0 0 0 20 27z"/><path d="M5 20a15 15 0 0 1 4.4-10.6l5.6 5.6A7 7 0 0 0 13 20z"/></g>`,
+  bed: `<rect x="4" y="18" width="32" height="10" rx="3" fill="${f("blue")}"/><rect x="7" y="12" width="11" height="7" rx="3" fill="${f("white")}"/><path d="M4 14v20M36 22v12" stroke="#2A3550" stroke-width="3" stroke-linecap="round"/><rect x="18" y="14" width="18" height="6" rx="3" fill="${f("sky")}"/>`,
   ski: `<path d="M3 31l34-11" stroke="${f("red")}" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="7" r="3.4" fill="${f("blue")}"/><path d="M12 23l5-8 7 3 5-4M17 15l3 9" stroke="${f("blue")}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 36h36" stroke="#DCE2EE" stroke-width="2.4" stroke-linecap="round"/>`,
 };
 const KEYS = Object.keys(MAP).sort((a, b) => b.length - a.length);

@@ -1454,6 +1454,9 @@ async function mapPage(db) {
 const BUSINESS_CATS = ["Φαγητό & καφές", "Διαμονή", "Καταστήματα", "Υπηρεσίες", "Υγεία & ομορφιά", "Τεχνίτες",
   "Αγροτικά προϊόντα", "Τουρισμός & δραστηριότητες", "Άλλο"];
 
+const BUSINESS_ICON = { "Φαγητό & καφές": "☕", "Διαμονή": "🛏️", "Καταστήματα": "🛍️", "Υπηρεσίες": "💼", "Υγεία & ομορφιά": "💊",
+  "Τεχνίτες": "🛠️", "Αγροτικά προϊόντα": "🌾", "Τουρισμός & δραστηριότητες": "🧭", "Άλλο": "🏪" };
+
 async function guidePage(db, params) {
   const cat = BUSINESS_CATS.includes(params.get("k")) ? params.get("k") : null;
   const mun = MUN_BY_SLUG[params.get("dimos")] || null;
@@ -1474,20 +1477,20 @@ async function guidePage(db, params) {
     <a class="strip strip-green" href="/odigos/epikoinonia"><span class="strip-icon">＋</span>
       <span class="strip-text">Θέλετε την επιχείρησή σας εδώ;<small>Καταχώριση επί πληρωμή — επικοινωνήστε μαζί μας</small></span><span class="chev">›</span></a>
     <nav class="chips" aria-label="Κατηγορία"><a class="chip" href="${q("k", null)}"${!cat ? ' aria-current="page"' : ""}>Όλες</a>
-      ${BUSINESS_CATS.map((c) => `<a class="chip" href="${q("k", c)}"${c === cat ? ' aria-current="page"' : ""}>${esc(c)}</a>`).join("")}</nav>
+      ${BUSINESS_CATS.map((c) => `<a class="chip" href="${q("k", c)}"${c === cat ? ' aria-current="page"' : ""}>${BUSINESS_ICON[c]} ${esc(c)}</a>`).join("")}</nav>
     <nav class="chips" aria-label="Φίλτρα">${[["anoixta", "🟢 Ανοιχτά τώρα"], ["kyriaki", "Ανοιχτά Κυριακή"], ["prosfores", "🏷️ Προσφορές"]]
       .map(([k, label]) => { const u = new URLSearchParams(params); ["anoixta", "kyriaki", "prosfores"].forEach((x) => u.delete(x)); if (show !== { anoixta: "now", kyriaki: "sunday", prosfores: "offers" }[k]) u.set(k, "1");
         const str = u.toString(); return `<a class="chip" href="/odigos${str ? `?${str}` : ""}"${show === { anoixta: "now", kyriaki: "sunday", prosfores: "offers" }[k] ? ' aria-current="page"' : ""}>${label}</a>`; }).join("")}</nav>
     <nav class="chips" aria-label="Δήμος"><a class="chip" href="${q("dimos", null)}"${!mun ? ' aria-current="page"' : ""}>Όλοι οι δήμοι</a>
       ${MUNICIPALITIES.map((m) => `<a class="chip" href="${q("dimos", m.slug)}"${m === mun ? ' aria-current="page"' : ""}>${esc(m.short)}</a>`).join("")}</nav>
-    <div class="group">${results.length ? results.map((b) => `<div class="row" id="b${b.id}">
+    <div class="group">${results.length ? results.map((b) => `<div class="row" id="b${b.id}"><span class="row-icon">${BUSINESS_ICON[b.category] || "🏪"}</span>
       <span class="row-main">
         <span class="row-kicker">${b.featured ? "★ Υποστηρικτής · " : ""}${esc(b.category)} · ${esc(b.place || MUN_BY_SLUG[b.municipality]?.short || "")}</span>
         <span class="row-title">${esc(b.name)}</span>
         ${b.description ? `<span class="row-sub">${esc(b.description)}</span>` : ""}
         ${b.address ? `<span class="row-sub">${esc(b.address)}</span>` : ""}
-        ${hoursOf[b.id] ? (() => { const st = stateOf(b); return `<span class="row-sub">${st.open ? `<span class="open-now">Ανοιχτό</span> · κλείνει ${st.until}`
-          : `<span class="closed-now">Κλειστό</span>${st.next ? ` · ανοίγει ${st.next}` : ""}`}${holiday ? " · αργία" : ""}</span>
+        ${hoursOf[b.id] ? (() => { const st = stateOf(b); return `<span class="row-sub open-line">${st.open ? `<span class="open-now">● Ανοιχτό</span> κλείνει ${st.until}`
+          : `<span class="closed-now">● Κλειστό</span>${st.next ? ` ανοίγει ${st.next}` : ""}`}${holiday ? " · αργία" : ""}</span>
           <details class="hours"><summary class="row-sub">Ωράριο</summary><span class="row-sub">${esc(hoursText(hoursOf[b.id]))}</span></details>`; })() : ""}
         ${offerRows.filter((o) => o.business_id === b.id).map((o) => `<details class="offer" data-biz="${b.id}:offer"><summary>🏷️ <b>${esc(o.title)}</b> · έως ${esc(o.ends.split("-").reverse().slice(0, 2).join("/"))}</summary>
           ${o.details ? `<span>${esc(o.details)}</span>` : ""}${o.code ? ` Κωδικός: <code>${esc(o.code)}</code>` : ""}</details>`).join("")}
@@ -2767,8 +2770,8 @@ async function todayPage(db) {
   const body = `
     ${w ? `<a class="wbar" href="/kairos"><span class="wb-main"><span class="wb-icon">${weatherOf(w.code, w.d?.is_day ?? 1, w.d?.precip || 0)[1]}</span>
       <span class="wb-temp">${r0(w.temp_c)}°</span><span class="wb-txt"><b>${esc(w.place)}</b><small>${r0(w.temp_min)}°/${r0(w.temp_max)}°${w.d?.pop_today != null ? ` · ☔${w.d.pop_today}%` : ""}</small></span></span><span class="chev">›</span></a>` : ""}
-    <div class="group">${cards.map((c) => `<a class="row row-link" href="${esc(c.href)}"><span class="row-icon">${c.icon}</span><span class="row-main">
-      <span class="row-title">${esc(c.title)}</span><span class="row-sub">${esc(c.sub)}</span></span><span class="chev">›</span></a>`).join("")}</div>
+    <div class="idea-grid">${cards.map((c, i) => `<a class="idea${i === 0 ? " first" : ""}" href="${esc(c.href)}"><span class="idea-icon"><span class="strip-icon">${c.icon}</span></span>
+      <b>${esc(c.title)}</b><small>${esc(c.sub)}</small></a>`).join("")}</div>
     <h2 class="section-head">Ζωντανές κάμερες</h2>${camsGroup()}
     <p class="note">Οι προτάσεις βγαίνουν από την πρόγνωση του καιρού και όσα ήδη υπάρχουν στο site για σήμερα.</p>`;
   return layout({ title: "Τι κάνουμε σήμερα", heading: "Τι κάνουμε σήμερα", sub: "Ιδέες για σήμερα στην Αργολίδα", body, path: "/simera", active: "home",
