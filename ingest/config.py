@@ -31,6 +31,14 @@ def gnews(terms: list[str], when: str, sites: list[str] | None = None, places: l
             + "&hl=el&gl=GR&ceid=GR:el")
 
 
+def gnews_site(site: str, terms: list[str], when: str) -> str:
+    """Google News search limited to one site, any place (for official sites that block us)."""
+    from urllib.parse import quote
+    q = "(" + " OR ".join(f'"{x}"' if " " in x else x for x in terms) + ")"
+    return ("https://news.google.com/rss/search?q=" + quote(f"site:{site} {q} when:{when}")
+            + "&hl=el&gl=GR&ceid=GR:el")
+
+
 def gnews_gov(terms: list[str], when: str) -> str:
     """Google News search limited to official sites (*.gov.gr), any place in Greece."""
     from urllib.parse import quote
@@ -124,9 +132,10 @@ SOURCES = [
     {
         "key": "aade",
         "name": "ΑΑΔΕ",
-        "html_list": {"url": "https://aade.gr/deltia-typoy-anakoinoseis", "base": "https://aade.gr",
-                      "link_re": r"/deltia-typoy-anakoinoseis/deltio-typoy-[\w-]+"},
-        "full_text_in_feed": False,
+        # aade.gr refuses automated requests (also through our relay) and has no feed: via Google News.
+        "feed": gnews_site("aade.gr", ["επίδομα", "επιδόματος", "προθεσμία", "πληρωμή", "πλατφόρμα", "δηλώσεις", "αιτήσεις"], "7d"),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
         "national": True,
         "low_priority": True,
         "only_categories": ["Επιδόματα & Προθεσμίες"],
@@ -266,8 +275,19 @@ SOURCES = [
         "key": "nafplio-gov",
         "backfill_days": 90,  # official announcements stay valid for weeks
         "name": "Δήμος Ναυπλιέων",
-        "wp_api": ["https://nafplio.gr/wp-json/wp/v2/posts?categories=6,7,8,31,41"],
+        # The WordPress API answers 403 to us; the RSS feed is read instead (many items are only a PDF link).
+        "feed": "https://nafplio.gr/feed/",
         "full_text_in_feed": True,
+        "allow_short_text": True,
+        "municipality": "nafplieon",
+    },
+    {
+        "key": "gnews-nafplio-gov",
+        "name": "Δήμος Ναυπλιέων",
+        "feed": gnews(["ανακοίνωση", "πρόσκληση", "διακοπή", "εκδήλωση", "προκήρυξη", "δήμαρχος"], "7d", sites=["nafplio.gr"]),
+        "full_text_in_feed": True,
+        "allow_short_text": True,
+        "low_priority": True,
         "municipality": "nafplieon",
     },
     {

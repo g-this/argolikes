@@ -22,8 +22,7 @@ def article_id(url: str) -> str:
 
 # Sites that refuse connections from GitHub's servers (they answer only from Greece / not datacenters).
 # Their requests go through our own Cloudflare Worker (/api/relay) when RELAY_URL and RELAY_TOKEN are set.
-RELAY_HOSTS = {"www.ktelargolida.gr", "ktelargolida.gr",
-               "aade.gr", "www.aade.gr", "nafplio.gr", "www.nafplio.gr"}  # these answer 403 to GitHub runners
+RELAY_HOSTS = {"www.ktelargolida.gr", "ktelargolida.gr"}
 
 
 def route(url: str) -> tuple[str, dict]:

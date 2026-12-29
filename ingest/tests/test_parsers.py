@@ -1005,9 +1005,9 @@ class Relay(unittest.TestCase):
             self.assertTrue(url.startswith("https://argolikes.gr/api/relay?url=https%3A%2F%2Fwww.ktelargolida.gr"))
             self.assertEqual(headers["X-Relay-Token"], "t")
             self.assertEqual(feeds.route("https://argos.gov.gr/feed/")[0], "https://argos.gov.gr/feed/")
-            # aade.gr and nafplio.gr answer 403 to GitHub's runners but not to other clients
-            for u in ("https://aade.gr/deltia-typoy-anakoinoseis", "https://nafplio.gr/wp-json/wp/v2/posts?categories=6"):
-                self.assertTrue(feeds.route(u)[0].startswith("https://argolikes.gr/api/relay?url="), u)
+            # aade.gr and nafplio.gr refuse the relay too (403 from Cloudflare): read directly / via Google News
+            for u in ("https://aade.gr/deltia-typoy-anakoinoseis", "https://nafplio.gr/feed/"):
+                self.assertEqual(feeds.route(u)[0], u)
         with mock.patch.dict(os.environ, {}, clear=True):  # no relay configured: direct
             self.assertEqual(feeds.route("https://www.ktelargolida.gr/")[0], "https://www.ktelargolida.gr/")
 
@@ -1172,3 +1172,15 @@ def test_gnews_gov_only_official_sites_and_programmes():
     assert "site:gov.gr" in url and '"Σπίτι μου"' in url and "Market Pass" in url and "Αργολίδα" not in url
     src = next(s for s in SOURCES if s["key"] == "gnews-gov-programmes")
     assert src["national"] and src["only_categories"] == ["Επιδόματα & Προθεσμίες"]
+
+
+class BlockedOfficialSources(unittest.TestCase):
+    def test_nafplio_by_rss_and_both_by_google_news(self):
+        import config
+        by_key = {s["key"]: s for s in config.SOURCES}
+        self.assertEqual(by_key["nafplio-gov"]["feed"], "https://nafplio.gr/feed/")
+        self.assertNotIn("wp_api", by_key["nafplio-gov"])
+        self.assertIn("site%3Aaade.gr", by_key["aade"]["feed"])
+        self.assertNotIn("html_list", by_key["aade"])
+        self.assertIn("site%3Anafplio.gr", by_key["gnews-nafplio-gov"]["feed"])
+        self.assertEqual(by_key["gnews-nafplio-gov"]["municipality"], "nafplieon")
