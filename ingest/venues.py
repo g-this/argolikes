@@ -39,6 +39,11 @@ SCHEMA = {
 DAY_NAMES = {"Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο", "Κυριακή"}
 
 
+def is_bot_check(html: str) -> bool:
+    """The hosting's "One moment, please..." page (a JavaScript bot check) instead of the programme."""
+    return bool(re.search(r"<title>\s*One moment, please", html or "", re.I))
+
+
 def compact_text(text: str) -> str:
     """Drops what menus and footers repeat (a line without digits seen three or more times, after its first
     appearance) and bare links, so the programme fits in MAX_TEXT. Dates, times and day names always stay."""
@@ -197,6 +202,8 @@ def run(db) -> int:
             text, imgs = "", []
             for url in [v["url"], *v.get("extra_urls", [])]:  # e.g. weekly programme first, then the home page
                 html = http_get(url).text
+                if is_bot_check(html):
+                    raise RuntimeError(f"{url} answered with its bot check page (\"One moment, please\"), not the programme")
                 text += compact_text(html_to_text(html)) + "\n"
                 imgs += [i for i in page_images(html, url) if i["src"] not in {x["src"] for x in imgs}]
             text, imgs = text[:MAX_TEXT], imgs[:MAX_IMAGES]
