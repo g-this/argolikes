@@ -97,6 +97,18 @@ def page_images(html: str, base: str) -> list[dict]:
     return out
 
 
+def _match(title: str, imgs: list[dict]):
+    t = _fold(title)
+    if len(t) < 4:
+        return None
+    return next((im for im in imgs if t in _fold(im["alt"]) or t in _fold(im["src"].rsplit("/", 1)[-1])), None)
+
+
+def images_for_titles(titles: list, imgs: list[dict]) -> dict:
+    """Title -> picture URL by alt text or file name only, so posters still come when the AI is down."""
+    return {t: hit["src"] for t in titles if (hit := _match(t, imgs))}
+
+
 def images_from_ai(ai: dict, imgs: list[dict]) -> dict:
     """Title -> picture URL: the model's choice, else a picture whose alt text or file name contains the title."""
     out = {}
@@ -108,10 +120,7 @@ def images_from_ai(ai: dict, imgs: list[dict]) -> dict:
         if isinstance(i, int) and 0 <= i < len(imgs):
             out[title] = imgs[i]["src"]
             continue
-        t = _fold(title)
-        if len(t) < 4:
-            continue
-        hit = next((im for im in imgs if t in _fold(im["alt"]) or t in _fold(im["src"].rsplit("/", 1)[-1])), None)
+        hit = _match(title, imgs)
         if hit:
             out[title] = hit["src"]
     return out
@@ -210,6 +219,9 @@ def run(db) -> int:
         except Exception as e:
             print(f"[venues] {v['key']}: {e}")
             continue
+        have = [r["title"] for r in db.query("SELECT DISTINCT title FROM shows WHERE venue = ? AND date >= ?", [v["key"], today])]
+        for title, url in images_for_titles(have, imgs).items():
+            db.query("INSERT INTO show_images (venue, title, url, fetched_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING", [v["key"], title, url, stamp])
         digest = hashlib.sha1((EXTRACT_VERSION + text + " ".join(i["src"] for i in imgs)).encode()).hexdigest()
         seen = json.loads(db.get_meta(f"venue:{v['key']}") or "{}")
         fresh = seen.get("at") and now - datetime.fromisoformat(seen["at"]) < timedelta(hours=MAX_AGE_HOURS)

@@ -66,3 +66,15 @@ class ChallengePageTest(unittest.TestCase):
     def test_bot_check_page_is_recognised(self):
         self.assertTrue(venues.is_bot_check('<html><head><title>One moment, please...</title></head><body><div class="spinner"></div></body></html>'))
         self.assertFalse(venues.is_bot_check('<html><head><title>Πρόγραμμα εβδομάδας / εισιτήρια - CINE VALIA</title></head></html>'))
+
+
+class ImagesForTitlesTest(unittest.TestCase):
+    """Posters from the venue's page for the shows we already have, without the AI (it may be down)."""
+
+    def test_matches_alt_text_and_file_name(self):
+        imgs = [{"src": "https://v.gr/a.jpg", "alt": "Το Μαγεμένο Βασίλειο του Χεξ", "near": ""},
+                {"src": "https://v.gr/peppa-giortini-diaskedasi.jpg", "alt": "“Γιορτινή διασκέδαση με την Πέππα”", "near": ""},
+                {"src": "https://v.gr/x.jpg", "alt": "", "near": ""}]
+        self.assertEqual(venues.images_for_titles(["ΤΟ ΜΑΓΕΜΕΝΟ ΒΑΣΙΛΕΙΟ ΤΟΥ ΧΕΞ", "“ΓΙΟΡΤΙΝΗ ΔΙΑΣΚΕΔΑΣΗ ΜΕ ΤΗΝ ΠΕΠΠΑ”", "ΣΟΥΕΛ"], imgs), {
+            "ΤΟ ΜΑΓΕΜΕΝΟ ΒΑΣΙΛΕΙΟ ΤΟΥ ΧΕΞ": "https://v.gr/a.jpg",
+            "“ΓΙΟΡΤΙΝΗ ΔΙΑΣΚΕΔΑΣΗ ΜΕ ΤΗΝ ΠΕΠΠΑ”": "https://v.gr/peppa-giortini-diaskedasi.jpg"})
