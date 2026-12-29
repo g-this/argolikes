@@ -18,6 +18,12 @@ DIRS = ["βόρεια", "βορειοανατολικά", "ανατολικά", 
 
 LIST_MIN_MAG = 2.5   # smaller quakes are listed on /ektakta but only QUAKE_RULES make an alert
 LIST_MAX_KM = 150
+FAR_MIN_MAG = 3.5    # stronger quakes further away (Crete, Ionian, Aegean) are listed too, as on asfales.gr
+FAR_MAX_KM = 400
+
+
+def listed(mag: float, km: float) -> bool:
+    return (km <= LIST_MAX_KM and mag >= LIST_MIN_MAG) or (km <= FAR_MAX_KM and mag >= FAR_MIN_MAG)
 
 UPSERT = """INSERT INTO articles
 (id, url, source, source_name, published_at, fetched_at, status, title, summary, category, municipality, place)
@@ -63,7 +69,7 @@ def run(db) -> int:
     start = (datetime.now(timezone.utc) - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%S")
     r = requests.get(URL, params={
         "format": "json", "lat": QUAKE_CENTER[0], "lon": QUAKE_CENTER[1],
-        "maxradius": 3.0, "minmag": LIST_MIN_MAG, "start": start,
+        "maxradius": 3.7, "minmag": LIST_MIN_MAG, "start": start,
     }, headers={"User-Agent": USER_AGENT}, timeout=HTTP_TIMEOUT)
     if r.status_code == 204:  # FDSN: no events
         print("[quakes] no events")
@@ -77,7 +83,7 @@ def run(db) -> int:
         km = distance_km(*QUAKE_CENTER, q["lat"], q["lon"])
         title, summary, place = describe(q)
         published = datetime.fromisoformat(q["time"].replace("Z", "+00:00")).strftime("%Y-%m-%dT%H:%M:%SZ")
-        if km <= LIST_MAX_KM:  # every quake nearby goes to the list on /ektakta
+        if listed(q["mag"], km):  # the list on /ektakta
             db.query("INSERT OR REPLACE INTO quakes (id, time, mag, depth, km, title, url) VALUES (?,?,?,?,?,?,?)",
                      [p["unid"], published, q["mag"], q["depth"], round(km), title,
                       f"https://www.seismicportal.eu/eventdetails.html?unid={p['unid']}"])

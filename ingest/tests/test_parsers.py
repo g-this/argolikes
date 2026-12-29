@@ -1084,12 +1084,24 @@ class PoliceNews(unittest.TestCase):
         self.assertIn("only that someone died", INSTRUCTIONS)
         self.assertIn("neutral", INSTRUCTIONS)
 
-    def test_deploy_migration_no_longer_hides_police_stories(self):
+    def test_deploy_migration_no_longer_hides_local_news(self):
+        # schema.sql runs on every deploy; the fix-31 UPDATE kept hiding the news sites' local stories
+        # (society, municipalities, economy) after #46 had started publishing them again.
         from pathlib import Path
         sql = (Path(__file__).resolve().parents[2] / "schema.sql").read_text(encoding="utf-8")
-        block = sql[sql.index("skip_reason = 'news_site_not_event'"):]
-        block = block[:block.index(";")]
-        self.assertIn("'Αστυνομικά & Ατυχήματα'", block)
+        self.assertNotIn("SET status = 'skipped', skip_reason = 'news_site_not_event'", sql)
+        self.assertIn("SET status = 'published' WHERE status = 'skipped' AND skip_reason = 'news_site_not_event'", sql)
+
+
+class QuakeListTest(unittest.TestCase):
+    def test_nearby_small_and_far_strong_quakes_are_listed(self):
+        from quakes import listed
+        self.assertTrue(listed(2.5, 87))      # small, near
+        self.assertFalse(listed(2.7, 159))    # small, far
+        self.assertTrue(listed(3.6, 250))     # Crete-distance, 3.5+ (as on asfales.gr)
+        self.assertFalse(listed(3.4, 250))
+        self.assertFalse(listed(4.0, 450))    # outside Greece's reach
+
 
 class MountainsReported(unittest.TestCase):
     def test_past_snowfall_is_counted_and_only_future_days_shown(self):

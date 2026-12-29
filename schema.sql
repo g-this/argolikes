@@ -313,12 +313,9 @@ CREATE TABLE IF NOT EXISTS snow_reports (
   updated  TEXT NOT NULL
 );
 
--- fix-31: news sites now give only events, alerts (and, since fix-35, police & accident stories); hide their other stories already published,
--- and the police reports from Google News. Reversible: status back to 'published'.
-UPDATE articles SET status = 'skipped', skip_reason = 'news_site_not_event'
-  WHERE status = 'published'
-    AND source IN ('argolika', 'anagnostis', 'argolikeseidhseis', 'argolida24', 'argolidaplanet', 'argonafplia', 'gnews-police')
-    AND (category IS NULL OR category NOT IN ('Εκδηλώσεις', 'Έκτακτο', 'Αστυνομικά & Ατυχήματα'));
+-- fix-31 used to hide the news sites' local stories (society, municipalities, economy) on every deploy, even after
+-- #46 made them publish again. Removed; this puts back what it hid.
+UPDATE articles SET status = 'published' WHERE status = 'skipped' AND skip_reason = 'news_site_not_event';
 
 -- Daily fire risk category for Argolida (1-5) read from the Civil Protection map, May-October.
 CREATE TABLE IF NOT EXISTS fire_risk (
