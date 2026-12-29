@@ -32,3 +32,23 @@ class EmptyReleaseDateTest(unittest.TestCase):
         results = [{"poster_path": "/a.jpg", "release_date": "", "id": 1}, {"poster_path": "/b.jpg", "release_date": "2026-11-01", "id": 2}]
         self.assertEqual(posters.pick(results, 2026)["id"], 2)
         self.assertEqual(posters.pick(results[:1], 2026)["id"], 1)
+
+
+class WantedTitlesTest(unittest.TestCase):
+    def test_films_and_childrens_films_at_cinemas(self):
+        import sqlite3
+
+        class DB:
+            def __init__(self):
+                self.c = sqlite3.connect(":memory:")
+                self.c.row_factory = sqlite3.Row
+                self.c.execute("CREATE TABLE shows (venue TEXT, title TEXT, kind TEXT, date TEXT)")
+
+            def query(self, sql, params=()):
+                return [dict(r) for r in self.c.execute(sql, params)]
+
+        db = DB()
+        db.c.executemany("INSERT INTO shows VALUES (?,?,?,?)", [
+            ("cinevalia", "Ταινία", "film", "2026-12-30"), ("cinevalia", "Κινούμενα σχέδια", "kids", "2026-12-30"),
+            ("fougaro", "Παιδικό θέατρο", "kids", "2026-12-30"), ("cinevalia", "Παλιά", "film", "2026-12-01")])
+        self.assertEqual(sorted(posters.wanted_titles(db, "2026-12-29")), sorted(["Ταινία", "Κινούμενα σχέδια"]))
