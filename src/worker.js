@@ -294,8 +294,9 @@ async function mountainsPage(db) {
           ${repLine ? `<span class="row-sub">${esc(repLine)}</span>` : ""}
           ${rep ? `<span class="row-sub">Αναφορά: <a href="${safeUrl(rep.source)}" rel="noopener" target="_blank">snowreport.gr</a>${rep.updated ? ` · ${esc(rep.updated)}` : ""}</span>` : ""}
           ${coming ? `<span class="row-sub">${esc(coming)}</span>` : ""}${now ? `<span class="row-sub">${esc(now)}</span>` : ""}</span></div>
-        ${days ? `<div class="wx-days">${days}</div>` : ""}
-        <ul class="todo">${m.todo.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+        <details class="more"><summary>Πρόγνωση 7 ημερών &amp; συμβουλές</summary>
+          ${days ? `<div class="wx-days">${days}</div>` : ""}
+          <ul class="todo">${m.todo.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>
         <a class="row row-link" href="${esc(maps)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">Οδηγίες στον χάρτη</span></span><span class="chev">↗</span></a>
       </div>`;
   }).join("");
@@ -1048,7 +1049,7 @@ async function yearCalendarPage(db) {
   const MONTH_NAME = ["Ιανουάριος", "Φεβρουάριος", "Μάρτιος", "Απρίλιος", "Μάιος", "Ιούνιος", "Ιούλιος", "Αύγουστος",
     "Σεπτέμβριος", "Οκτώβριος", "Νοέμβριος", "Δεκέμβριος"];
   const MONTH_CHIP = ["Ιαν", "Φεβ", "Μάρ", "Απρ", "Μάι", "Ιούν", "Ιούλ", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
-  const monthHtml = ({ y, m }) => {
+  const monthHtml = ({ y, m }, idx) => {
     const prefix = `${y}-${pad(m)}-`;
     const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // Monday first
@@ -1099,7 +1100,8 @@ async function yearCalendarPage(db) {
       <h2 class="section-head">${MONTH_NAME[m - 1]} ${y}</h2>
       <div class="yc-grid" aria-hidden="true">${["Δ", "Τ", "Τ", "Π", "Π", "Σ", "Κ"].map((x) => `<span class="yc-h">${x}</span>`).join("")}
         ${"<span></span>".repeat(lead)}${cells.join("")}</div>
-      ${list ? `<div class="group">${list}</div>` : ""}
+      ${list ? (idx === 0 ? `<div class="group">${list}</div>`
+        : `<details class="more yc-more"><summary>${rows.length === 1 ? "Δείτε την 1 ημερομηνία" : `Δείτε τις ${rows.length} ημερομηνίες`}</summary><div class="group">${list}</div></details>`) : ""}
       ${names ? `<details class="yc-names"><summary>🎂 Εορτολόγιο ${MONTHS[m - 1]}</summary><ul>${names}</ul></details>` : ""}
     </section>`;
   };
@@ -1112,6 +1114,8 @@ async function yearCalendarPage(db) {
     ${namedaysOn(today).length ? `<div class="nameday glass"><span class="strip-icon">🎂</span><span><small>Σήμερα γιορτάζουν</small><b>${esc(namedaysOn(today).join(", "))}</b></span></div>` : ""}
     <p class="yc-legend"><span><i class="argia"></i>Αργία</span><span><i class="off"></i>Σχολεία κλειστά</span><span><i class="ev"></i>Εκδήλωση, θέατρο, σινεμά</span><span><i class="gd"></i>Γιορτή, σχολεία, ανακοίνωση</span></p>
     ${months.map(monthHtml).join("")}
+    <script>(function(){function op(){var t=location.hash&&document.getElementById(location.hash.slice(1));var d=t&&t.closest("details");if(d){d.open=true;t.scrollIntoView()}}
+      addEventListener("hashchange",op);op()})()</script>
     <p class="note">Αργίες, γιορτές και σχολικές διακοπές με βάση τους γενικούς κανόνες· οι ακριβείς μέρες για τα σχολεία
       επιβεβαιώνονται κάθε χρονιά από το υπουργείο Παιδείας. Ημερομηνίες που ανακοινώνονται (εκλογές, κλειστά σχολεία) μπαίνουν
       αυτόματα με σύνδεσμο στην ανακοίνωση. Εορτολόγιο: <a href="https://github.com/alexstyl/Greek-namedays" rel="noopener">Greek-namedays</a>.
