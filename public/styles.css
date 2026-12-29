@@ -1381,3 +1381,22 @@ main.page[class*="hero-"] { background: none; box-shadow: none; border-radius: 0
 .ph-head { display: flex; align-items: center; gap: var(--s-2); }
 .ph-head .strip-icon { width: 24px; height: 24px; background: none; }
 .ph-head .strip-icon svg { width: 24px; height: 24px; }
+
+/* ---------- calendar: holiday countdown + nameday card; map; forms; prose pages ---------- */
+.nameday { display: flex; align-items: center; gap: 12px; margin-top: var(--s-2); padding: 12px var(--s-3); }
+.nameday .strip-icon { width: 40px; height: 40px; background: none; }
+.nameday span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.nameday small { font-size: var(--t-xs); color: var(--label-2); letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }
+.nameday b { font-size: 15px; line-height: 1.35; }
+.map { border-radius: 24px; overflow: hidden; border: 1px solid var(--glass-border); box-shadow: var(--glass-1), var(--depth-1); }
+#map-filters .chip[aria-pressed="false"] { opacity: .5; filter: grayscale(.6); }
+#map-filters .chip[aria-pressed="true"] { border-color: rgba(90, 166, 255, .6); box-shadow: 0 0 12px rgba(90, 166, 255, .3); }
+.form { padding: var(--s-3); gap: 12px; box-shadow: var(--glass-1), var(--depth-1); }
+.form label > span:first-child { font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--label-2); }
+.form input:not([type="checkbox"]):not([type="radio"]), .form textarea, .form select { padding: 12px 14px; font-size: 16px; }
+.form .primary-btn { width: 100%; padding: 14px; font-size: 16px; border-radius: 16px; }
+.prose h2, .prose h3 { font-size: var(--t-lg); font-weight: 800; letter-spacing: -.02em; margin: var(--s-3) 0 var(--s-1); }
+.prose p, .prose li { font-size: 15px; line-height: 1.6; }
+.form > label, .form label { font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--label-2); }
+.form label input, .form label textarea, .form label select { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--label); }
+.form label.check, .form .push-topic { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 15px; color: var(--label); }
