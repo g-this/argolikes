@@ -60,3 +60,9 @@ class CompactTextTest(unittest.TestCase):
         v = next(x for x in config.VENUES if x["key"] == "cinevalia")
         self.assertIn("%cf%80%cf%81%cf%8c%ce%b3%cf%81%ce%b1%ce%bc%ce%bc%ce%b1", v["url"])  # "πρόγραμμα εβδομάδας"
         self.assertEqual(v["extra_urls"], ["https://cinevalia.gr/"])
+
+
+class ChallengePageTest(unittest.TestCase):
+    def test_bot_check_page_is_recognised(self):
+        self.assertTrue(venues.is_bot_check('<html><head><title>One moment, please...</title></head><body><div class="spinner"></div></body></html>'))
+        self.assertFalse(venues.is_bot_check('<html><head><title>Πρόγραμμα εβδομάδας / εισιτήρια - CINE VALIA</title></head></html>'))
