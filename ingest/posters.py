@@ -37,13 +37,23 @@ def pick(results: list, year: int):
     return (recent or with_poster or [None])[0]
 
 
+CINEMAS = ("cinevalia", "cine-nafplio")  # their children's shows are animated films, so TMDB has them
+
+
+def wanted_titles(db, today: str) -> list:
+    """Films, and children's shows at the cinemas, from today on."""
+    marks = ",".join("?" * len(CINEMAS))
+    return [r["title"] for r in db.query(f"SELECT DISTINCT title FROM shows WHERE date >= ? AND (kind = 'film' OR (kind = 'kids' AND venue IN ({marks})))",
+                                         [today, *CINEMAS])]
+
+
 def run(db) -> int:
     key = os.environ.get("TMDB_API_KEY", "").strip()
     if not key:
         print("[posters] TMDB_API_KEY not set; skipping")
         return 0
     today = date.today()
-    titles = [r["title"] for r in db.query("SELECT DISTINCT title FROM shows WHERE kind = 'film' AND date >= ?", [today.isoformat()])]
+    titles = wanted_titles(db, today.isoformat())
     since = (today - timedelta(days=RETRY_DAYS)).isoformat()
     known = {r["title"] for r in db.query("SELECT title FROM posters WHERE poster_path IS NOT NULL OR fetched_at >= ?", [since])}
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
