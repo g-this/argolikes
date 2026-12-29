@@ -75,3 +75,16 @@ export function hoursText(hours) {
     return `${days} ${r.length ? r.map(([a, b]) => `${hhmm(a)}–${hhmm(b)}`).join(", ") : "κλειστά"}`;
   }).join(" · ");
 }
+
+// On-duty pharmacy hours as the Pharmacists' Association publishes them ("08:00 π.μ.–23:00 μ.μ.";
+// 08:00–08:00 = 24 hours). Only the first range counts: anything after it is a scraping leftover.
+export function dutyHours(text, hhmm) {
+  const m = /(\d{1,2}):(\d{2})[^\d]{0,8}?[–-][^\d]{0,3}(\d{1,2}):(\d{2})/.exec(text || "");
+  if (!m) return null;
+  const pad = (h, mm) => `${String(h).padStart(2, "0")}:${mm}`;
+  const from = pad(m[1], m[2]), to = pad(m[3], m[4]);
+  const h24 = from === to;
+  const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const open = h24 || (hhmm >= from && hhmm < to);
+  return { from, to, h24, open, left: open && !h24 ? mins(to) - mins(hhmm) : null };
+}

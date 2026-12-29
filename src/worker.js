@@ -3,7 +3,7 @@ import { glassify, GI_DEFS } from "./glassicons.js";
 import { MUNICIPALITIES, SITE, SOURCES, VENUES, WEATHER_ORDER, WEATHER_POINTS } from "./config.js";
 import { BOT_RE, looksHuman, refPage } from "./visits.js";
 import { CAMS, suggestions } from "./today.js";
-import { hoursText, openState, parseHours } from "./business.js";
+import { hoursText, openState, parseHours, dutyHours } from "./business.js";
 import { dayType, nextDepartures } from "./bus.js";
 import { WX_DEFS, wxIcon } from "./wxicons.js";
 import { CENTER, MIN_MAG, coastAlerts } from "./quakewatch.js";
@@ -271,12 +271,23 @@ async function mountainsPage(db) {
         <span></span><span class="muted">${r0(x.min)}°</span><b>${r0(x.max)}°</b></div>`;
     }).join("");
     const maps = `https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lon}`;
+    // Snow gauge: depth reported by the centre (else the model's estimate), weather now, snowfall in the next days.
+    const depth = rep?.snow_top_cm ?? rep?.snow_base_cm ?? (w?.snow_cm > 0 ? w.snow_cm : null);
+    const gauge = w ? `<div class="snow-card glass">
+        <div class="snow-tube" title="Χιόνι"><i style="height:${Math.min(100, ((depth || 0) / 150) * 100).toFixed(0)}%"></i></div>
+        <div class="snow-depth"><b>${depth != null ? depth : "—"}</b><small>${depth != null ? `εκ. χιόνι${rep?.snow_top_cm != null || rep?.snow_base_cm != null ? "" : " (εκτίμηση)"}` : "χωρίς μέτρηση"}</small>
+          ${rep?.lifts ? `<span class="snow-lifts">🚡 ${esc(rep.lifts)}</span>` : ""}</div>
+        <div class="snow-now">${wxIcon(w.code, w.is_day ?? 1, 54)}<b>${r0(w.temp)}°</b>${w.wind_bft != null ? `<small>🌬️ ${w.wind_bft} Bf</small>` : ""}</div>
+        <div class="snow-bars" aria-label="Χιονόπτωση επόμενων ημερών">${(w.days || []).slice(0, 4).map((x, i) => `<span class="snow-bar">
+          <i style="height:${Math.min(100, x.snow * 5).toFixed(0)}%"></i><b>${x.snow >= 0.5 ? Math.round(x.snow) : ""}</b>
+          <small>${i === 0 ? "Σήμ" : i === 1 ? "Αύρ" : DAYS[new Date(`${x.date}T12:00:00Z`).getUTCDay()].slice(0, 3)}</small></span>`).join("")}</div>
+      </div>` : "";
     const camRail = (m.cams || []).length ? `<div class="cam-rail">${m.cams.map((c) => `<a class="cam-card" href="${safeUrl(c.url)}" rel="noopener" target="_blank">
         ${c.img ? `<img src="${safeUrl(c.img)}" alt="Κάμερα: ${esc(c.label)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
         <span class="cam-ph"><span class="strip-icon">📹</span></span>
         <b class="cam-live"><i></i>LIVE</b><span class="cam-label">${esc(c.label)}<small>${c.img ? "τελευταίο στιγμιότυπο · πατήστε για live" : "live στη σελίδα του παρόχου"} ↗</small></span></a>`).join("")}</div>` : "";
     return `<h2 class="section-head" id="v-${m.key}">${esc(m.name)}</h2>
-      ${camRail}
+      ${gauge}${camRail}
       <div class="group">
         <div class="row"><span class="row-main"><span class="row-kicker">${esc([m.place, m.distance].filter(Boolean).join(" · "))}</span>
           ${snow ? `<span class="row-title">${esc(snow)}</span>` : `<span class="row-title">Τα στοιχεία χιονιού ενημερώνονται σύντομα</span>`}
@@ -288,7 +299,7 @@ async function mountainsPage(db) {
         <a class="row row-link" href="${esc(maps)}" rel="noopener" target="_blank"><span class="row-main"><span class="row-title">Οδηγίες στον χάρτη</span></span><span class="chev">↗</span></a>
       </div>`;
   }).join("");
-  const body = `
+  const body = `${WX_DEFS}
     <p class="banner">Χιόνι και καιρός στα βουνά της Πελοποννήσου. Πριν ξεκινήσετε, ελέγξτε αν λειτουργεί το κέντρο και αν χρειάζονται αλυσίδες.</p>
     <nav class="chips wrap" aria-label="Βουνά">${MOUNTAIN_INFO.map((m) => `<a class="chip" href="#v-${m.key}">${esc(m.name.replace("Χιονοδρομικό Κέντρο ", ""))}${m.cams?.length ? " 📹" : ""}</a>`).join("")}</nav>
     ${cards}
@@ -974,7 +985,9 @@ async function eventsPage(db, mun) {
     ["Επόμενες 7 ημέρες", (d) => d > tomorrow && d <= week], ["Αργότερα", (d) => d > week]];
   const sections = groups.map(([label, test]) => {
     const rows = results.filter((e) => test(e.event_date));
-    return rows.length ? `<h2 class="section-head">${label}</h2><div class="group">${rows.map(eventRow).join("")}</div>` : "";
+    // Today and tomorrow as a timeline (articles carry a date, not a time); further ahead with the date card.
+    const near = label === "Σήμερα" || label === "Αύριο";
+    return rows.length ? `<h2 class="section-head">${label}</h2><div class="group${near ? " ev-timeline" : ""}">${rows.map((e) => eventRow(e, near)).join("")}</div>` : "";
   }).join("");
   const items = [["all", "/ekdiloseis", "Όλοι οι δήμοι"], ...MUNICIPALITIES.map((m) => [m.slug, `/ekdiloseis?dimos=${m.slug}`, m.short])];
   const body = `
@@ -1124,10 +1137,11 @@ function eventIcon(e) {
   return (EVENT_ICONS.find(([re]) => re.test(t)) || [, "📅"])[1];
 }
 
-function eventRow(e) {
+function eventRow(e, timeline = false) {
   const [, m, d] = e.event_date.split("-").map(Number);
   return `<div class="row ev-row">
-    <span class="cal"><span class="cal-m">${MONTHS_SHORT[m - 1]}</span><span class="cal-d">${d}</span></span>
+    ${timeline ? `<span class="tl-dot" aria-hidden="true"></span>`
+      : `<span class="cal"><span class="cal-m">${MONTHS_SHORT[m - 1]}</span><span class="cal-d">${d}</span></span>`}
     <span class="row-main">
       <a class="row-title story-link" href="${storyHref(e)}"${linkAttrs(e)}><span class="ev-icon" aria-hidden="true">${eventIcon(e)}</span>${e.featured ? `<span class="feat" title="Προβεβλημένη">★</span> ` : ""}${esc(e.title)}</a>
       <span class="row-sub">${esc(e.place || MUN_BY_SLUG[e.municipality]?.short || "Αργολίδα")} · ${esc(e.source_name)}${e.featured ? " · Προβεβλημένη" : ""}</span>
@@ -1303,7 +1317,7 @@ async function weekPage(db) {
       <span class="row-title">${esc(a.title)}</span></span><span class="chev">›</span></a>`).join("")}</div>` : ""}
     ${top.results.length ? `<h2 class="section-head">Οι ειδήσεις της εβδομάδας</h2><div class="feed">${top.results.map(card).join("")}</div>` : ""}
     ${events.results.length ? `<h2 class="section-head">Εκδηλώσεις τις επόμενες 7 ημέρες</h2>
-      <div class="group">${events.results.map(eventRow).join("")}</div>` : ""}`;
+      <div class="group">${events.results.map((e) => eventRow(e)).join("")}</div>` : ""}`;
   return layout({ title: "Η εβδομάδα στην Αργολίδα", heading: "Η εβδομάδα", sub: "Στην Αργολίδα", body, path: "/evdomada", active: "home" });
 }
 
@@ -1554,7 +1568,7 @@ async function municipalityPage(db, mun) {
     ${power.results.length || notices.results.length ? `<h2 class="section-head">Διακοπές νερού &amp; ρεύματος</h2>
       <div class="group">${power.results.map(powerRow).join("")}${notices.results.map(noticeRow).join("")}</div>` : ""}
     ${events.results.length ? `<h2 class="section-head"><a href="/ekdiloseis?dimos=${mun.slug}">Εκδηλώσεις ›</a></h2>
-      <div class="group">${events.results.map(eventRow).join("")}</div>` : ""}
+      <div class="group">${events.results.map((e) => eventRow(e)).join("")}</div>` : ""}
     ${councils.results.length ? `<h2 class="section-head">Δημοτικό συμβούλιο</h2><div class="group">${councils.results.map((c) => `<a class="row row-link" href="${esc(c.url)}" rel="noopener">
       <span class="row-main"><span class="row-title">${esc(c.title)}</span><span class="row-sub">${esc(abstract(c.summary))}</span></span>
       <span class="badge-num plain">${esc(c.date.split("-").reverse().slice(0, 2).join("/"))}</span></a>`).join("")}</div>` : ""}
@@ -2194,7 +2208,7 @@ async function showsPage(db, kind) {
     const { results: ev } = await db.prepare(`SELECT * FROM articles WHERE status = 'published' AND event_date >= ?
                                               ORDER BY event_date, published_at LIMIT 60`).bind(today).all();
     const body = `${chips}
-      ${ev.length ? `<div class="group">${ev.map(eventRow).join("")}</div>` : `<p class="empty">Δεν υπάρχουν προγραμματισμένες εκδηλώσεις.</p>`}
+      ${ev.length ? `<div class="group">${ev.map((e) => eventRow(e)).join("")}</div>` : `<p class="empty">Δεν υπάρχουν προγραμματισμένες εκδηλώσεις.</p>`}
       <a class="more-link" href="/ekdiloseis">Όλες οι εκδηλώσεις ανά δήμο ›</a>`;
     return layout({ title: "Σινεμά & Θέατρο — Εκδηλώσεις", heading: "Σινεμά & Θέατρο", sub: "Αργολίδα", body, path: "/sinema?k=ekd", active: "events" });
   }
@@ -2717,11 +2731,23 @@ async function jobsPage(db) {
     <a class="strip strip-green" href="/odigos/epikoinonia"><span class="strip-icon">＋</span>
       <span class="strip-text">Ψάχνετε προσωπικό;<small>Αγγελία επί πληρωμή εδώ — επικοινωνήστε μαζί μας</small></span><span class="chev">›</span></a>
     <h2 class="section-head">Δημόσιο, ΔΥΠΑ, ΑΣΕΠ, σχολεία</h2>
-    ${posts.results.length ? `<div class="feed">${posts.results.map(card).join("")}</div>` : `<p class="empty">Καμία ανακοίνωση τις τελευταίες εβδομάδες.</p>`}
+    ${posts.results.length ? `<div class="group">${posts.results.map((a) => jobRow(a, today)).join("")}</div>` : `<p class="empty">Καμία ανακοίνωση τις τελευταίες εβδομάδες.</p>`}
     <nav class="chips wrap">${CAT_LINKS["Αιτήσεις & Προσλήψεις"].map(([l, h]) => `<a class="chip" href="${h}" rel="noopener">${l} ↗</a>`).join("")}</nav>
     <p class="note">Τις αγγελίες επιχειρήσεων τις δίνουν οι ίδιοι οι εργοδότες· οι ανακοινώσεις του δημοσίου είναι δικές μας περιλήψεις με σύνδεσμο στην πηγή.</p>`;
   return layout({ title: "Θέσεις εργασίας", heading: "Θέσεις εργασίας", sub: "Αργολίδα", body, path: "/douleies", active: "home",
     description: "Θέσεις εργασίας στην Αργολίδα: αγγελίες τοπικών επιχειρήσεων, προσλήψεις δήμων, ΔΥΠΑ, ΑΣΕΠ και σχολείων." });
+}
+
+// A public job announcement: who is hiring as a picture, our title, and a countdown ring to the deadline.
+function jobRow(a, today) {
+  const who = `${a.source_name} ${a.title}`;
+  const icon = /σχολ|εκπαιδ|ΑΣΕΠ.*εκπαιδ|πανεπιστ/i.test(who) ? "🎒" : /νοσοκ|υγεί|ΕΚΑΒ|κέντρο υγείας/i.test(who) ? "💊"
+    : /δήμο|περιφέρ|ΔΕΥΑ/i.test(who) ? "🏛️" : "💼";
+  const n = a.deadline ? Math.round((Date.parse(`${a.deadline}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400e3) : null;
+  return `<a class="row row-link" href="${storyHref(a)}"${linkAttrs(a)}><span class="row-icon">${icon}</span>
+    <span class="row-main"><span class="row-kicker">${esc(a.source_name)} · ${esc(timeAgo(a.published_at))}</span>
+      <span class="row-title">${esc(a.title)}</span><span class="row-sub">${esc(abstract(a.summary))}</span></span>
+    ${n != null ? `<span class="cd-ring${n <= 3 ? " soon" : ""}" style="--p:${Math.max(4, 100 - Math.min(n, 60) * 100 / 60)}"><b>${n}</b><small>${n === 1 ? "ημέρα" : "ημέρες"}</small></span>` : ""}</a>`;
 }
 
 // ---------- "Τι κάνουμε σήμερα" (/simera) ----------
@@ -3302,13 +3328,28 @@ function eventsCalendar(events, today, shows = [], names = "") {
     document.querySelectorAll(".ev-list").forEach(function(l){l.hidden=l.dataset.day!==b.dataset.day})})})()</script>`;
 }
 
+// The duty day runs 08:00 → 08:00; the bar shows when the pharmacy is open in it and where "now" is.
+function dutyBar(d, hhmm) {
+  if (!d) return "";
+  const pos = (t) => (((Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) - 480 + 1440) % 1440) / 1440) * 100;
+  const end = d.h24 ? 100 : pos(d.to) || 100;
+  const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}ω ${m % 60}′` : `${m}′`);
+  const label = d.h24 ? "24ωρο" : d.open ? `Ανοιχτό · κλείνει σε ${hm(d.left)}` : `Κλειστό · ήταν ${d.from}–${d.to}`;
+  return `<span class="duty${d.open ? " open" : ""}"><b class="duty-st">${label}</b>
+    <span class="duty-track"><i style="left:${pos(d.from).toFixed(1)}%;width:${(end - pos(d.from)).toFixed(1)}%"></i><u style="left:${pos(hhmm).toFixed(1)}%"></u></span>
+    <span class="duty-ticks"><span>08</span><span>14</span><span>20</span><span>02</span><span>08</span></span></span>`;
+}
+
 function pharmacyRow(p) {
   const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.address || p.area}`)}`;
+  const hhmm = nowAthensIso().slice(11, 16);
+  const d = dutyHours(p.hours, hhmm);
   return `<div class="row">
     <span class="row-main">
-      <span class="row-kicker">${esc(p.area)}${p.hours ? ` · ${esc(p.hours)}` : ""}</span>
+      <span class="row-kicker">${esc(p.area)}${p.hours && !d ? ` · ${esc(p.hours)}` : ""}</span>
       <span class="row-title">${esc(p.name)}</span>
       ${p.address ? `<span class="row-sub">${esc(p.address)}</span>` : ""}
+      ${dutyBar(d, hhmm)}
     </span>
     <span class="actions">
       <a class="icon-btn" href="${esc(maps)}" rel="noopener" target="_blank" aria-label="Χάρτης">${ICON.map}</a>

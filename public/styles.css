@@ -1119,3 +1119,44 @@ details.tb:not([open]) .tb-head { padding-bottom: 2px; }
 .tb-note { display: block; margin-top: 8px; font-size: 11.5px; color: #8f9ab2; font-family: system-ui, sans-serif; }
 @keyframes tb-pulse { 50% { box-shadow: 0 0 4px rgba(255, 196, 60, .3); } }
 @media (prefers-reduced-motion: reduce) { .tb-t.next { animation: none; } }
+
+/* ---------- pharmacies: open-now status and duty-day bar ---------- */
+.duty { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; max-width: 320px; }
+.duty-st { font-size: 12.5px; color: var(--label-2); }
+.duty.open .duty-st { color: #1fa45f; }
+:root[data-theme="dark"] .duty.open .duty-st { color: #6ee59a; }
+.duty-track { position: relative; height: 8px; border-radius: 4px; background: var(--fill); }
+.duty-track i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #6ee59a, #1fa45f); opacity: .55; }
+.duty.open .duty-track i { opacity: 1; box-shadow: 0 0 10px rgba(47, 191, 127, .6); }
+.duty-track u { position: absolute; top: -3px; width: 3px; height: 14px; margin-left: -1.5px; border-radius: 2px; background: var(--label); }
+.duty-ticks { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- mountains: snow gauge ---------- */
+.snow-card { display: grid; grid-template-columns: 22px auto 1fr auto; gap: 12px; align-items: center; margin: 4px 0 12px; padding: 14px 16px;
+  background: linear-gradient(160deg, rgba(150, 200, 255, .28), rgba(255, 255, 255, 0) 55%), var(--card); }
+.snow-tube { position: relative; width: 18px; height: 78px; border-radius: 9px; background: var(--fill); border: 1px solid var(--glass-border); overflow: hidden; }
+.snow-tube i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #fff, #bfe3ff); box-shadow: 0 0 10px rgba(190, 227, 255, .9); }
+.snow-depth { display: flex; flex-direction: column; }
+.snow-depth b { font-size: 34px; font-weight: 250; line-height: 1; letter-spacing: -.03em; }
+.snow-depth small { font-size: 11.5px; color: var(--label-2); }
+.snow-lifts { font-size: 11.5px; margin-top: 4px; }
+.snow-now { display: flex; flex-direction: column; align-items: center; }
+.snow-now b { font-size: 20px; font-weight: 400; }
+.snow-now small { font-size: 11px; color: var(--label-2); }
+.snow-bars { display: flex; gap: 6px; align-items: flex-end; height: 78px; }
+.snow-bar { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 22px; height: 100%; }
+.snow-bar i { width: 10px; min-height: 3px; border-radius: 5px; background: linear-gradient(180deg, #bfe3ff, #5aa6ff); box-shadow: 0 0 8px rgba(90, 166, 255, .5); }
+.snow-bar b { position: absolute; top: 0; font-size: 10.5px; }
+.snow-bar small { font-size: 10px; color: var(--label-2); margin-top: 3px; }
+@media (max-width: 380px) { .snow-card { grid-template-columns: 20px auto 1fr; } .snow-bars { display: none; } }
+
+/* ---------- events: today/tomorrow as a timeline ---------- */
+.ev-timeline { position: relative; }
+.ev-timeline::before { content: ""; position: absolute; left: 21px; top: 18px; bottom: 18px; width: 2px; border-radius: 1px; z-index: 1;
+  background: linear-gradient(180deg, #5aa6ff, #b9a2ff); box-shadow: 0 0 8px rgba(90, 166, 255, .6); }
+.ev-timeline > .row { padding-left: 10px; }
+.tl-dot { position: relative; z-index: 2; flex: none; width: 12px; height: 12px; margin: 0 12px 0 0; border-radius: 50%; background: #fff;
+  border: 3px solid #5aa6ff; box-shadow: 0 0 10px rgba(90, 166, 255, .8); }
+/* event icon inside a row title: text-sized (it became a full-width picture with the new icons) */
+.ev-row .ev-icon { display: inline-block; width: 24px; height: 24px; vertical-align: -6px; margin-right: 6px; }
+.ev-row .ev-icon svg { width: 24px; height: 24px; display: block; }
