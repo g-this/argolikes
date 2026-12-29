@@ -680,7 +680,7 @@ async function homePage(db) {
   const latest = articles.results.filter((a) => !alertIds.has(a.id) && a.category !== BENEFITS).slice(0, 6);
 
   // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
-  const body = `
+  const body = `<h1 class="sr-only">argolikes.gr — η Αργολίδα σήμερα</h1>
     ${WX_DEFS}${weatherHero(common.weather)}
     ${alertBanner(alerts.results, true)}
     ${dashCards(common.pharmacies, outageCount.results[0]?.n || 0, deadlineItems(today, announced.results), today)}
@@ -3169,9 +3169,9 @@ function dashCards(pharmacies, outages, deadlines, today) {
   const next = deadlines[0];
   const days = next ? Math.round((Date.parse(`${next.date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400e3) : null;
   return `<div class="dash">
-    <a class="dash-card" href="/efimeries"><span class="dash-top"><small>💊 Φαρμακεία</small><span class="dash-toggle${pharmacies.length ? " on" : ""}"></span></span>
+    <a class="dash-card cb-green" href="/efimeries"><span class="dash-top"><small>💊 Φαρμακεία</small><span class="dash-toggle${pharmacies.length ? " on" : ""}"></span></span>
       ${pharmacies.length ? `<b class="dash-big">${pharmacies.length}</b><span class="dash-sub">εφημερεύουν σήμερα</span>` : `<b class="dash-line">Εφημερεύοντα</b><span class="dash-sub">δείτε τη λίστα</span>`}</a>
-    <a class="dash-card" href="/dromologia" id="dash-bus"><span class="dash-top"><small>🚌 ΚΤΕΛ</small></span>
+    <a class="dash-card cb-amber" href="/dromologia" id="dash-bus"><span class="dash-top"><small>🚌 ΚΤΕΛ</small></span>
       <span class="dash-ring"><svg viewBox="0 0 58 58" width="54" height="54" aria-hidden="true"><circle cx="29" cy="29" r="23" fill="none" stroke="var(--fill)" stroke-width="6"/>
         <circle class="dash-arc" cx="29" cy="29" r="23" fill="none" stroke="var(--tint)" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 145" transform="rotate(-90 29 29)"/></svg>
         <b class="dash-mins">🚌</b></span><span class="dash-sub dash-bus-txt">Διαλέξτε διαδρομή</span></a>
