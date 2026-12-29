@@ -1160,3 +1160,105 @@ details.tb:not([open]) .tb-head { padding-bottom: 2px; }
 /* event icon inside a row title: text-sized (it became a full-width picture with the new icons) */
 .ev-row .ev-icon { display: inline-block; width: 24px; height: 24px; vertical-align: -6px; margin-right: 6px; }
 .ev-row .ev-icon svg { width: 24px; height: 24px; display: block; }
+
+/* =====================================================================
+   DESIGN SYSTEM — type scale (1.25), 8-pt grid, colour blocking, full-bleed hero,
+   cinematic + ambient light, layered glass, parallax 3D object, visual hierarchy
+   ===================================================================== */
+:root {
+  /* 8-pt grid (4 for hairline details) */
+  --s-1: 4px; --s-2: 8px; --s-3: 16px; --s-4: 24px; --s-5: 32px; --s-6: 48px; --s-7: 64px;
+  /* type scale, ratio 1.25 from 16px */
+  --t-xs: 12px; --t-sm: 14px; --t-md: 16px; --t-lg: 20px; --t-xl: 25px; --t-2xl: 31px; --t-3xl: 39px; --t-4xl: 49px; --t-5xl: 61px;
+  --lh-tight: 1.05; --lh-snug: 1.25; --lh-body: 1.5;
+  /* layered glass */
+  --glass-1: inset 0 1px 0 rgba(255, 255, 255, .65), inset 0 0 0 1px rgba(255, 255, 255, .25);
+  --depth-1: 0 1px 2px rgba(14, 26, 51, .06), 0 8px 24px rgba(14, 26, 51, .08), 0 24px 48px rgba(14, 26, 51, .06);
+}
+:root[data-theme="dark"] {
+  --glass-1: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 0 1px rgba(255, 255, 255, .06);
+  --depth-1: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35), 0 24px 48px rgba(0, 0, 0, .3);
+}
+
+/* ---- hierarchy & type scale ---- */
+body { font-size: var(--t-md); line-height: var(--lh-body); }
+.section-head { font-size: var(--t-xl); line-height: var(--lh-snug); font-weight: 800; letter-spacing: -.025em; margin: var(--s-5) var(--s-1) var(--s-3); }
+.section-head small { font-size: var(--t-sm); font-weight: 600; }
+.sub-head { font-size: var(--t-xs); letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--label-2); margin: var(--s-4) var(--s-1) var(--s-2); }
+.row-kicker { font-size: var(--t-xs); font-weight: 700; letter-spacing: .08em; }
+.row-title { font-size: var(--t-md); font-weight: 650; line-height: var(--lh-snug); }
+.row-sub { font-size: var(--t-sm); line-height: 1.4; }
+.note { font-size: var(--t-xs); line-height: 1.55; margin: var(--s-3) var(--s-1); }
+.card h3 { font-size: var(--t-lg); }
+.lead h2 { font-size: var(--t-2xl); line-height: 1.1; letter-spacing: -.03em; font-weight: 800; }
+@media (min-width: 700px) { .lead h2 { font-size: var(--t-3xl); } .section-head { font-size: var(--t-2xl); } }
+
+/* ---- 8-pt rhythm ---- */
+.page { padding-inline: var(--s-3); }
+.group:has(> .row):not(:has(> :not(.row))) { gap: var(--s-2); }
+.row { padding: var(--s-3); gap: var(--s-3); }
+.strip { padding: var(--s-2) var(--s-3); margin-top: var(--s-2); gap: var(--s-3); }
+.chips { gap: var(--s-2); padding-block: var(--s-2); }
+.dash { gap: var(--s-2); margin-top: var(--s-3); }
+.dash-card { padding: var(--s-3); gap: var(--s-1); }
+.tiles { gap: var(--s-2); }
+
+/* ---- full-bleed hero: colour block, oversized type, cinematic light, 3D object ---- */
+.hero { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--s-3);
+  margin: 0 calc(50% - 50vw) var(--s-3); padding: var(--s-5) max(var(--s-3), calc(50vw - 534px)) var(--s-4);
+  color: #fff; background: linear-gradient(135deg, var(--hb-1), var(--hb-2) 60%, var(--hb-3)); min-height: 200px;
+  border-radius: 0 0 var(--s-5) var(--s-5); box-shadow: 0 24px 48px -24px var(--hb-2); }
+.hero-blue   { --hb-1: #4b8dff; --hb-2: #2559d9; --hb-3: #1a2f8a; }
+.hero-news   { --hb-1: #8d6bff; --hb-2: #5a36d6; --hb-3: #2a1670; }
+.hero-events { --hb-1: #ff6fb0; --hb-2: #d6337f; --hb-3: #6e1347; }
+.hero-pharm  { --hb-1: #3fd47e; --hb-2: #14915a; --hb-3: #0b4a33; }
+.hero-alert  { --hb-1: #ff6b5f; --hb-2: #d92a3a; --hb-3: #6e1020; }
+.hero-sky    { --hb-1: #5ac8ff; --hb-2: #2f7fe0; --hb-3: #16397a; }
+.hero-amber  { --hb-1: #ffc23d; --hb-2: #ee8a12; --hb-3: #8a4205; }
+.hero-teal   { --hb-1: #2fd1bd; --hb-2: #0f8f9a; --hb-3: #08454f; }
+.hero-green  { --hb-1: #8bd84a; --hb-2: #3e9a2b; --hb-3: #1c4a15; }
+.hero-brown  { --hb-1: #e0a363; --hb-2: #a8622a; --hb-3: #4f2a10; }
+.hero-orange { --hb-1: #ffa060; --hb-2: #ea5a20; --hb-3: #7a250b; }
+.hero-violet { --hb-1: #b18cff; --hb-2: #7a4ae6; --hb-3: #33187a; }
+/* cinematic light: spotlight from top-left, a soft beam and a vignette */
+.hero-light { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 90% at 15% 0%, rgba(255, 255, 255, .45), transparent 60%),
+              radial-gradient(50% 70% at 100% 100%, rgba(0, 0, 0, .35), transparent 70%); }
+.hero-beam { position: absolute; z-index: -1; top: -40%; left: 30%; width: 38%; height: 180%; pointer-events: none; transform: rotate(24deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .16), transparent); filter: blur(6px); }
+.hero-copy { position: relative; min-width: 0; }
+.hero .hero-sub { color: rgba(255, 255, 255, .82); font-size: var(--t-xs); letter-spacing: .14em; font-weight: 700; }
+.hero h1 { font-size: clamp(var(--t-3xl), 11vw, var(--t-5xl)); line-height: var(--lh-tight); font-weight: 850; letter-spacing: -.045em; margin-top: var(--s-1);
+  text-shadow: 0 8px 32px rgba(0, 0, 0, .25); overflow-wrap: anywhere; }
+@media (min-width: 700px) { .hero { min-height: 240px; padding-top: var(--s-6); } .hero h1 { font-size: 72px; } }
+/* the object: a lit 3D render with perspective, contact shadow and a slow float */
+.hero-obj { position: relative; width: 112px; height: 112px; margin-bottom: var(--s-2); will-change: transform; }
+.hero-obj-in { display: block; width: 100%; height: 100%; transform: perspective(500px) rotateY(-18deg) rotateX(8deg); animation: hero-float 6s ease-in-out infinite;
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, .35)) drop-shadow(0 0 30px rgba(255, 255, 255, .35)); }
+.hero-obj-in svg.gi { width: 100%; height: 100%; filter: none; }
+.hero-shadow { position: absolute; left: 14%; right: 14%; bottom: -10px; height: 14px; border-radius: 50%; background: rgba(0, 0, 0, .35); filter: blur(8px);
+  animation: hero-shadow 6s ease-in-out infinite; }
+@keyframes hero-float { 50% { transform: perspective(500px) rotateY(-10deg) rotateX(4deg) translateY(-10px); } }
+@keyframes hero-shadow { 50% { transform: scaleX(.8); opacity: .6; } }
+@media (min-width: 700px) { .hero-obj { width: 168px; height: 168px; } }
+@media (prefers-reduced-motion: reduce) { .hero-obj-in, .hero-shadow { animation: none; } }
+
+/* ---- ambient light: the background orbs drift slowly ---- */
+body::before { animation: amb-1 28s ease-in-out infinite alternate; }
+body::after { animation: amb-2 34s ease-in-out infinite alternate; }
+@keyframes amb-1 { to { transform: translate(-80px, 120px) scale(1.15); } }
+@keyframes amb-2 { to { transform: translate(120px, -80px) scale(.9); } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none; } }
+
+/* ---- layered glass on every surface ---- */
+.group:has(> .row):not(:has(> :not(.row))) > .row, .card, .lead, .dash-card, .strip, .tile, .ev-box, .wx-hero, .glass, .fuel-card, .call-tile:not(.main),
+.stat, .game-card, .snow-card, .banner, .group:not(:has(> .row)) {
+  box-shadow: var(--glass-1), var(--depth-1); }
+
+/* ---- colour blocking inside pages: section heads carry the section colour ---- */
+.section-head::before { content: ""; display: inline-block; width: 6px; height: .8em; margin-right: var(--s-2); border-radius: 3px; vertical-align: .02em;
+  background: linear-gradient(180deg, var(--hb-1, #4b8dff), var(--hb-2, #2559d9)); }
+/* the section colour classes on <main> only set variables (the hero paints them) */
+main.page[class*="hero-"] { background: none; box-shadow: none; border-radius: 0; color: inherit; min-height: 0; padding-top: 0; display: block; overflow: visible; margin: 0 auto; }
+.hero h1 { font-size: clamp(34px, 10vw, var(--t-5xl)); overflow-wrap: normal; word-break: normal; hyphens: manual; }
+@media (min-width: 700px) { .hero h1 { font-size: 72px; } }
