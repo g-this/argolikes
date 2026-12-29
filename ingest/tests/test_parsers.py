@@ -1094,13 +1094,13 @@ class PoliceNews(unittest.TestCase):
 
 
 class QuakeListTest(unittest.TestCase):
-    def test_nearby_small_and_far_strong_quakes_are_listed(self):
+    def test_quakes_up_to_200_km_are_listed(self):
         from quakes import listed
-        self.assertTrue(listed(2.5, 87))      # small, near
-        self.assertFalse(listed(2.7, 159))    # small, far
-        self.assertTrue(listed(3.6, 250))     # Crete-distance, 3.5+ (as on asfales.gr)
-        self.assertFalse(listed(3.4, 250))
-        self.assertFalse(listed(4.0, 450))    # outside Greece's reach
+        self.assertTrue(listed(2.5, 87))
+        self.assertTrue(listed(2.7, 159))     # was left out at 150 km
+        self.assertTrue(listed(2.5, 200))
+        self.assertFalse(listed(3.6, 250))    # Crete: not felt here
+        self.assertFalse(listed(2.4, 50))
 
 
 class MountainsReported(unittest.TestCase):
