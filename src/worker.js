@@ -495,15 +495,18 @@ function beachRow(b, season) {
     w.wind_bft != null && `🌬️ ${w.wind_bft} Bf ${WIND_DIR[Math.round((w.wind_dir || 0) / 45) % 8]}`,
     w.air != null && `${weatherOf(w.code, w.is_day ?? 1)[1]} ${r0(w.air)}°`,
   ].filter(Boolean).join(" · ") : "";
-  const extras = [...(info.facilities || []).filter((f) => /WC|Ντους|Ναυαγοσ/i.test(f)), info.shade && /Ομπρ|Δέντρ/i.test(info.shade) ? "Σκιά" : "", info.amea ? "♿ ΑμεΑ" : ""]
-    .filter(Boolean).join(" · ");
+  // Facilities as pictures (the word stays as tooltip and for screen readers).
+  const fac = (emoji, label) => `<span class="fac" title="${label}" role="img" aria-label="${label}">${emoji}</span>`;
+  const has = (re) => (info.facilities || []).some((f) => re.test(f));
+  const extras = [has(/WC/i) && fac("🚻", "WC"), has(/Ντους/i) && fac("🚿", "Ντους"), has(/Ναυαγοσ/i) && fac("🛟", "Ναυαγοσώστης"),
+    info.shade && /Ομπρ|Δέντρ/i.test(info.shade) && fac("⛱", "Σκιά"), info.amea && fac("♿", "Πρόσβαση ΑμεΑ")].filter(Boolean).join("");
   return `<a class="row row-link" id="${esc(b.code)}" href="/paralies/${esc(b.code)}">
     <span class="row-main">
       ${kicker ? `<span class="row-kicker">${esc(kicker)}</span>` : ""}
       <span class="row-title">${esc(b.name)}${b.blue_flag ? ` <span class="pill c-blue">Γαλάζια Σημαία</span>` : ""}</span>
       <span class="row-sub${last && !last.ok ? " warn" : ""}">${esc(water)}</span>
       ${wx ? `<span class="row-sub">${esc(wx)}</span>` : ""}
-      ${extras ? `<span class="row-sub muted">${esc(extras)}</span>` : ""}
+      ${extras ? `<span class="facs">${extras}</span>` : ""}
     </span>
     <span class="chev">›</span>
   </a>`;
@@ -2861,7 +2864,7 @@ function chips(active, munis = MUNICIPALITIES) {
 function pill(a) {
   const color = CAT_COLOR[a.category] || "gray";
   const slug = CAT_SLUG[a.category];
-  const label = esc(a.category || "Νέα");
+  const label = `${CAT_ICON[a.category] ? `${CAT_ICON[a.category]} ` : ""}${esc(a.category || "Νέα")}`;
   return slug ? `<a class="pill c-${color}" href="/kat/${slug}">${label}</a>` : `<span class="pill c-${color}">${label}</span>`;
 }
 
@@ -3181,7 +3184,7 @@ function outageStrip(n) {
 
 function powerRow(o) {
   const mun = MUN_BY_SLUG[o.municipality];
-  return `<div class="row"><span class="row-main">
+  return `<div class="row"><span class="row-icon">⚡</span><span class="row-main">
     <span class="row-kicker">${esc(mun ? mun.short : o.muni_label)} · ${esc(o.starts_at)} – ${esc(o.ends_at.split(" ").pop())}</span>
     <span class="row-title">${esc(o.area)}</span>
     ${o.reason ? `<span class="row-sub">${esc(o.reason)}</span>` : ""}
@@ -3202,7 +3205,8 @@ function outageBar(start, end) {
 }
 
 function noticeRow(a) {
-  return `<div class="row"><span class="row-main">
+  const water = /νερ|ύδρευ|υδροδ|ΔΕΥΑ|ΔΕΥΑ/i.test(`${a.title} ${a.source_name}`);
+  return `<div class="row"><span class="row-icon">${water ? "💧" : "⚡"}</span><span class="row-main">
     <span class="row-kicker">${esc(a.place || MUN_BY_SLUG[a.municipality]?.short || "Αργολίδα")} · ${esc(timeAgo(a.published_at))}</span>
     <a class="row-title story-link" href="${storyHref(a)}"${linkAttrs(a)}>${esc(a.title)}</a>
     <span class="row-sub">${esc(abstract(a.summary))}</span>
