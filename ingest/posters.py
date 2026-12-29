@@ -33,7 +33,7 @@ def queries(title: str) -> list[str]:
 def pick(results: list, year: int):
     """The best result with a poster: released within two years if there is one, else the first."""
     with_poster = [r for r in results if r.get("poster_path")]
-    recent = [r for r in with_poster if (r.get("release_date") or "0")[:4].isdigit() and int(r["release_date"][:4]) >= year - 2]
+    recent = [r for r in with_poster if (r.get("release_date") or "")[:4].isdigit() and int(r["release_date"][:4]) >= year - 2]
     return (recent or with_poster or [None])[0]
 
 
