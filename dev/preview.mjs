@@ -146,6 +146,10 @@ const dayIso = (n) => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 
  [215, "aefestival", "Αντιγόνη", "theatre", "Αρχαίο Θέατρο Επιδαύρου", ["21:00"]]]
   .forEach(([d, v, t, k, i, times]) => times.forEach((tm) => sh.run(v, t, k, i, dayIso(d), tm, iso(0))));
 sqlite.prepare("INSERT INTO show_images VALUES (?,?,?,?)").run("cine-nafplio", "Άγρια Νύχτα 2", "https://invalid.example/poster.jpg", iso(0)); // fails to load: designed poster stays
+// preview only: two events today, for the timeline
+{ const t = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens" }).format(new Date());
+  ["Παιδικό εργαστήρι στη βιβλιοθήκη", "Χορωδία στην πλατεία Συντάγματος"].forEach((title, k) =>
+    ins.run(`today${k}xxxxxxxxx`, `https://example.org/t${k}`, "sample", "παράδειγμα", iso(1), iso(0), title, "Δοκιμαστική εκδήλωση.", "Εκδηλώσεις", "nafplieon", "Ναύπλιο", t)); }
 const qk = sqlite.prepare("INSERT INTO quakes VALUES (?,?,?,?,?,?,?)");
 [["q1", 0.5, 4.6, 10, 31, "Σεισμός 4,6 — 31 χλμ. νοτιοανατολικά του Κρανιδίου"],
  ["q2", 20, 2.8, 8, 64, "Σεισμός 2,8 — 64 χλμ. βόρεια του Άργους"],
