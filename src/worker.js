@@ -144,6 +144,7 @@ async function handle(request, env) {
   const path = url.pathname.replace(/\/+$/, "") || "/";
   BEACON = env.CF_BEACON_TOKEN || "";
   try {
+    if (path === "/img") return await imgProxy(url);
     if (path === "/api/next-bus") return await nextBusApi(env.DB, url);
     if (path.startsWith("/api/")) return await api(request, env, path);
     if (path === "/") return html(await homePage(env.DB));
@@ -323,7 +324,7 @@ async function excursionsPage(db) {
   const row = (e) => {
     const link = e.href || e.url;
     const ph = photoOf[e.name];
-    return `<div class="row trip-row">${ph ? `<figure class="trip-photo"><img src="${safeUrl(ph.url)}" alt="${esc(e.name)}" loading="lazy" ${IMG_RETRY}>${credit(ph)}</figure>` : ""}<span class="row-main">
+    return `<div class="row trip-row">${ph ? `<figure class="trip-photo"><img src="${esc(photoSrc(ph.url))}" alt="${esc(e.name)}" loading="lazy" ${IMG_RETRY}>${credit(ph)}</figure>` : ""}<span class="row-main">
       <span class="row-kicker">${esc(e.place)}</span>
       <span class="row-title">${esc(e.name)}</span>
       <span class="row-sub">${esc(e.text)}</span>
@@ -335,16 +336,23 @@ async function excursionsPage(db) {
     const list = EXCURSIONS.filter((e) => e.season === season);
     return list.length ? `<h2 class="section-head">${heads[season]}</h2><div class="group">${list.map(row).join("")}</div>` : "";
   }).join("");
+  const feature = EXCURSIONS.find((e) => e.season === order[0] && photoOf[e.name]);
   const free = freeEntry(today), next = nextFreeEntry(addDays(today, 1));
   const fmt = (iso) => iso.split("-").reverse().slice(0, 2).join("/");
   const body = `
-    <p class="banner">Ιδέες για εκδρομές στην Πελοπόννησο, και με παιδιά. Πριν πάτε, επιβεβαιώστε ωράριο και πρόσβαση.</p>
+    ${feature ? `<a class="trip-hero" href="${feature.href ? esc(feature.href) : safeUrl(feature.url || "#")}"${feature.href ? "" : ' rel="noopener" target="_blank"'}>
+      <img src="${esc(photoSrc(photoOf[feature.name].url))}" alt="${esc(feature.name)}" ${IMG_RETRY}>
+      <span class="trip-hero-txt"><small>${esc(heads[order[0]].replace(/^\S+\s/, ""))} · ${esc(feature.place)}</small><b>${esc(feature.name)}</b><span>${esc(feature.text)}</span></span></a>
+    <p class="note">${credit(photoOf[feature.name])}</p>` : ""}
+    <p class="note">Ιδέες για εκδρομές στην Πελοπόννησο, και με παιδιά. Πριν πάτε, επιβεβαιώστε ωράριο και πρόσβαση.</p>
     ${sections}
     <h2 class="section-head" id="mouseia">🏛️ Μουσεία &amp; αρχαιολογικοί χώροι Αργολίδας</h2>
-    <p class="banner ${free ? "ok" : ""}">${free ? "<b>Σήμερα η είσοδος είναι ελεύθερη</b> στους κρατικούς αρχαιολογικούς χώρους και μουσεία."
-      : `Επόμενη ημέρα ελεύθερης εισόδου: <b>${next ? `${DAYS[new Date(next + "T12:00:00Z").getUTCDay()]} ${fmt(next)}` : "—"}</b>.`}</p>
+    <div class="sec-hero ${free ? "cb-hunt" : "cb-museum"}"><span class="sec-hero-icon">🏛️</span>
+      <span class="sec-hero-txt"><small>Ελεύθερη είσοδος σε μουσεία &amp; αρχαιολογικούς χώρους</small>
+        ${free ? `<b>Σήμερα, δωρεάν</b><span>Σε όλους τους κρατικούς χώρους και μουσεία</span>`
+          : `<b>${next ? `${DAYS[new Date(next + "T12:00:00Z").getUTCDay()]} ${fmt(next)}` : "—"}</b><span>Η επόμενη ημέρα με δωρεάν είσοδο</span>`}</span></div>
     <div class="trip-rail">${SITES.map((x) => { const ph = photoOf[x.name];
-      return `<a class="trip-card" href="${SITES_URL}" rel="noopener" target="_blank"><span class="trip-none" aria-hidden="true">🏛️</span>${ph ? `<img src="${safeUrl(ph.url)}" alt="${esc(x.name)}" loading="lazy" ${IMG_RETRY}>` : ""}
+      return `<a class="trip-card" href="${SITES_URL}" rel="noopener" target="_blank"><span class="trip-none" aria-hidden="true">🏛️</span>${ph ? `<img src="${esc(photoSrc(ph.url))}" alt="${esc(x.name)}" loading="lazy" ${IMG_RETRY}>` : ""}
       <span class="trip-label"><b>${esc(x.name)}</b><small>${esc(x.place)}</small></span></a>`; }).join("")}</div>
     ${SITES.some((x) => photoOf[x.name]) ? `<p class="note">Φωτογραφίες: ${SITES.filter((x) => photoOf[x.name]).map((x) => credit(photoOf[x.name])).join(" · ")} (Wikimedia Commons).</p>` : ""}
     <p class="note">Ελεύθερη είσοδος: 1η και 3η Κυριακή Νοεμβρίου–Μαρτίου, 6/3, 25/3, 18/4, 18/5, 28/10 και το τελευταίο
@@ -2069,7 +2077,7 @@ async function ruralPage(db) {
       const when = `${dm(g.from)} – ${dm(g.to)}${g.days === "wss" ? " · Τετ, Σάβ, Κυρ" : ""}`;
       const ph = photoOf[g.name];
       return `<div class="game-card${ok ? " ok" : ""}">
-        <span class="game-photo"><span class="strip-icon">🌾</span>${ph ? `<img src="${safeUrl(ph.url)}" alt="${esc(g.name)}" loading="lazy" ${IMG_RETRY}>` : ""}
+        <span class="game-photo"><span class="strip-icon">🌾</span>${ph ? `<img src="${esc(photoSrc(ph.url))}" alt="${esc(g.name)}" loading="lazy" ${IMG_RETRY}>` : ""}
           <b class="game-badge">${ok ? "Σήμερα ναι" : inSeason ? "Όχι σήμερα" : "Εκτός περιόδου"}</b></span>
         <span class="game-body"><b>${esc(g.name)}</b><small>${esc(when)}</small>
           ${g.limit ? `<small>Έως ${esc(g.limit)} ανά έξοδο</small>` : ""}${g.note ? `<small class="game-note">${esc(g.note)}</small>` : ""}
@@ -3581,6 +3589,33 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
+// Commons photos through our own origin, cached at the edge for a month: Wikimedia throttles bursts of
+// thumbnails from one visitor (half the hunting and excursion photos failed), and the edge asks it once.
+function imgTarget(u) {
+  try {
+    const x = new URL(u);
+    return x.protocol === "https:" && ["upload.wikimedia.org", "thumb.wikimedia.org"].includes(x.hostname)
+      && x.pathname.startsWith("/wikipedia/commons/") ? x.href : null;
+  } catch { return null; }
+}
+const photoSrc = (u) => imgTarget(u) ? `/img?u=${encodeURIComponent(imgTarget(u))}` : u;
+
+async function imgProxy(url) {
+  const target = imgTarget(url.searchParams.get("u") || "");
+  if (!target) return new Response("Not allowed", { status: 400 });
+  const cache = caches.default, key = new Request(url.toString());
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const r = await fetch(target, { headers: { "User-Agent": "argolikes.gr/1.0 (https://argolikes.gr; info@argolikes.gr)" },
+    cf: { cacheTtl: 2592000, cacheEverything: true } });
+  const type = r.headers.get("content-type") || "";
+  if (!r.ok || !type.startsWith("image/")) return new Response("Unavailable", { status: 502, headers: { "cache-control": "no-store" } });
+  const out = new Response(r.body, { headers: { "content-type": type, "cache-control": "public, max-age=2592000, immutable",
+    "x-content-type-options": "nosniff" } });
+  await cache.put(key, out.clone());
+  return out;
+}
+
 // hotlinked photos: retry once (Wikimedia throttles bursts of thumbnails), then remove so the icon behind shows
 const IMG_RETRY = `onerror="if(!this.dataset.r){this.dataset.r=1;this.src+=(this.src.includes('?')?'&amp;':'?')+'r=1'}else{this.remove()}"`;
 function safeUrl(u) {
@@ -3620,4 +3655,4 @@ function fmtPhone(p) {
   return /^\d{10}$/.test(p || "") ? `${p.slice(0, 5)} ${p.slice(5)}` : p;
 }
 
-export const _test = { longDate, timeAgo, esc, safeUrl, weatherOf, todayAthens };
+export const _test = { longDate, timeAgo, esc, safeUrl, weatherOf, todayAthens, imgTarget, photoSrc };

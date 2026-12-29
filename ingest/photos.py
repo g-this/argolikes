@@ -50,6 +50,12 @@ PLACES = {
     "Τρυγόνι": "European turtle dove",
     "Ψαρόνι, καρακάξα, κάργια, κουρούνα": "Common starling",
 }
+# Places whose article has no photo on Commons, or only a map: a Commons file chosen by hand.
+FILES = {
+    "Χιονοδρομικό Καλαβρύτων": "Kalavryta ski resort panoramic.JPG",
+    "Σπήλαιο των Λιμνών": "Σπήλαιο Λιμνών.jpg",
+    "Λίμνη Δασίου & Τρίκαλα Κορινθίας": "Plateau Dasiou, Flambouritsa and Mikri Kyllini, Kyll470.jpg",
+}
 SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 
@@ -57,6 +63,14 @@ COMMONS = "https://commons.wikimedia.org/w/api.php"
 def commons_file(url: str):
     m = re.search(r"/wikipedia/commons/(?:thumb/)?[0-9a-f]/[0-9a-f]{2}/([^/?#]+)", url or "")
     return unquote(m.group(1)) if m else None
+
+
+def pick_file(name: str, summary: dict):
+    """The Commons file to show: the hand-picked one, else the article's lead image unless it is a map or drawing (SVG)."""
+    if name in FILES:
+        return FILES[name]
+    file = commons_file((summary.get("originalimage") or {}).get("source", ""))
+    return None if not file or file.lower().endswith(".svg") else file
 
 
 def credit(meta: dict):
@@ -73,12 +87,13 @@ def _get(url, **params):
 def run(db) -> int:
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    fresh = {r["name"] for r in db.query("SELECT name FROM photos WHERE fetched_at >= ?", [week_ago])}
+    # an SVG (a map) stored before pick_file() existed is not fresh, so it gets replaced
+    fresh = {r["name"] for r in db.query("SELECT name FROM photos WHERE fetched_at >= ? AND url NOT LIKE '%.svg%'", [week_ago])}
     done = 0
     for name, article in [(n, a) for n, a in PLACES.items() if n not in fresh]:
         try:
-            summary = _get(SUMMARY + quote(article.replace(" ", "_")))
-            file = commons_file((summary.get("originalimage") or {}).get("source", ""))
+            summary = {} if name in FILES else _get(SUMMARY + quote(article.replace(" ", "_")))
+            file = pick_file(name, summary)
             if not file:
                 print(f"[photos] {name}: no Commons image")
                 continue
