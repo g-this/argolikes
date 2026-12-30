@@ -21,6 +21,8 @@ PLACES = {
     "Χιονοδρομικό Μαινάλου": "Mainalo",
     "Δημητσάνα & Μουσείο Υδροκίνησης": "Dimitsana",
     "Λίμνη Δασίου & Τρίκαλα Κορινθίας": "Trikala, Corinthia",
+    "Φάρμα Άμπελος Βοχαϊκού": "",  # FILES gives the (illustrative) photo
+    "Railbiking: ποδήλατο στις ράγες": "",
     "Διώρυγα της Κορίνθου": "Corinth Canal",
     "Μέγα Σπήλαιο & Αγία Λαύρα": "Mega Spilaio",
     "Στεμνίτσα": "Stemnitsa",
@@ -55,6 +57,9 @@ FILES = {
     "Χιονοδρομικό Καλαβρύτων": "Kalavryta ski resort panoramic.JPG",
     "Σπήλαιο των Λιμνών": "Σπήλαιο Λιμνών.jpg",
     "Λίμνη Δασίου & Τρίκαλα Κορινθίας": "Plateau Dasiou, Flambouritsa and Mikri Kyllini, Kyll470.jpg",
+    # no free photo of the place itself: an illustrative one, marked so on the site (outdoors.js illustrative: true)
+    "Φάρμα Άμπελος Βοχαϊκού": "Goats at the petting zoo (18590450903).jpg",
+    "Railbiking: ποδήλατο στις ράγες": "Draisines in Broby, 2009-09-02.jpg",
 }
 SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
