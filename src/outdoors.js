@@ -111,12 +111,12 @@ export const EXCURSIONS = [
   {
     name: "Φάρμα Άμπελος Βοχαϊκού", place: "Κορινθία", season: "all", tags: ["👨‍👩‍👧 Με παιδιά"],
     text: "Φάρμα με διασωθέντα ζώα που γνωρίζουν τα παιδιά, παιδική χαρά, φουσκωτά και χώρος για μπάλα. Ανοιχτή κάθε Σαββατοκύριακο· τις γιορτές στολίζεται.",
-    url: "https://ampelosvochaikou.gr/", phone: "6936721917", illustrative: true,
+    url: "https://ampelosvochaikou.gr/", phone: "6936721917",
   },
   {
     name: "Railbiking: ποδήλατο στις ράγες", place: "Κακιά Σκάλα, Μέγαρα (στον δρόμο για Κόρινθο)", season: "all", tags: ["👨‍👩‍👧 Με παιδιά", "🚲 Δράση"],
     text: "Ποδηλατοδρεζίνες πάνω στην παλιά γραμμή του τρένου για την Πελοπόννησο, με θέα στον Σαρωνικό. Η βόλτα κρατά 2–2,5 ώρες, για παιδιά από 8 ετών, με οικογενειακές τιμές.",
-    url: "https://railbikingingreece.com/", illustrative: true,
+    url: "https://www.unlimited-adrenaline.gr/railbiking-in-greece/p/en/575", illustrative: true,
   },
   {
     name: "Διώρυγα της Κορίνθου", place: "Ισθμός, Κορινθία", season: "all", tags: ["🚲 Δράση"],

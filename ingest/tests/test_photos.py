@@ -47,3 +47,12 @@ class PickFileTest(unittest.TestCase):
     def test_every_chosen_file_is_for_a_place_on_the_site(self):
         for name in photos.FILES:
             self.assertIn(name, photos.PLACES)
+
+
+class SitePhotoTest(unittest.TestCase):
+    def test_the_farm_uses_its_own_site_photo_with_credit(self):
+        url, page, artist = photos.SITE_PHOTOS["Φάρμα Άμπελος Βοχαϊκού"]
+        self.assertTrue(url.startswith("https://ampelosvochaikou.gr/"))
+        self.assertEqual(page, "https://ampelosvochaikou.gr/")
+        self.assertEqual(artist, "ampelosvochaikou.gr")
+        self.assertNotIn("Φάρμα Άμπελος Βοχαϊκού", photos.FILES)
