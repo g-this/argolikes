@@ -316,7 +316,7 @@ async function excursionsPage(db) {
   const today = todayAthens();
   const { results: photoRows } = await db.prepare("SELECT * FROM photos").all();
   const photoOf = Object.fromEntries(photoRows.map((p) => [p.name, p]));
-  const credit = (p) => `<a class="photo-credit" href="${safeUrl(p.page)}" rel="noopener">Φωτ.: ${esc(p.artist)}${p.license ? ` · ${esc(p.license)}` : ""}</a>`;
+  const credit = (p, e) => `<a class="photo-credit" href="${safeUrl(p.page)}" rel="noopener">${e?.illustrative ? "Ενδεικτική φωτ." : "Φωτ."}: ${esc(p.artist)}${p.license ? ` · ${esc(p.license)}` : ""}</a>`;
   const month = Number(today.slice(5, 7));
   const now = month >= 11 || month <= 3 ? "winter" : month >= 6 && month <= 9 ? "summer" : null;
   const order = now === "winter" ? ["winter", "all", "summer"] : now === "summer" ? ["summer", "all", "winter"] : ["all", "winter", "summer"];
@@ -324,13 +324,14 @@ async function excursionsPage(db) {
   const row = (e) => {
     const link = e.href || e.url;
     const ph = photoOf[e.name];
-    return `<div class="row trip-row">${ph ? `<figure class="trip-photo"><img src="${esc(photoSrc(ph.url))}" alt="${esc(e.name)}" loading="lazy" ${IMG_RETRY}>${credit(ph)}</figure>` : ""}<span class="row-main">
+    return `<div class="row trip-row">${ph ? `<figure class="trip-photo"><img src="${esc(photoSrc(ph.url))}" alt="${esc(e.name)}" loading="lazy" ${IMG_RETRY}>${credit(ph, e)}</figure>` : ""}<span class="row-main">
       <span class="row-kicker">${esc(e.place)}</span>
       <span class="row-title">${esc(e.name)}</span>
       <span class="row-sub">${esc(e.text)}</span>
-      <span class="row-sub muted">${e.tags.map(esc).join(" · ")}</span>
-      ${link ? `<a class="row-action" href="${e.href ? esc(e.href) : safeUrl(e.url)}"${e.href ? "" : ' rel="noopener" target="_blank"'}>${e.href ? "Δείτε ›" : "Περισσότερα ↗"}</a>` : ""}
-    </span>${e.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(e.phone)}" aria-label="Κλήση ${esc(e.name)}">${ICON.phone}</a></span>` : ""}</div>`;
+      <span class="trip-foot"><span class="row-sub muted">${e.tags.map(esc).join(" · ")}</span>
+        ${link ? `<a class="row-action" href="${e.href ? esc(e.href) : safeUrl(e.url)}"${e.href ? "" : ' rel="noopener" target="_blank"'}>${e.href ? "Δείτε ›" : "Περισσότερα ↗"}</a>` : ""}
+        ${e.phone ? `<a class="row-action call" href="tel:${esc(e.phone)}" aria-label="Κλήση ${esc(e.name)}">${ICON.phone}Κλήση</a>` : ""}</span>
+    </span></div>`;
   };
   const sections = order.map((season) => {
     const list = EXCURSIONS.filter((e) => e.season === season);
@@ -343,7 +344,7 @@ async function excursionsPage(db) {
     ${feature ? `<a class="trip-hero" href="${feature.href ? esc(feature.href) : safeUrl(feature.url || "#")}"${feature.href ? "" : ' rel="noopener" target="_blank"'}>
       <img src="${esc(photoSrc(photoOf[feature.name].url))}" alt="${esc(feature.name)}" ${IMG_RETRY}>
       <span class="trip-hero-txt"><small>${esc(heads[order[0]].replace(/^\S+\s/, ""))} · ${esc(feature.place)}</small><b>${esc(feature.name)}</b><span>${esc(feature.text)}</span></span></a>
-    <p class="note">${credit(photoOf[feature.name])}</p>` : ""}
+    <p class="note">${credit(photoOf[feature.name], feature)}</p>` : ""}
     <p class="note">Ιδέες για εκδρομές στην Πελοπόννησο, και με παιδιά. Πριν πάτε, επιβεβαιώστε ωράριο και πρόσβαση.</p>
     ${sections}
     <h2 class="section-head" id="mouseia">🏛️ Μουσεία &amp; αρχαιολογικοί χώροι Αργολίδας</h2>

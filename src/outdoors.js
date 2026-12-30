@@ -116,7 +116,7 @@ export const EXCURSIONS = [
   {
     name: "Railbiking: ποδήλατο στις ράγες", place: "Κακιά Σκάλα, Μέγαρα (στον δρόμο για Κόρινθο)", season: "all", tags: ["👨‍👩‍👧 Με παιδιά", "🚲 Δράση"],
     text: "Ποδηλατοδρεζίνες πάνω στην παλιά γραμμή του τρένου για την Πελοπόννησο, με θέα στον Σαρωνικό. Η βόλτα κρατά 2–2,5 ώρες, για παιδιά από 8 ετών, με οικογενειακές τιμές.",
-    url: "https://railbikingingreece.com/",
+    url: "https://www.unlimited-adrenaline.gr/railbiking-in-greece/p/en/575", illustrative: true,
   },
   {
     name: "Διώρυγα της Κορίνθου", place: "Ισθμός, Κορινθία", season: "all", tags: ["🚲 Δράση"],

@@ -21,6 +21,8 @@ PLACES = {
     "Χιονοδρομικό Μαινάλου": "Mainalo",
     "Δημητσάνα & Μουσείο Υδροκίνησης": "Dimitsana",
     "Λίμνη Δασίου & Τρίκαλα Κορινθίας": "Trikala, Corinthia",
+    "Φάρμα Άμπελος Βοχαϊκού": "",  # FILES gives the (illustrative) photo
+    "Railbiking: ποδήλατο στις ράγες": "",
     "Διώρυγα της Κορίνθου": "Corinth Canal",
     "Μέγα Σπήλαιο & Αγία Λαύρα": "Mega Spilaio",
     "Στεμνίτσα": "Stemnitsa",
@@ -55,6 +57,13 @@ FILES = {
     "Χιονοδρομικό Καλαβρύτων": "Kalavryta ski resort panoramic.JPG",
     "Σπήλαιο των Λιμνών": "Σπήλαιο Λιμνών.jpg",
     "Λίμνη Δασίου & Τρίκαλα Κορινθίας": "Plateau Dasiou, Flambouritsa and Mikri Kyllini, Kyll470.jpg",
+    # no photo of the place itself we may use: an illustrative one, marked so on the site (outdoors.js illustrative: true)
+    "Railbiking: ποδήλατο στις ράγες": "Draisines in Broby, 2009-09-02.jpg",
+}
+# The place's own photo from its own site (shown from there, credited and linked, like the venues' posters).
+SITE_PHOTOS = {
+    "Φάρμα Άμπελος Βοχαϊκού": ("https://ampelosvochaikou.gr/wp-content/uploads/2024/05/ampelos_gnoriste_2.jpg",
+                                "https://ampelosvochaikou.gr/", "ampelosvochaikou.gr"),
 }
 SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
@@ -91,6 +100,13 @@ def run(db) -> int:
     fresh = {r["name"] for r in db.query("SELECT name FROM photos WHERE fetched_at >= ? AND url NOT LIKE '%.svg%'", [week_ago])}
     done = 0
     for name, article in [(n, a) for n, a in PLACES.items() if n not in fresh]:
+        if name in SITE_PHOTOS:
+            url, page, artist = SITE_PHOTOS[name]
+            db.query("INSERT INTO photos (name, url, page, artist, license, fetched_at) VALUES (?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET "
+                     "url=excluded.url, page=excluded.page, artist=excluded.artist, license=excluded.license, fetched_at=excluded.fetched_at",
+                     [name, url, page, artist, "", now])
+            done += 1
+            continue
         try:
             summary = {} if name in FILES else _get(SUMMARY + quote(article.replace(" ", "_")))
             file = pick_file(name, summary)

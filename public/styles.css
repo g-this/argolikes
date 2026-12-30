@@ -1599,3 +1599,11 @@ h1, h2, .section-head { text-wrap: balance; }
 .trip-hero-txt span { font-size: 14px; opacity: .92; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sec-hero.cb-museum { background: linear-gradient(150deg, #c08a3e, #6e4a17); --sh: #6e4a17; }
 @media (max-width: 480px) { .trip-hero { height: 210px; } .trip-hero-txt b { font-size: 22px; } }
+
+/* excursion cards: tags, link and call on one line; a wider, shorter photo */
+.trip-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; }
+.trip-foot .row-sub { flex: 1 1 auto; margin: 0; }
+.trip-foot .row-action { padding-inline: 10px; margin: 0; }
+.trip-foot .row-action.call { gap: 6px; border-radius: 16px; background: #0e8a4f; color: #fff; text-decoration: none; font-weight: 700; }
+.trip-foot .row-action.call svg { width: 16px; height: 16px; }
+.trip-photo img { aspect-ratio: 2 / 1; height: auto; object-fit: cover; }
