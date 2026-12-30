@@ -601,7 +601,8 @@ async function beachesPage(db, dimos, filter) {
   const rows = results.filter((b) => (!mun || b.municipality === mun.slug) && (!blueOnly || b.blue_flag));
   const groups = MUNICIPALITIES.map((m) => [m, rows.filter((b) => b.municipality === m.slug)])
     .filter(([, list]) => list.length)
-    .map(([m, list]) => `<h2 class="section-head">${esc(m.name)}</h2><div class="group">${list.map((b) => beachRow(b, season)).join("")}</div>`)
+    .map(([m, list]) => `<h2 class="section-head">${esc(m.name)}</h2><div class="group">${list.slice(0, 4).map((b) => beachRow(b, season)).join("")}</div>
+      ${list.length > 4 ? `<details class="more"><summary>Δείτε άλλες ${list.length - 4} παραλίες</summary><div class="group">${list.slice(4).map((b) => beachRow(b, season)).join("")}</div></details>` : ""}`)
     .join("") || `<p class="empty">Δεν υπάρχουν ακόμη στοιχεία.</p>`;
   const flags = results.filter((b) => b.blue_flag).length;
   const lastDate = results.map((b) => (safeJson(b.samples) || [])[0]?.date).filter(Boolean).sort().pop();
@@ -1516,7 +1517,7 @@ async function guidePage(db, params) {
         ${b.address ? `<a class="row-action" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.name}, ${b.address}`)}" data-biz="${b.id}:map" rel="noopener" target="_blank">Χάρτης ↗</a>` : ""}
       </span>
       ${b.phone ? `<span class="actions"><a class="icon-btn green" href="tel:${esc(b.phone)}" data-biz="${b.id}:tel" aria-label="Κλήση">${ICON.phone}</a></span>` : ""}
-    </div>`).join("") : `<p class="row muted">Δεν υπάρχουν ακόμη επιχειρήσεις εδώ.</p>`}</div>
+    </div>`).join("") : `<p class="empty">Δεν υπάρχουν ακόμη επιχειρήσεις εδώ.</p>`}</div>
     <p class="note">Οι καταχωρίσεις είναι επί πληρωμή και ελέγχονται πριν δημοσιευτούν. Τα στοιχεία τα δίνουν οι ίδιες οι επιχειρήσεις.</p>`;
   return layout({ title: "Οδηγός επιχειρήσεων", heading: "Οδηγός επιχειρήσεων", sub: "Τοπικές επιχειρήσεις", body, path: "/odigos", active: "home" });
 }
