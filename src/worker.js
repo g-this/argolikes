@@ -3470,7 +3470,7 @@ function layout({ title, heading = "", sub = "", body, active = null, descriptio
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#eef3fc">
 <script>try{if(!sessionStorage.getItem("splash"))document.documentElement.classList.add("splash")}catch(e){}</script>
-<script>try{if(localStorage.getItem("theme")==="dark"){document.documentElement.dataset.theme="dark";document.querySelector('meta[name=theme-color]').content="#070d1c"}}catch(e){}</script>
+<script>try{if(localStorage.getItem("theme")!=="light"){document.documentElement.dataset.theme="dark";document.querySelector('meta[name=theme-color]').content="#14181e"}}catch(e){document.documentElement.dataset.theme="dark"}</script>
 <title>${esc(pageTitle)}</title>
 <meta name="description" content="${esc(description)}">
 <meta property="og:title" content="${esc(title || pageTitle)}">
@@ -3488,7 +3488,7 @@ ${head}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=74">
 <script defer src="/festive.js?v=2"></script>
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>
@@ -3518,7 +3518,7 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
     </div>
   </div>
 </header>
-<script>function toggleTheme(){var d=document.documentElement,dark=d.dataset.theme!=="dark";if(dark){d.dataset.theme="dark"}else{delete d.dataset.theme}document.querySelector('meta[name=theme-color]').content=dark?"#070d1c":"#eef3fc";try{localStorage.setItem("theme",dark?"dark":"light")}catch(e){}}</script>
+<script>function toggleTheme(){var d=document.documentElement,dark=d.dataset.theme!=="dark";if(dark){d.dataset.theme="dark"}else{delete d.dataset.theme}document.querySelector('meta[name=theme-color]').content=dark?"#14181e":"#eef3fc";try{localStorage.setItem("theme",dark?"dark":"light")}catch(e){}}</script>
 <main class="page hero-${sectionOf(path)[0]}">
   ${heading ? (() => { const [sec, obj] = sectionOf(path); return `<div class="hero hero-${sec}">
     <span class="hero-light" aria-hidden="true"></span><span class="hero-beam" aria-hidden="true"></span>
