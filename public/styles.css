@@ -1757,3 +1757,35 @@ body.amb::before, body.amb::after { display: none; }
   .alerts .alert-icon { width: 28px; height: 28px; }
   .alerts .alert-title { font-size: 15px; }
 }
+
+/* =====================================================================
+   AMBIENT 2 — header and hero are one colour block in the section colour,
+   its light spills onto the page, and soft light pools drift behind the
+   solid cards (both themes)
+   ===================================================================== */
+body.amb::before, body.amb::after { display: block; }
+body.amb::before { background: color-mix(in srgb, var(--hb-1) 42%, transparent); opacity: .8; }
+body.amb::after { background: color-mix(in srgb, var(--hb-2) 30%, transparent); box-shadow: 900px 300px 0 0 color-mix(in srgb, var(--hb-1) 22%, transparent); }
+:root[data-theme="dark"] body.amb::before { background: color-mix(in srgb, var(--hb-2) 40%, transparent); opacity: .7; }
+:root[data-theme="dark"] body.amb::after { background: color-mix(in srgb, var(--hb-3) 55%, transparent); }
+
+/* header in the section colour, joined to the hero below it */
+body.amb .topbar { background: var(--hb-2); border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.amb .topbar .brand, body.amb .topbar .toplink { color: #fff; }
+body.amb .topbar .brand .wm span { color: #cfe4ff; }
+body.amb .topbar .brand .tag { color: rgba(255, 255, 255, .8); }
+body.amb .topbar .theme-btn { background: rgba(255, 255, 255, .18); color: #fff; border-color: transparent; }
+.hero, .wx-hero { border-radius: 0 0 28px 28px; margin-top: 0;
+  box-shadow: 0 36px 60px -34px color-mix(in srgb, var(--hb-2) 85%, transparent); }
+.hero { background: radial-gradient(120% 90% at 85% 0%, color-mix(in srgb, var(--hb-1) 70%, transparent), transparent 60%),
+  linear-gradient(180deg, var(--hb-2), var(--hb-3)); }
+.wx-hero { background: radial-gradient(120% 80% at 80% 0%, color-mix(in srgb, var(--hb-1) 60%, transparent), transparent 60%),
+  linear-gradient(180deg, var(--hb-2) 0%, #1d62c4 70%, #18468f 100%); }
+/* cards catch the light on their top edge */
+.strip, .ev-box, .card, .dash-card { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hb-1) 18%, transparent), 0 10px 24px -18px color-mix(in srgb, var(--hb-2) 55%, transparent); }
+/* header as a floating pill on the colour block (as in the mockup) */
+body.amb .topbar { padding: 8px 10px 4px; }
+body.amb .topbar-in { padding: 6px 6px 6px 8px; border-radius: 24px; background: rgba(20, 24, 30, .32);
+  border: 1px solid rgba(255, 255, 255, .14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
+body.amb .topbar #festive-badge { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .4); }
+.hero, .wx-hero { border-radius: 0 0 36px 36px; }
