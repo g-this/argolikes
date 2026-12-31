@@ -108,7 +108,7 @@
 
     /* small animated badge next to the logo, stays until END */
     var badge = el('span', {
-      position: 'absolute', top: '-7px', left: '-6px', zIndex: '5', display: 'inline-flex', alignItems: 'center', gap: '2px', padding: '1px 6px',
+      display: 'inline-flex', alignItems: 'center', gap: '2px', margin: '0 0 0 8px', padding: '1px 6px', flex: '0 0 auto',
       font: '800 11px/1.3 system-ui,sans-serif', color: '#0B0B1A', background: 'linear-gradient(180deg,#fff7c2,#ffb800)',
       border: '2px solid #0B0B1A', borderRadius: '999px', whiteSpace: 'nowrap', verticalAlign: 'middle', pointerEvents: 'none'
     });
@@ -117,9 +117,13 @@
     anim(bf, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 5000, iterations: Infinity });
     anim(badge, [{ boxShadow: '0 0 0 0 rgba(255,216,74,.9)' }, { boxShadow: '0 0 0 6px rgba(255,216,74,0)' }], { duration: 1800, iterations: Infinity });
     function place() {
-      if (badge.isConnected) return;
       var a = document.querySelector('.brand-link, a.brand, a.logo');
-      if (a) { if (getComputedStyle(a).position === 'static') a.style.position = 'relative'; a.appendChild(badge); }
+      if (!a || !a.parentNode) return;
+      if (badge.previousSibling !== a) a.parentNode.insertBefore(badge, a.nextSibling);
+      /* show only if it fits in the free gap between the logo text and the next element */
+      var nm = a.querySelector('.brand-name, .wm') || a, nx = badge.nextElementSibling;
+      var free = nx ? nx.getBoundingClientRect().left - nm.getBoundingClientRect().right : 999;
+      badge.style.display = free >= badge.offsetWidth + 14 || badge.style.display === 'none' && free >= 74 ? 'inline-flex' : 'none';
     }
     place(); setInterval(place, 1500);
 
