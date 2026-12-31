@@ -630,6 +630,15 @@ async function beachesPage(db, dimos, filter) {
 }
 
 // ---------- data ----------
+// Festive days (snow + new-year greeting): 20 Dec to 5 Jan, off from 6 Jan. Returns the new year, or null.
+function newYear(today) {
+  const [y, m, d] = today.split("-").map(Number);
+  if (m === 12 && d >= 20) return y + 1;
+  if (m === 1 && d <= 5) return y;
+  return null;
+}
+const SNOW = `<div class="snow" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--x:${(i * 41) % 100}%;--d:${8 + (i * 7) % 9}s;--t:-${(i * 13) % 17}s;--s:${0.5 + ((i * 3) % 5) / 6}"></i>`).join("")}</div>`;
+
 function todayAthens(d = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d); // YYYY-MM-DD
 }
@@ -690,7 +699,8 @@ async function homePage(db) {
   const latest = articles.results.filter((a) => !alertIds.has(a.id) && a.category !== BENEFITS).slice(0, 6);
 
   // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
-  const body = `<h1 class="sr-only">argolikes.gr — η Αργολίδα σήμερα</h1>
+  const ny = newYear(today);
+  const body = `<h1 class="sr-only">argolikes.gr — η Αργολίδα σήμερα</h1>${ny ? `<p class="newyear">Καλή χρονιά ${ny}!</p>` : ""}
     ${WX_DEFS}${weatherHero(common.weather)}
     ${alertBanner(alerts.results, true)}
     ${dashCards(common.pharmacies, outageCount.results[0]?.n || 0, deadlineItems(today, announced.results), today)}
@@ -3491,7 +3501,7 @@ ${head}
 <link rel="stylesheet" href="/styles.css">
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>
-<body class="amb hero-${sectionOf(path)[0]}">${GI_DEFS}
+<body class="amb hero-${sectionOf(path)[0]}">${GI_DEFS}${newYear(todayAthens()) ? SNOW : ""}
 <div id="splash" class="splash-screen" aria-hidden="true" onclick="this.remove()">
   <img src="/favicon.svg" alt="" width="112" height="112">
   <span class="sp-wm">argolikes<span>.gr</span></span>
@@ -3657,4 +3667,4 @@ function fmtPhone(p) {
   return /^\d{10}$/.test(p || "") ? `${p.slice(0, 5)} ${p.slice(5)}` : p;
 }
 
-export const _test = { longDate, timeAgo, esc, safeUrl, weatherOf, todayAthens, imgTarget, photoSrc };
+export const _test = { longDate, timeAgo, esc, safeUrl, weatherOf, todayAthens, imgTarget, photoSrc, newYear };
