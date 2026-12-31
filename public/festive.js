@@ -118,12 +118,13 @@
     anim(badge, [{ boxShadow: '0 0 0 0 rgba(255,216,74,.9)' }, { boxShadow: '0 0 0 6px rgba(255,216,74,0)' }], { duration: 1800, iterations: Infinity });
     function place() {
       var a = document.querySelector('.brand-link, a.brand, a.logo');
-      if (!a || !a.parentNode) return;
-      if (badge.previousSibling !== a) a.parentNode.insertBefore(badge, a.nextSibling);
-      /* show only if it fits in the free gap between the logo text and the next element */
-      var nm = a.querySelector('.brand-name, .wm') || a, nx = badge.nextElementSibling;
-      var free = nx ? nx.getBoundingClientRect().left - nm.getBoundingClientRect().right : 999;
-      badge.style.display = free >= badge.offsetWidth + 14 || badge.style.display === 'none' && free >= 74 ? 'inline-flex' : 'none';
+      if (!a) return;
+      var t = a.querySelector('.brand-text') || a, nm = a.querySelector('.brand-name, .wm') || a;
+      var nx = a.nextElementSibling, room = nx ? nx.getBoundingClientRect().left - nm.getBoundingClientRect().right : 999;
+      /* room beside the name -> next to the logo; otherwise a small row under the name */
+      var side = badge.parentNode === a ? room + badge.offsetWidth >= 90 : room >= 90;
+      var host = side ? a : t;
+      if (badge.parentNode !== host) { host.appendChild(badge); badge.style.margin = side ? '0 0 0 8px' : '3px 0 0'; badge.style.alignSelf = side ? '' : 'flex-start'; badge.style.justifySelf = side ? '' : 'start'; }
     }
     place(); setInterval(place, 1500);
 
