@@ -1752,7 +1752,7 @@ body.amb::before, body.amb::after { display: none; }
   .strip { min-height: 44px; padding: 6px 12px; margin-top: 6px; border-radius: 18px; }
   .section-head { font-size: 20px; margin: 16px 4px 8px; }
   .ev-box { border-radius: 20px; }
-  .dash-cap .dash-mins { font-size: 22px; }
+  #dash-bus .dash-cap .dash-mins { font-size: 22px; }
   .alerts .alert { padding: 8px 12px; gap: 10px; }
   .alerts .alert-icon { width: 28px; height: 28px; }
   .alerts .alert-title { font-size: 15px; }
