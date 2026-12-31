@@ -44,27 +44,40 @@
   document.addEventListener('visibilitychange', function () { document.hidden ? stop() : run(); });
 
   try { if (sessionStorage.getItem('festive-off')) return; } catch (e) {}
-  var lang = (document.documentElement.lang || 'el').slice(0, 2);
+  var en = (document.documentElement.lang || 'el').slice(0, 2) === 'en';
   var b = document.createElement('div');
   b.setAttribute('role', 'status');
-  var t = document.createElement('span');
-  t.textContent = lang === 'en' ? 'Happy New Year 2027!' : 'Καλή χρονιά 2027!';
-  var q = document.createElement('button');
-  q.type = 'button'; q.textContent = '×';
-  q.setAttribute('aria-label', lang === 'en' ? 'Close' : 'Κλείσιμο');
   var bs = b.style;
-  bs.position = 'fixed'; bs.left = '12px'; bs.bottom = '12px'; bs.zIndex = '41';
-  bs.display = 'flex'; bs.alignItems = 'center'; bs.gap = '4px';
-  bs.background = '#0B0B1A'; bs.color = '#fff'; bs.border = '2px solid #fff';
-  bs.padding = '0 0 0 12px'; bs.font = '700 13px/1 system-ui,sans-serif'; bs.borderRadius = '999px';
-  bs.boxShadow = '0 2px 10px rgba(0,0,0,.35)';
+  bs.position = 'fixed'; bs.top = '12px'; bs.left = '50%'; bs.zIndex = '60';
+  bs.transform = 'translateX(-50%)'; bs.maxWidth = 'calc(100vw - 24px)';
+  bs.display = 'flex'; bs.alignItems = 'center'; bs.gap = '10px';
+  bs.padding = '0 4px 0 16px'; bs.borderRadius = '999px';
+  bs.background = 'linear-gradient(135deg,#0B0B1A,#1d1a4d)'; bs.color = '#fff';
+  bs.border = '2px solid rgba(255,255,255,.85)'; bs.boxShadow = '0 6px 22px rgba(0,0,0,.35)';
+  bs.font = '700 14px/1 system-ui,sans-serif'; bs.whiteSpace = 'nowrap';
+  bs.opacity = '0'; bs.transition = 'opacity .6s ease';
+  var ic = document.createElement('span');
+  ic.textContent = '\u2744'; ic.setAttribute('aria-hidden', 'true');
+  ic.style.color = '#9fd8ff'; ic.style.fontSize = '18px';
+  var t = document.createElement('span');
+  t.appendChild(document.createTextNode(en ? 'Happy New Year ' : '\u039a\u03b1\u03bb\u03ae \u03c7\u03c1\u03bf\u03bd\u03b9\u03ac '));
+  var y = document.createElement('span');
+  y.textContent = '2027'; y.style.color = '#ffd84a';
+  t.appendChild(y);
+  var q = document.createElement('button');
+  q.type = 'button'; q.textContent = '\u00d7';
+  q.setAttribute('aria-label', en ? 'Close' : '\u039a\u03bb\u03b5\u03af\u03c3\u03b9\u03bc\u03bf');
   var qs = q.style;
   qs.minWidth = '44px'; qs.minHeight = '44px'; qs.background = 'none'; qs.border = '0';
-  qs.color = '#fff'; qs.font = '700 20px/1 system-ui,sans-serif'; qs.cursor = 'pointer';
-  q.onclick = function () {
-    b.remove();
+  qs.color = '#fff'; qs.font = '700 22px/1 system-ui,sans-serif'; qs.cursor = 'pointer';
+  function close() {
+    bs.opacity = '0';
+    setTimeout(function () { b.remove(); }, 650);
     try { sessionStorage.setItem('festive-off', '1'); } catch (e) {}
-  };
-  b.appendChild(t); b.appendChild(q);
+  }
+  q.onclick = close;
+  b.appendChild(ic); b.appendChild(t); b.appendChild(q);
   document.body.appendChild(b);
+  requestAnimationFrame(function () { requestAnimationFrame(function () { bs.opacity = '1'; }); });
+  setTimeout(close, 9000);
 })();
