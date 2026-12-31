@@ -1729,4 +1729,31 @@ body.amb::before, body.amb::after { display: none; }
   .section-head { font-size: 22px; }
 }
 @media (min-width: 700px) { .wx-hero { margin-inline: 0; border-radius: 28px; } }
-.dash-card .dash-top small.amber { color: #fff; }
+:root .dash-card .dash-top small.amber { color: #fff; text-shadow: none; }
+
+/* COMPACT 3 — weather and home tiles a step smaller on phones */
+@media (max-width: 480px) {
+  .wx-hero { padding: 8px 14px 10px; gap: 4px; }
+  .wx-hero .wh-place b { font-size: 30px; }
+  .wx-hero .wh-place svg { width: 18px; height: 18px; }
+  .wx-hero .wh-top .chev { top: 12px; }
+  .wx-hero .wh-temp { font-size: 54px; }
+  .wx-hero .wh-icon svg { width: 56px; height: 56px; }
+  .wx-hero .wh-label { font-size: 15px; }
+  .wx-hero .wh-hours { padding: 6px; border-radius: 18px; gap: 5px; }
+  .wx-hero .wh-h { padding: 4px 0; border-radius: 12px; gap: 1px; }
+  .wx-hero .wh-h b { font-size: 14px; }
+  .dash { gap: 8px; }
+  .dash-card { min-height: 100px; padding: 10px 12px; gap: 6px; border-radius: 22px; }
+  .dash-top small { font-size: 17px; }
+  .dash-cap { padding: 5px 9px; border-radius: 14px; }
+  .dash-cap .dash-big, .dash-card.cb-green .dash-cap .dash-big, .dash-card.cb-amber .dash-cap .dash-big { font-size: 22px; }
+  .dash-cap .dash-sub, .dash-cap .dash-line { font-size: 11.5px; line-height: 1.25; }
+  .strip { min-height: 44px; padding: 6px 12px; margin-top: 6px; border-radius: 18px; }
+  .section-head { font-size: 20px; margin: 16px 4px 8px; }
+  .ev-box { border-radius: 20px; }
+  .dash-cap .dash-mins { font-size: 22px; }
+  .alerts .alert { padding: 8px 12px; gap: 10px; }
+  .alerts .alert-icon { width: 28px; height: 28px; }
+  .alerts .alert-title { font-size: 15px; }
+}
