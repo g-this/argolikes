@@ -100,14 +100,32 @@
       card.onclick = close;
       document.body.appendChild(card);
       anim(card, [{ opacity: 0, transform: 'translate(-50%,-46%) scale(.92)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 600, easing: 'ease-out' });
-      setTimeout(close, 11000);
+      setTimeout(close, 2000);
       if (!RM) [500, 1300, 2100, 3200].forEach(function (t, i) {
         setTimeout(function () { burst(w * (0.2 + 0.6 * Math.random()), h * (0.15 + 0.25 * Math.random())); }, t);
       });
     }
 
+    /* small animated badge next to the logo, stays until END */
+    var badge = el('span', {
+      display: 'inline-flex', alignItems: 'center', gap: '3px', margin: '0 0 0 6px', padding: '2px 7px', flex: '0 0 auto',
+      font: '800 12px/1.3 system-ui,sans-serif', color: '#0B0B1A', background: 'linear-gradient(180deg,#fff7c2,#ffb800)',
+      border: '2px solid #0B0B1A', borderRadius: '999px', whiteSpace: 'nowrap', verticalAlign: 'middle', pointerEvents: 'none'
+    });
+    badge.id = 'festive-badge'; badge.setAttribute('aria-hidden', 'true');
+    var bf = el('span', { display: 'inline-block' }, '\u2744'); badge.appendChild(bf); badge.appendChild(document.createTextNode('2027'));
+    anim(bf, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 5000, iterations: Infinity });
+    anim(badge, [{ boxShadow: '0 0 0 0 rgba(255,216,74,.9)' }, { boxShadow: '0 0 0 6px rgba(255,216,74,0)' }], { duration: 1800, iterations: Infinity });
+    function place() {
+      if (badge.isConnected) return;
+      var a = document.querySelector('.brand-link, a.brand, a.logo');
+      if (a && a.parentNode) a.parentNode.insertBefore(badge, a.nextSibling);
+    }
+    place(); setInterval(place, 1500);
+
     /* frameworks that hydrate the page can drop nodes added to <body>: put them back */
     new MutationObserver(function () {
+      place();
       if (!RM && !c.isConnected) document.body.appendChild(c);
       if (card && !dismissed && !card.isConnected) document.body.appendChild(card);
     }).observe(document.body, { childList: true });
