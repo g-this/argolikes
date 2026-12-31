@@ -1672,3 +1672,61 @@ h1, h2, .section-head { text-wrap: balance; }
 :root:not([data-theme="dark"]) .chip:not([aria-current]):not(.on) { background: #fff; border-color: transparent; }
 :root:not([data-theme="dark"]) .chip[aria-current], :root:not([data-theme="dark"]) .chip.on { background: #14181e; color: #fff; }
 body.amb::before, body.amb::after { display: none; }
+
+/* =====================================================================
+   PAREOU MOCKUP — the mockup's layout in both themes: weather hero that
+   melts into the page with an oversized centred place name, colour tiles
+   with big caps titles and a glass caption, solid cards, a solid tab bar
+   with a pill for the current page. --pc / --pk: card and pill colours.
+   ===================================================================== */
+:root { --pc: #fff; --pk: #14181e; --pk-on: #fff; }
+:root[data-theme="dark"] { --pc: #1f2530; --pk: #fff; --pk-on: #14181e; }
+
+/* weather hero */
+.wx-hero { position: relative; border-radius: 0 0 28px 28px; margin-inline: -16px; padding: 14px 16px 16px; border: 0;
+  background: linear-gradient(180deg, #2aa3e0 0%, #1d62c4 62%, color-mix(in srgb, #1d62c4 40%, var(--bg)) 100%); box-shadow: none; }
+.wx-hero .wh-top { justify-content: center; }
+.wx-hero .wh-top .chev { position: absolute; right: 16px; top: 18px; }
+.wx-hero .wh-place { padding: 0; background: none; border: 0; display: flex; align-items: center; gap: 6px; }
+.wx-hero .wh-place svg { width: 22px; height: 22px; }
+.wx-hero .wh-place b { font-size: 44px; line-height: .9; letter-spacing: -.05em; }
+.wx-hero .wh-main { justify-content: center; }
+.wx-hero .wh-temp { font-weight: 200; letter-spacing: -.06em; text-shadow: 0 10px 30px rgba(4, 20, 60, .35); }
+.wx-hero .wh-hours { padding: 10px; border-radius: 22px; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .35); }
+.wx-hero .wh-h { background: rgba(20, 24, 30, .35); border: 0; }
+.wx-hero .wh-h.on { background: #fff; color: #1d62c4; box-shadow: none; }
+
+/* colour tiles: big caps title, glass caption at the bottom */
+.dash-card { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 132px; padding: 14px; border-radius: 28px; border: 0; }
+.dash-top small { font-size: 22px; line-height: .95; letter-spacing: -.04em; }
+.dash-cap { display: flex; flex-direction: column; align-self: flex-start; max-width: 100%; padding: 8px 12px; border-radius: 18px;
+  background: rgba(255, 255, 255, .2); border: 1px solid rgba(255, 255, 255, .4); }
+.dash-card.cb-amber .dash-cap { background: rgba(255, 255, 255, .4); border-color: rgba(255, 255, 255, .6); }
+.dash-cap .dash-big { font-size: 28px; line-height: 1; }
+.dash-cap .dash-sub, .dash-cap .dash-line { font-weight: 600; }
+
+/* solid cards in both themes (no tint, no glass) */
+.strip, .ev-box, .wx-hero ~ .card, .group:has(> .row):not(:has(> :not(.row))) > .row, .card, .lead, .rule {
+  background: var(--pc); border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.strip { border-radius: 22px; }
+.ev-box { border-radius: 24px; box-shadow: none; }
+
+/* oversized section titles */
+.section-head { font-size: 28px; margin: 22px 4px 10px; }
+.section-head::before { display: none; }
+
+/* tab bar: solid, current page a pill */
+.tabbar { background: var(--pc); -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-radius: 28px; padding: 6px; }
+.tab { border-radius: 22px; color: var(--label-2); font-weight: 600; }
+.tab[aria-current="page"] { background: var(--pk); color: var(--pk-on); }
+.tab[aria-current="page"] svg { filter: none; }
+
+@media (max-width: 480px) {
+  .wx-hero .wh-place b { font-size: 40px; }
+  .wx-hero .wh-temp { font-size: 72px; }
+  .dash-card { min-height: 124px; }
+  .dash-top small { font-size: 20px; }
+  .section-head { font-size: 22px; }
+}
+@media (min-width: 700px) { .wx-hero { margin-inline: 0; border-radius: 28px; } }
+.dash-card .dash-top small.amber { color: #fff; }

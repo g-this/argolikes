@@ -3189,14 +3189,14 @@ function dashCards(pharmacies, outages, deadlines, today) {
   const days = next ? Math.round((Date.parse(`${next.date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400e3) : null;
   return `<div class="dash">
     <a class="dash-card cb-green" href="/efimeries"><span class="dash-top"><small>💊 Φαρμακεία</small><span class="dash-toggle${pharmacies.length ? " on" : ""}"></span></span>
-      ${pharmacies.length ? `<b class="dash-big">${pharmacies.length}</b><span class="dash-sub">εφημερεύουν σήμερα</span>` : `<b class="dash-line">Εφημερεύοντα</b><span class="dash-sub">δείτε τη λίστα</span>`}</a>
+      <span class="dash-cap">${pharmacies.length ? `<b class="dash-big">${pharmacies.length}</b><span class="dash-sub">εφημερεύουν σήμερα</span>` : `<b class="dash-line">Εφημερεύοντα</b><span class="dash-sub">δείτε τη λίστα</span>`}</span></a>
     <a class="dash-card cb-amber" href="/dromologia" id="dash-bus"><span class="dash-top"><small>🚌 ΚΤΕΛ</small></span>
-      <b class="dash-big dash-mins">—</b><span class="dash-sub dash-bus-txt">Επόμενη αναχώρηση</span></a>
+      <span class="dash-cap"><b class="dash-big dash-mins">—</b><span class="dash-sub dash-bus-txt">Επόμενη αναχώρηση</span></span></a>
     <a class="dash-card cb-violet" href="/diakopes"><span class="dash-top"><small>⚡ Διακοπές</small></span>
-      <b class="dash-big">${outages || "0"}</b><span class="dash-sub">${outages === 1 ? "νερού ή ρεύματος σήμερα" : outages ? "νερού ή ρεύματος σήμερα" : "καμία γνωστή σήμερα"}</span></a>
+      <span class="dash-cap"><b class="dash-big">${outages || "0"}</b><span class="dash-sub">${outages === 1 ? "νερού ή ρεύματος σήμερα" : outages ? "νερού ή ρεύματος σήμερα" : "καμία γνωστή σήμερα"}</span></span></a>
     <a class="dash-card cb-red" href="/epidomata"><span class="dash-top"><small class="amber">⏳ Προθεσμία</small></span>
-      ${next ? `<span class="dash-line">${esc(next.title)}</span><span class="dash-cd"><b class="amber">${days}</b> <span class="dash-sub">${days === 1 ? "ημέρα" : "ημέρες"} · ${esc(dm(next.date))}</span></span>`
-        : `<span class="dash-sub">Καμία κοντινή προθεσμία</span>`}</a>
+      <span class="dash-cap">${next ? `<span class="dash-line">${esc(next.title)}</span><span class="dash-cd"><b class="amber">${days}</b> <span class="dash-sub">${days === 1 ? "ημέρα" : "ημέρες"} · ${esc(dm(next.date))}</span></span>`
+        : `<span class="dash-sub">Καμία κοντινή προθεσμία</span>`}</span></a>
   </div>
   <script>(function(){try{var r=JSON.parse(localStorage.getItem("busRoute")||"null");if(!r||!r.apo)r={apo:"Ναύπλιο",pros:""};
     fetch("/api/next-bus?apo="+encodeURIComponent(r.apo)+"&pros="+encodeURIComponent(r.pros||"")).then(function(x){return x.json()}).then(function(d){
@@ -3488,7 +3488,7 @@ ${head}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/styles.css?v=75">
+<link rel="stylesheet" href="/styles.css?v=76">
 <script defer src="/festive.js?v=2"></script>
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>
