@@ -3489,6 +3489,7 @@ ${head}
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/styles.css">
+<script defer src="/festive.js"></script>
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>
 <body class="amb hero-${sectionOf(path)[0]}">${GI_DEFS}
