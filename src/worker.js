@@ -3192,9 +3192,9 @@ function dashCards(pharmacies, outages, deadlines, today) {
       ${pharmacies.length ? `<b class="dash-big">${pharmacies.length}</b><span class="dash-sub">εφημερεύουν σήμερα</span>` : `<b class="dash-line">Εφημερεύοντα</b><span class="dash-sub">δείτε τη λίστα</span>`}</a>
     <a class="dash-card cb-amber" href="/dromologia" id="dash-bus"><span class="dash-top"><small>🚌 ΚΤΕΛ</small></span>
       <b class="dash-big dash-mins">—</b><span class="dash-sub dash-bus-txt">Επόμενη αναχώρηση</span></a>
-    <a class="dash-card" href="/diakopes"><span class="dash-top"><small>⚡ Διακοπές</small></span>
+    <a class="dash-card cb-violet" href="/diakopes"><span class="dash-top"><small>⚡ Διακοπές</small></span>
       <b class="dash-big">${outages || "0"}</b><span class="dash-sub">${outages === 1 ? "νερού ή ρεύματος σήμερα" : outages ? "νερού ή ρεύματος σήμερα" : "καμία γνωστή σήμερα"}</span></a>
-    <a class="dash-card" href="/epidomata"><span class="dash-top"><small class="amber">⏳ Προθεσμία</small></span>
+    <a class="dash-card cb-red" href="/epidomata"><span class="dash-top"><small class="amber">⏳ Προθεσμία</small></span>
       ${next ? `<span class="dash-line">${esc(next.title)}</span><span class="dash-cd"><b class="amber">${days}</b> <span class="dash-sub">${days === 1 ? "ημέρα" : "ημέρες"} · ${esc(dm(next.date))}</span></span>`
         : `<span class="dash-sub">Καμία κοντινή προθεσμία</span>`}</a>
   </div>
