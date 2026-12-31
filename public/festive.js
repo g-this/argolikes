@@ -118,12 +118,9 @@
     function place() {
       var a = document.querySelector('.brand-link, a.brand, a.logo');
       if (!a) return;
-      var t = a.querySelector('.brand-text') || a, nm = a.querySelector('.brand-name, .wm') || a;
-      var nx = a.nextElementSibling, room = nx ? nx.getBoundingClientRect().left - nm.getBoundingClientRect().right : 999;
-      /* room beside the name -> next to the logo; otherwise a small row under the name */
-      var side = badge.parentNode === a ? room + badge.offsetWidth >= 90 : room >= 90;
-      var host = side ? a : t;
-      if (badge.parentNode !== host) { host.appendChild(badge); badge.style.margin = side ? '0 0 0 8px' : '3px 0 0'; badge.style.alignSelf = side ? '' : 'flex-start'; badge.style.justifySelf = side ? '' : 'start'; }
+      /* always on the name's line, to the right of the logo and name */
+      var nm = a.querySelector('.brand-name, .wm') || a;
+      if (badge.parentNode !== nm) { nm.appendChild(badge); badge.style.margin = '0 0 0 6px'; badge.style.verticalAlign = '3px'; }
     }
     /* not before the page is ready: React complains if the header changes while it starts up */
     var ready = false;

@@ -3488,8 +3488,8 @@ ${head}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/styles.css?v=78">
-<script defer src="/festive.js?v=2"></script>
+<link rel="stylesheet" href="/styles.css?v=79">
+<script defer src="/festive.js?v=3"></script>
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>
 <body class="amb hero-${sectionOf(path)[0]}">${GI_DEFS}
