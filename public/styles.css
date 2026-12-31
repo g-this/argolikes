@@ -1607,3 +1607,57 @@ h1, h2, .section-head { text-wrap: balance; }
 .trip-foot .row-action.call { gap: 6px; border-radius: 16px; background: #0e8a4f; color: #fff; text-decoration: none; font-weight: 700; }
 .trip-foot .row-action.call svg { width: 16px; height: 16px; }
 .trip-photo img { aspect-ratio: 2 / 1; height: auto; object-fit: cover; }
+
+/* =====================================================================
+   PAREOU PASS — the look of pareou.gr: a near-black ground (dark theme),
+   every section a colour block with an oversized all-caps title, glass
+   captions, white selected pills; compact, with a smaller home screen
+   ===================================================================== */
+:root[data-theme="dark"] { --bg: #14181e; --card: #1f2530; --fill: rgba(255, 255, 255, .07); --label-2: #a7b4c8;
+  --glass-border: rgba(255, 255, 255, .08); --bar: rgba(20, 24, 30, .78); }
+:root[data-theme="dark"] body { background: #14181e; }
+:root[data-theme="dark"] .group:has(> .row):not(:has(> :not(.row))) > .row, :root[data-theme="dark"] .card,
+:root[data-theme="dark"] .lead, :root[data-theme="dark"] .rule { background: #1f2530; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* oversized caps titles (Greek caps drop their accents with lang="el") */
+.hero h1 { text-transform: uppercase; font-weight: 900; letter-spacing: -.05em; line-height: .9; }
+.section-head { text-transform: uppercase; font-weight: 900; letter-spacing: -.035em; }
+.sec-hero-txt b, .trip-hero-txt b { text-transform: uppercase; font-weight: 900; letter-spacing: -.03em; }
+.dash-top small { text-transform: uppercase; font-weight: 900; letter-spacing: -.01em; font-size: 15px; }
+.wx-hero .wh-place b { text-transform: uppercase; font-weight: 900; letter-spacing: -.02em; }
+
+/* every home tile a colour block */
+.dash-card.cb-violet, .dash-card.cb-red { border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: #fff; }
+.dash-card.cb-violet { background: linear-gradient(160deg, #6c5cff, #2a12a8); box-shadow: 0 16px 30px -20px #2a12a8; }
+.dash-card.cb-red { background: linear-gradient(160deg, #ff6a4d, #b3261e); box-shadow: 0 16px 30px -20px #b3261e; }
+.dash-card.cb-violet .dash-top small, .dash-card.cb-red .dash-top small, .dash-card.cb-violet .dash-sub, .dash-card.cb-red .dash-sub { color: rgba(255, 255, 255, .92); }
+.dash-card.cb-green { background: linear-gradient(160deg, #22c07a, #0b6b3d); }
+.dash-card.cb-amber { background: linear-gradient(160deg, #ffd84a, #f29a12); }
+.dash-card { border-radius: 26px; }
+
+/* glass captions inside colour blocks */
+.sec-hero, .trip-hero { border-radius: 28px; }
+.hero .hero-sub { display: inline-block; padding: 4px 12px; border-radius: 14px; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .3); color: #fff; }
+
+/* selected pills white on dark (as on pareou.gr) */
+:root[data-theme="dark"] .chip[aria-current], :root[data-theme="dark"] .chip.on { background: #fff; color: #14181e; }
+:root[data-theme="dark"] .chip:not([aria-current]):not(.on) { background: #1f2530; border-color: transparent; }
+
+/* mobile: compact, and the home screen a step smaller */
+@media (max-width: 480px) {
+  .hero h1 { font-size: clamp(32px, 9.6vw, 40px); }
+  .hero { padding-bottom: 14px; }
+  .hero-obj { width: 64px; height: 64px; }
+  .section-head { font-size: 20px; margin: 18px 4px 8px; }
+  .wx-hero .wh-temp { font-size: 56px; }
+  .wx-hero .wh-icon svg { width: 72px; height: 72px; }
+  .wx-hero { padding-top: 12px; padding-bottom: 12px; }
+  .wx-hero .wh-h { padding-block: 6px; }
+  .dash-card { min-height: 92px; padding: 10px 12px; border-radius: 22px; }
+  .dash-top small { font-size: 13px; }
+  .dash-card .dash-big { font-size: 26px; }
+  .dash-card.cb-green .dash-big, .dash-card.cb-amber .dash-big { font-size: 28px; }
+  .dash-sub { font-size: 12px; }
+  .banner { padding: 6px 10px; }
+}
+@media (min-width: 700px) { .hero h1 { font-size: 64px; } .section-head { font-size: 28px; } }
