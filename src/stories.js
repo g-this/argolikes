@@ -4,7 +4,7 @@ const FAIR = new Set([0, 1, 2, 3]); // clear to overcast, no rain or snow
 const daysTo = (today, date) => Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400e3);
 const fmt = (iso) => iso.split("-").reverse().slice(0, 2).map(Number).join("/");
 
-export function pickStories({ wx, news = [], alerts = [], deadlines = [], snow = [], trips = [], today }) {
+export function pickStories({ wx, news = [], alerts = [], deadlines = [], snow = [], trips = [], shows = [], today }) {
   const out = [];
   if (wx) out.push({ key: "kairos", icon: "☁️", label: "Καιρός", color: "blue", slides: [{
     big: `${wx.temp}°`, title: wx.label, sub: `${wx.place} · ${wx.max}° / ${wx.min}°`, href: "/kairos" }] });
@@ -16,6 +16,13 @@ export function pickStories({ wx, news = [], alerts = [], deadlines = [], snow =
   });
   const nn = news.slice(0, 3).map((a) => ({ title: a.title, sub: a.sub || "Ειδήσεις", href: a.href }));
   if (nn.length || dl.length) out.push({ key: "nea", icon: "📰", label: "Ειδήσεις", color: "violet", slides: [...nn, ...dl] });
+  const films = [];
+  for (const x of shows) {
+    const g = films.find((f) => f.title === x.title && f.venue === x.venue);
+    if (g) g.times.push(x.time); else films.push({ title: x.title, venue: x.venue, times: [x.time] });
+  }
+  if (films.length) out.push({ key: "sinema", icon: "🎬", label: "Σινεμά", color: "pink", slides: films.slice(0, 4).map((f) => ({
+    title: f.title, sub: `${f.venue} · ${f.times.join(", ")}`, href: "/sinema" })) });
   if (snow.length) {
     out.push({ key: "xionia", icon: "❄️", label: "Χιόνια", color: "sky", slides: snow.slice(0, 3).map((m) => ({
       title: m.coming ? `Χιόνι έρχεται στο ${m.name}` : `Έχει χιόνι στο ${m.name}`,

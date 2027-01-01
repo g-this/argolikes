@@ -1871,3 +1871,4 @@ body.amb .topbar .wm { white-space: nowrap; }
   .story-b, .story-ring, .sv, .sv-big, .sv-h span, .db-time i, .db-dest, .bi-dot, .hold-call.holding::after { animation: none; }
   .group > .row, .strip, .ev-box, .feed > *, .card { animation: none; }
 }
+.sc-pink { --s1: #ff8fc2; --s2: #c6286a; }

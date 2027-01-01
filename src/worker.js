@@ -695,7 +695,7 @@ async function homePage(db) {
   // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
   const body = `<h1 class="sr-only">argolikes.gr — η Αργολίδα σήμερα</h1>
     ${WX_DEFS}${weatherHero(common.weather)}
-    ${storiesRow(homeStories(common.weather, latest, alerts.results, deadlineItems(today, announced.results), mountains.results, snowReports.results, today))}
+    ${storiesRow(homeStories(common.weather, latest, alerts.results, deadlineItems(today, announced.results), mountains.results, snowReports.results, today, shows.results))}
     ${alertBanner(alerts.results, true)}
     ${dashCards(common.pharmacies, outageCount.results[0]?.n || 0, deadlineItems(today, announced.results), today)}
     ${ruralStrip(today)}
@@ -726,7 +726,7 @@ async function homePage(db) {
 }
 
 // Front-page stories (see stories.js): shapes the data the page already has.
-function homeStories(weather, latest, alerts, deadlines, mountainRows, reportRows, today) {
+function homeStories(weather, latest, alerts, deadlines, mountainRows, reportRows, today, shows = []) {
   const seats = MUNICIPALITIES.map((m) => m.town);
   const w = weather.find((x) => seats.includes(x.place));
   const d = w?.d || {};
@@ -743,7 +743,8 @@ function homeStories(weather, latest, alerts, deadlines, mountainRows, reportRow
   const month = Number(today.slice(5, 7));
   const season = month >= 11 || month <= 3 ? "winter" : month >= 6 && month <= 9 ? "summer" : "all";
   const trips = EXCURSIONS.filter((e) => e.season === season || e.season === "all");
-  return pickStories({ wx, today, snow, trips, deadlines,
+  const shown = shows.filter((x) => x.date === today).map((x) => ({ title: x.title, time: x.time, venue: VENUES.find((v) => v.key === x.venue)?.name || x.venue }));
+  return pickStories({ wx, today, snow, trips, deadlines, shows: shown,
     news: latest.map((a) => ({ title: a.title, href: storyHref(a), sub: [a.place, timeAgo(a.published_at)].filter(Boolean).join(" · ") })),
     alerts: alerts.map((a) => ({ title: a.title, href: storyHref(a), sub: timeAgo(a.published_at) })) });
 }
@@ -807,7 +808,15 @@ async function newsPage(db) {
 
 async function dutiesPage(db, mun) {
   const today = todayAthens();
-  const [{ pharmacies }, geo] = await Promise.all([loadCommon(db), db.prepare("SELECT name, lat, lon FROM geo WHERE lat IS NOT NULL").all()]);
+  const nextDay = addDays(dutyDayAthens(), 1);
+  const [{ pharmacies }, geo, tomorrowRows] = await Promise.all([loadCommon(db), db.prepare("SELECT name, lat, lon FROM geo WHERE lat IS NOT NULL").all(),
+    db.prepare("SELECT * FROM pharmacies WHERE date = ? ORDER BY municipality, area, name").bind(nextDay).all()]);
+  // Tomorrow's duty (from 08:00), so people see who opens in the morning before the night ends.
+  const tomorrow = tomorrowRows.results.filter((p) => !mun || p.municipality === mun.slug);
+  const tomorrowHtml = tomorrow.length ? `<h2 class="section-head">Αύριο · ${esc(longDate(nextDay))}</h2>
+    <p class="note">Εφημερεύουν από τις 08:00 το πρωί.</p>
+    ${MUNICIPALITIES.filter((m) => tomorrow.some((p) => p.municipality === m.slug)).map((m) => `<h3 class="sub-head">${esc(m.name)}</h3>
+      <div class="group">${tomorrow.filter((p) => p.municipality === m.slug).map((p) => pharmacyRow({ ...p, later: true })).join("")}</div>`).join("")}` : "";
   const at = Object.fromEntries(geo.results.map((g) => [g.name, [g.lat, g.lon]]));
   const located = pharmacies.map((p) => ({ p, c: at[`${p.address}|${p.area}`] || at[p.area] })).filter((x) => x.c);
   // Only municipalities with a pharmacy on duty today are listed; empty ones are left out.
@@ -845,6 +854,7 @@ async function dutiesPage(db, mun) {
     };
     </script>` : ""}
     ${groups}
+    ${tomorrowHtml}
     ${dutyTownLinks()}
     <p class="note">Νοσοκομεία, κέντρα υγείας και τηλέφωνα ανάγκης: <a href="/ektakta#nosokomeia">Έκτακτα ›</a></p>`;
   return layout({ title: "Εφημερεύοντα φαρμακεία Αργολίδας", heading: "Εφημερίες", sub: longDate(today), body, active: "duties",
@@ -3434,7 +3444,7 @@ function dutyBar(d, hhmm) {
 function pharmacyRow(p) {
   const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.address || p.area}`)}`;
   const hhmm = nowAthensIso().slice(11, 16);
-  const d = dutyHours(p.hours, hhmm);
+  const d = p.later ? null : dutyHours(p.hours, hhmm);
   return `<div class="row">
     <span class="row-main">
       <span class="row-kicker">${esc(p.area)}${p.hours && !d ? ` · ${esc(p.hours)}` : ""}</span>
@@ -3541,7 +3551,7 @@ ${head}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/styles.css?v=80">
+<link rel="stylesheet" href="/styles.css?v=81">
 <script defer src="/festive.js?v=3"></script>
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>

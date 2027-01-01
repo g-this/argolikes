@@ -62,6 +62,11 @@ def parse(text: str) -> list[dict]:
 
 
 def _parse_block(block: list[str]) -> dict | None:
+    # Start at the entry's own date line: text before it (the page header with office hours,
+    # "Δ-Π: 08:30 - 15:00") is not part of the first entry.
+    date_idx = [i for i, l in enumerate(block) if line_date(l)]
+    if date_idx:
+        block = block[date_idx[-1]:]
     time_idx = [i for i, l in enumerate(block) if TIME_RE.search(l) and len(l) < 20]
     phones = [p for p in (_phone(l) for l in block) if p]
     if not time_idx or not phones:
@@ -112,6 +117,8 @@ def fetch_rendered_texts() -> list[str]:
         for url in PHARMACY_PAGES:
             try:
                 page.goto(url, wait_until="networkidle", timeout=60000)
+                # The schedule arrives after the page is idle; wait for its first "Δείτε το στο χάρτη".
+                page.wait_for_function("/άρτη/.test(document.body.innerText)", timeout=20000)
                 texts.append(page.inner_text("body"))
             except Exception as e:
                 print(f"[pharmacies] {url}: {e}")

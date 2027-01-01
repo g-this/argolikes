@@ -36,3 +36,11 @@ test("fair weather suggests up to three excursions; rain suggests none", () => {
   assert.ok(!keys(pickStories({ ...base, wx: { ...wx, code: 61, precip: 2 } })).includes("ekdromes"));
   assert.ok(!keys(pickStories({ ...base, wx: { ...wx, code: 1, max: 9 } })).includes("ekdromes"));
 });
+
+test("today's cinema and theatre: one slide per title with its times", () => {
+  const shows = [{ title: "Όβολος", venue: "Cine Valia", time: "19:30" }, { title: "Όβολος", venue: "Cine Valia", time: "21:30" },
+    { title: "Άγρια Νύχτα", venue: "Cine Nafplio", time: "19:00" }];
+  const s = pickStories({ ...base, shows }).find((x) => x.key === "sinema");
+  assert.deepEqual(s.slides.map((x) => [x.title, x.sub]), [["Όβολος", "Cine Valia · 19:30, 21:30"], ["Άγρια Νύχτα", "Cine Nafplio · 19:00"]]);
+  assert.ok(!pickStories(base).some((x) => x.key === "sinema"));
+});

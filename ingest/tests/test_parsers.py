@@ -76,6 +76,14 @@ class Pharmacies(unittest.TestCase):
         self.assertEqual(k["area"], "Κρανίδι")
         self.assertEqual(k["municipality"], "ermionidas")
 
+    def test_first_day_kept_after_office_hours_in_the_header(self):
+        # The ΦΣΑ header shows office hours ("Δ-Π: 08:30 - 15:00") before the first duty day.
+        text = "Γραφείο\nΔ-Π: 08:30 - 15:00\n01/01/2027\n-\n07/01/2027\nΝαύπλιο\nΠαρασκευή, 1 Ιανουαρίου, 2027\n|\n08:00 π.μ.\n-\n08:00 π.μ.\n" \
+               "Κωστάκης Γεώργιος\nΚωστάκης Γεώργιος\nΤσολακοπούλου 2\n21100\nΝαύπλιο\n2752022622\nΔείτε το στο xάρτη\n"
+        rows = parse(text)
+        self.assertEqual([(r["date"], r["name"], r["area"]) for r in rows], [(date(2027, 1, 1), "Κωστάκης Γεώργιος", "Ναύπλιο")])
+        self.assertTrue(rows[0]["hours"].startswith("08:00"))
+
     def test_duty_day(self):
         from datetime import datetime
         from pharmacies import ATHENS
