@@ -5,6 +5,7 @@ import { BOT_RE, looksHuman, refPage } from "./visits.js";
 import { CAMS, suggestions } from "./today.js";
 import { hoursText, openState, parseHours, dutyHours } from "./business.js";
 import { dayType, nextDepartures } from "./bus.js";
+import { pickStories } from "./stories.js";
 import { WX_DEFS, wxIcon } from "./wxicons.js";
 import { CENTER, MIN_MAG, coastAlerts } from "./quakewatch.js";
 import { ISSUE_CATS, POST_KINDS, cleanPost, fold as foldText, matches, snippet } from "./community.js";
@@ -471,7 +472,7 @@ function departuresBoard(rows, hhmm, origins, apo, pros) {
       ΑΝΑΧΩΡΗΣΕΙΣ<small>${esc(upperGr(hub))}${apo && pros ? ` → ${esc(upperGr(pros))}` : ""}</small></span><time class="db-clock" id="db-clock">${hhmm}</time></div>
     <nav class="db-tabs" aria-label="Αφετηρία">${tabs.map((h) => `<a href="/dromologia?apo=${encodeURIComponent(h)}"${h === hub ? ' aria-current="page"' : ""}>${esc(h)}</a>`).join("")}</nav>
     <div class="db-row db-cols" aria-hidden="true"><span>ΩΡΑ</span><span>ΠΡΟΣ</span><span>ΚΑΤΑΣΤΑΣΗ</span></div>
-    ${next.length ? next.map((d, i) => `<div class="db-row" data-t="${d.time}" style="--i:${i}"><span class="db-time">${d.time}</span>
+    ${next.length ? next.map((d, i) => `<div class="db-row" data-t="${d.time}" style="--i:${i}"><span class="db-time" aria-label="${d.time}">${[...d.time].map((ch, j) => `<i style="--j:${j}" aria-hidden="true">${ch}</i>`).join("")}</span>
       <span class="db-dest">${esc(upperGr(d.destination))}</span>${status(d.minutes)}</div>`).join("")
       : `<div class="db-row db-empty"><span>ΔΕΝ ΥΠΑΡΧΕΙ ΑΛΛΟ ΔΡΟΜΟΛΟΓΙΟ ΣΗΜΕΡΑ</span></div>`}
     ${next.length ? `<button type="button" class="db-save" id="bus-save" data-apo="${esc(hub)}" data-pros="${esc(apo ? pros : "")}">⭐ Να φαίνεται στην αρχική</button>` : ""}
@@ -664,7 +665,7 @@ async function homePage(db) {
   const hiddenMarks = hidden.map(() => "?").join(",");
   const nowLocal = nowAthensIso();
   const since = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const [articles, events, alerts, nameday, outageCount, common, shows, announced] = await Promise.all([
+  const [articles, events, alerts, nameday, outageCount, common, shows, announced, mountains, snowReports] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks}) AND event_date IS NULL
                 ORDER BY published_at DESC LIMIT 40`).bind(...hidden).all(),
     db.prepare(`SELECT *, (SELECT 1 FROM featured_events f WHERE f.article_id = articles.id AND f.until >= ?) AS featured FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
@@ -684,6 +685,8 @@ async function homePage(db) {
                 SELECT a.title, p.pay_date AS deadline, 'πληρωμή' AS kind FROM payments p JOIN articles a ON a.id = p.article_id
                 WHERE a.status = 'published' AND p.pay_date >= ?
                 ORDER BY deadline LIMIT 8`).bind(today, today).all(),
+    mountainSeason() ? db.prepare("SELECT key, data FROM mountains").all() : { results: [] },
+    mountainSeason() ? db.prepare("SELECT key, data FROM snow_reports").all() : { results: [] },
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
   // Front page news: the latest stories from every source (alerts and benefits have their own places).
@@ -692,6 +695,7 @@ async function homePage(db) {
   // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
   const body = `<h1 class="sr-only">argolikes.gr — η Αργολίδα σήμερα</h1>
     ${WX_DEFS}${weatherHero(common.weather)}
+    ${storiesRow(homeStories(common.weather, latest, alerts.results, deadlineItems(today, announced.results), mountains.results, snowReports.results, today))}
     ${alertBanner(alerts.results, true)}
     ${dashCards(common.pharmacies, outageCount.results[0]?.n || 0, deadlineItems(today, announced.results), today)}
     ${ruralStrip(today)}
@@ -719,6 +723,52 @@ async function homePage(db) {
     { "@context": "https://schema.org", "@type": "WebSite", name: SITE.name, url: `${SITE.url}/`, inLanguage: "el" },
     { "@context": "https://schema.org", "@type": "NewsMediaOrganization", name: SITE.name, url: `${SITE.url}/`,
       logo: `${SITE.url}/icon-512.png`, email: SITE.contactEmail, areaServed: "Αργολίδα" }]) });
+}
+
+// Front-page stories (see stories.js): shapes the data the page already has.
+function homeStories(weather, latest, alerts, deadlines, mountainRows, reportRows, today) {
+  const seats = MUNICIPALITIES.map((m) => m.town);
+  const w = weather.find((x) => seats.includes(x.place));
+  const d = w?.d || {};
+  const wx = w && { place: w.place, temp: r0(w.temp_c), label: weatherOf(w.code, d.is_day ?? 1, d.precip || 0)[0],
+    max: r0(w.temp_max), min: r0(w.temp_min), code: w.code, precip: d.precip || 0 };
+  const live = Object.fromEntries(mountainRows.map((r) => [r.key, safeJson(r.data)]));
+  const rep = Object.fromEntries(reportRows.map((r) => [r.key, safeJson(r.data)]));
+  const snow = MOUNTAIN_INFO.map((m) => {
+    const x = live[m.key] || {}, r = rep[m.key] || {};
+    const coming = x.snowfall_3d_cm >= 1 ? Math.round(x.snowfall_3d_cm * 10) / 10 : 0;
+    const has = r.lifts || r.snow_top_cm > 0 || r.snow_base_cm > 0 || x.snow_cm > 0;
+    return (coming || has) && { name: m.name, coming, now: r.lifts ? `Λειτουργούν: ${r.lifts}` : "" };
+  }).filter(Boolean);
+  const month = Number(today.slice(5, 7));
+  const season = month >= 11 || month <= 3 ? "winter" : month >= 6 && month <= 9 ? "summer" : "all";
+  const trips = EXCURSIONS.filter((e) => e.season === season || e.season === "all");
+  return pickStories({ wx, today, snow, trips, deadlines,
+    news: latest.map((a) => ({ title: a.title, href: storyHref(a), sub: [a.place, timeAgo(a.published_at)].filter(Boolean).join(" · ") })),
+    alerts: alerts.map((a) => ({ title: a.title, href: storyHref(a), sub: timeAgo(a.published_at) })) });
+}
+
+// Stories row under the weather, and a full-screen viewer (tap right/left, auto-advance, Esc to close).
+function storiesRow(stories) {
+  if (!stories.length) return "";
+  return `<div class="stories" role="list" aria-label="Η μέρα σου">${stories.map((s, i) => `<button type="button" class="story-b sc-${s.color}" role="listitem" data-i="${i}">
+      <span class="story-ring"><span class="story-ic">${s.icon}</span></span><span class="story-l">${esc(s.label)}</span></button>`).join("")}</div>
+  <div class="sv" id="sv" hidden role="dialog" aria-modal="true" aria-label="Η μέρα σου"><div class="sv-bars"></div>
+    <button type="button" class="sv-x" aria-label="Κλείσιμο">✕</button><div class="sv-body"></div>
+    <button type="button" class="sv-tap sv-prev" aria-label="Προηγούμενο"></button><button type="button" class="sv-tap sv-next" aria-label="Επόμενο"></button></div>
+  <script>(function(){var S=${JSON.stringify(stories).replace(/</g, "\\u003c")},v=document.getElementById("sv"),si=0,li=0,t;
+    function e(x){return String(x).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+    function show(){var s=S[si],l=s.slides[li];v.className="sv sc-"+s.color;
+      v.querySelector(".sv-bars").innerHTML=s.slides.map(function(_,k){return '<i class="'+(k<li?"done":k===li?"cur":"")+'"><b></b></i>'}).join("");
+      v.querySelector(".sv-body").innerHTML='<span class="sv-tag">'+s.icon+" "+e(s.label)+"</span>"+(l.big?'<b class="sv-big">'+e(l.big)+"</b>":"")+
+        '<h2 class="sv-h">'+e(l.title).split(" ").map(function(w,k){return '<span style="--k:'+k+'">'+w+"</span>"}).join(" ")+'</h2><p class="sv-s">'+e(l.sub||"")+"</p>"+
+        (l.href?'<a class="sv-go" href="'+e(l.href)+'">Δείτε ›</a>':"");clearTimeout(t);t=setTimeout(next,5000)}
+    function next(){var s=S[si];if(li<s.slides.length-1)li++;else if(si<S.length-1){si++;li=0}else return close();show()}
+    function prev(){if(li>0)li--;else if(si>0){si--;li=S[si].slides.length-1}show()}
+    function close(){clearTimeout(t);v.hidden=true;document.body.style.overflow=""}
+    document.querySelectorAll(".story-b").forEach(function(b){b.onclick=function(){si=+b.dataset.i;li=0;v.hidden=false;document.body.style.overflow="hidden";show();b.classList.add("seen")}});
+    v.querySelector(".sv-next").onclick=next;v.querySelector(".sv-prev").onclick=prev;v.querySelector(".sv-x").onclick=close;
+    addEventListener("keydown",function(k){if(v.hidden)return;if(k.key==="Escape")close();if(k.key==="ArrowRight")next();if(k.key==="ArrowLeft")prev()})})()</script>`;
 }
 
 // One headline: category, title, place and time. Used on the front page.
@@ -3202,7 +3252,11 @@ function dashCards(pharmacies, outages, deadlines, today) {
       var a=document.getElementById("dash-bus");a.href="/dromologia?apo="+encodeURIComponent(r.apo)+(r.pros?"&pros="+encodeURIComponent(r.pros):"");
       var t=a.querySelector(".dash-bus-txt"),m=a.querySelector(".dash-mins");
       if(!d.length){t.textContent="Κανένα άλλο σήμερα από "+r.apo;m.textContent="—";return}
-      m.textContent=d[0].time;t.textContent=(d[0].minutes<100?"σε "+d[0].minutes+"′ · ":"")+d[0].origin+" → "+d[0].destination})}catch(e){}})()</script>`;
+      m.textContent=d[0].time;t.textContent=(d[0].minutes<100?"σε "+d[0].minutes+"′ · ":"")+d[0].origin+" → "+d[0].destination;
+      var il=document.getElementById("bus-island");if(!il||d[0].minutes>90)return;il.href=a.href;
+      il.querySelector("b").textContent=d[0].time+" · σε "+d[0].minutes+"′";il.querySelector("small").textContent=d[0].origin+" → "+d[0].destination;
+      addEventListener("scroll",function(){var on=scrollY>a.getBoundingClientRect().height+a.offsetTop;if(on!==il.classList.contains("on")){il.classList.toggle("on",on);il.hidden=false}},{passive:true})})}catch(e){}})()</script>
+  <a class="bus-island" id="bus-island" hidden><span class="bi-dot"></span><span class="bi-txt"><b></b><small></small></span></a>`;
 }
 
 
@@ -3390,7 +3444,7 @@ function pharmacyRow(p) {
     </span>
     <span class="actions">
       <a class="icon-btn" href="${esc(maps)}" rel="noopener" target="_blank" aria-label="Χάρτης">${ICON.map}</a>
-      <a class="icon-btn green" href="tel:${esc(p.phone)}" aria-label="Κλήση ${esc(fmtPhone(p.phone))}">${ICON.phone}</a>
+      <a class="icon-btn green hold-call" href="tel:${esc(p.phone)}" aria-label="Κλήση ${esc(fmtPhone(p.phone))} (κρατήστε πατημένο)">${ICON.phone}</a>
     </span>
   </div>`;
 }
@@ -3487,7 +3541,7 @@ ${head}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/styles.css?v=79">
+<link rel="stylesheet" href="/styles.css?v=80">
 <script defer src="/festive.js?v=3"></script>
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>
@@ -3517,6 +3571,11 @@ ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.
     </div>
   </div>
 </header>
+<script>/* hold to call: press and hold the call button ~0.8s; keyboard and screen readers still call at once */
+(function(){var t;document.addEventListener("pointerdown",function(e){var a=e.target.closest&&e.target.closest(".hold-call");if(!a)return;
+a.classList.remove("called");a.classList.add("holding");t=setTimeout(function(){a.classList.remove("holding");a.classList.add("called");location.href=a.href},800)});
+["pointerup","pointercancel","pointerleave"].forEach(function(n){document.addEventListener(n,function(){clearTimeout(t);var h=document.querySelector(".hold-call.holding");if(h)h.classList.remove("holding")},true)});
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(".hold-call");if(a&&e.detail>0){e.preventDefault();if(!a.classList.contains("called")){a.classList.add("hint");setTimeout(function(){a.classList.remove("hint")},1400)}}})})()</script>
 <script>function toggleTheme(){var d=document.documentElement,dark=d.dataset.theme!=="dark";if(dark){d.dataset.theme="dark"}else{delete d.dataset.theme}document.querySelector('meta[name=theme-color]').content=dark?"#14181e":"#eef3fc";try{localStorage.setItem("theme",dark?"dark":"light")}catch(e){}}</script>
 <main class="page hero-${sectionOf(path)[0]}">
   ${heading ? (() => { const [sec, obj] = sectionOf(path); return `<div class="hero hero-${sec}">

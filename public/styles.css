@@ -1794,3 +1794,80 @@ body.amb .topbar #festive-badge { background: rgba(255, 255, 255, .2); border-co
 :root:not([data-theme="dark"]) body.amb::before { background: color-mix(in srgb, var(--hb-1) 55%, transparent); opacity: .9; }
 :root:not([data-theme="dark"]) body.amb::after { background: color-mix(in srgb, var(--hb-2) 40%, transparent); }
 body.amb .topbar .wm { white-space: nowrap; }
+
+/* =====================================================================
+   STORIES, LIVE ISLAND, FLAP TIMES, HOLD TO CALL, SCROLL REVEAL
+   ===================================================================== */
+.stories { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding: 12px 4px 2px; margin-top: 2px; }
+.stories::-webkit-scrollbar { display: none; }
+.story-b { flex: none; display: grid; justify-items: center; gap: 4px; width: 64px; background: none; border: 0; padding: 0; color: var(--label); font: inherit; cursor: pointer;
+  animation: st-pop .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+.story-b:nth-child(2) { animation-delay: .06s; } .story-b:nth-child(3) { animation-delay: .12s; } .story-b:nth-child(4) { animation-delay: .18s; } .story-b:nth-child(5) { animation-delay: .24s; }
+@keyframes st-pop { from { transform: scale(.6); opacity: 0; } }
+.story-ring { width: 60px; height: 60px; border-radius: 50%; padding: 3px; display: grid;
+  background: conic-gradient(from var(--sa, 0deg), var(--s1), var(--s2), var(--s1)); animation: st-spin 4s linear infinite; }
+@property --sa { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes st-spin { to { --sa: 360deg; } }
+.story-b.seen .story-ring { background: var(--label-3, rgba(128, 128, 128, .4)); animation: none; }
+.story-ic { display: grid; place-items: center; border-radius: 50%; background: var(--pc); border: 2px solid var(--bg); font-size: 26px; transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+.story-b:active .story-ic { transform: scale(.88); }
+.story-l { font-size: 12px; font-weight: 600; }
+.sc-blue { --s1: #4da3ff; --s2: #1d4fc4; } .sc-red { --s1: #ff6a4d; --s2: #e02020; } .sc-violet { --s1: #a88cff; --s2: #5b3df5; }
+.sc-sky { --s1: #bfe6ff; --s2: #4aa8e8; } .sc-teal { --s1: #4de0c0; --s2: #0a8f7a; }
+.sv { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; justify-content: flex-end; padding: 24px 20px calc(40px + env(safe-area-inset-bottom));
+  color: #fff; background: radial-gradient(120% 70% at 80% 0%, var(--s1), transparent 60%), linear-gradient(180deg, var(--s2), #0b0f1a); animation: sv-in .35s ease both; }
+@keyframes sv-in { from { opacity: 0; transform: scale(1.04); } }
+.sv[hidden] { display: none; }
+.sv-bars { position: absolute; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; gap: 4px; z-index: 2; }
+.sv-bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .3); overflow: hidden; }
+.sv-bars b { display: block; height: 100%; width: 0; background: #fff; }
+.sv-bars i.done b { width: 100%; }
+.sv-bars i.cur b { animation: sv-prog 5s linear both; }
+@keyframes sv-prog { to { width: 100%; } }
+.sv-x { position: absolute; right: 12px; top: calc(24px + env(safe-area-inset-top)); z-index: 3; width: 44px; height: 44px; border-radius: 22px; border: 0;
+  background: rgba(255, 255, 255, .18); color: #fff; font-size: 18px; }
+.sv-tap { position: absolute; top: 80px; bottom: 120px; width: 40%; background: none; border: 0; z-index: 1; }
+.sv-prev { left: 0; } .sv-next { right: 0; width: 60%; }
+.sv-body { position: relative; z-index: 2; pointer-events: none; }
+.sv-body a { pointer-events: auto; }
+.sv-tag { display: inline-flex; padding: 6px 12px; border-radius: 14px; font-size: 13px; font-weight: 800; background: rgba(255, 255, 255, .2); border: 1px solid rgba(255, 255, 255, .4); }
+.sv-big { display: block; margin-top: 8px; font-size: 110px; font-weight: 200; letter-spacing: -.07em; line-height: .9; animation: sv-up .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+.sv-h { margin: 10px 0 0; font-size: 34px; font-weight: 900; letter-spacing: -.04em; line-height: 1; }
+.sv-h span { display: inline-block; animation: sv-up .55s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(.12s + var(--k) * 50ms); }
+@keyframes sv-up { from { transform: translateY(28px) rotate(5deg); opacity: 0; } }
+.sv-s { margin: 10px 0 0; font-size: 15px; opacity: .9; }
+.sv-go { display: inline-flex; align-items: center; min-height: 48px; margin-top: 18px; padding: 0 22px; border-radius: 24px; background: #fff; color: #0b0f1a; font-weight: 800; }
+/* live island: the next bus follows you once the KTEL tile scrolls away */
+.bus-island { position: fixed; z-index: 60; left: 50%; top: calc(70px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; min-height: 44px;
+  padding: 6px 16px 6px 12px; border-radius: 22px; background: #000; color: #fff; box-shadow: 0 10px 28px rgba(0, 0, 0, .35);
+  transform: translateX(-50%) translateY(-90px) scale(.6); opacity: 0; transition: transform .6s cubic-bezier(.34, 1.56, .64, 1), opacity .3s; }
+.bus-island.on { transform: translateX(-50%); opacity: 1; }
+.bus-island[hidden] { display: none; }
+.bi-dot { width: 8px; height: 8px; border-radius: 4px; background: #ffd23f; animation: bi-live 1.4s ease-out infinite; }
+@keyframes bi-live { from { box-shadow: 0 0 0 0 rgba(255, 210, 63, .8); } to { box-shadow: 0 0 0 9px rgba(255, 210, 63, 0); } }
+.bi-txt { display: grid; line-height: 1.15; }
+.bi-txt b { font-size: 14px; } .bi-txt small { font-size: 11px; opacity: .7; }
+/* KTEL board: each time character flips on its own */
+.db-time i { display: inline-block; font-style: normal; animation: db-char .55s cubic-bezier(.3, 1.4, .5, 1) both; animation-delay: calc(var(--i, 0) * 70ms + var(--j) * 45ms + .15s); }
+@keyframes db-char { from { transform: rotateX(90deg); opacity: 0; } }
+.db-dest { animation: db-type .7s steps(12) both; animation-delay: calc(var(--i, 0) * 70ms + .3s); }
+@keyframes db-type { from { clip-path: inset(0 100% 0 0); } }
+/* hold to call: a ring fills while the button is held */
+.hold-call { position: relative; }
+.hold-call::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(#27c46b var(--hp, 0%), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%); mask: radial-gradient(circle, transparent 58%, #000 60%); pointer-events: none; }
+@property --hp { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.hold-call.holding::after { animation: hold-fill .8s linear forwards; }
+@keyframes hold-fill { to { --hp: 100%; } }
+.hold-call.holding { transform: scale(.92); }
+.hold-call.hint::before { content: "Κρατήστε πατημένο"; position: absolute; right: 0; bottom: calc(100% + 8px); white-space: nowrap; padding: 6px 10px; border-radius: 10px;
+  background: #14181e; color: #fff; font-size: 12px; font-weight: 700; animation: st-pop .4s cubic-bezier(.34, 1.56, .64, 1) both; }
+/* cards rise into view as they scroll in (CSS only, no JavaScript) */
+@supports (animation-timeline: view()) {
+  .group > .row, .strip, .ev-box, .feed > *, .card { animation: sr-in linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+  @keyframes sr-in { from { opacity: 0; transform: translateY(24px) scale(.97); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-b, .story-ring, .sv, .sv-big, .sv-h span, .db-time i, .db-dest, .bi-dot, .hold-call.holding::after { animation: none; }
+  .group > .row, .strip, .ev-box, .feed > *, .card { animation: none; }
+}
