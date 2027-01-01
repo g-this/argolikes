@@ -729,7 +729,9 @@ async function homePage(db) {
 // Front-page stories (see stories.js): shapes the data the page already has.
 function homeStories(weather, latest, alerts, deadlines, mountainRows, reportRows, today, shows = [], photoRows = [], art = { tmdb: {}, src: {} }) {
   const photoOf = Object.fromEntries(photoRows.map((p) => [p.name, p]));
-  const photo = (name) => { const p = photoOf[name]; return p ? { img: photoSrc(p.url), credit: `Φωτ.: ${p.artist || "Wikimedia Commons"}${p.license ? ` · ${p.license}` : ""}` } : {}; };
+  const photo = (name) => { if (!name) return {}; const p = photoOf[name]; return p ? { img: photoSrc(p.url), credit: `Φωτ.: ${p.artist || "Wikimedia Commons"}${p.license ? ` · ${p.license}` : ""}` } : {}; };
+  // A news story gets the photo of its town (Commons, credited), else of its municipality's seat.
+  const townPic = (a) => { const t = photo(a.place); return t.img ? t : photo(MUNICIPALITIES.find((m) => m.slug === a.municipality)?.town); };
   const seats = MUNICIPALITIES.map((m) => m.town);
   const w = weather.find((x) => seats.includes(x.place));
   const d = w?.d || {};
@@ -753,8 +755,8 @@ function homeStories(weather, latest, alerts, deadlines, mountainRows, reportRow
       ...(tm ? { img: `https://image.tmdb.org/t/p/w342${tm}`, credit: "Αφίσα: TMDB" } : src ? { img: src, credit: "Αφίσα: σελίδα της αίθουσας" } : {}) };
   });
   return pickStories({ wx, today, snow, trips, deadlines, shows: shown,
-    news: latest.map((a) => ({ title: a.title, href: storyHref(a), sub: [a.place, timeAgo(a.published_at)].filter(Boolean).join(" · ") })),
-    alerts: alerts.map((a) => ({ title: a.title, href: storyHref(a), sub: timeAgo(a.published_at) })) });
+    news: latest.map((a) => ({ title: a.title, href: storyHref(a), sub: [a.place, timeAgo(a.published_at)].filter(Boolean).join(" · "), ...townPic(a) })),
+    alerts: alerts.map((a) => ({ title: a.title, href: storyHref(a), sub: timeAgo(a.published_at), ...townPic(a) })) });
 }
 
 // Stories row under the weather, and a full-screen viewer (tap right/left, auto-advance, Esc to close).
@@ -769,7 +771,7 @@ function storiesRow(stories) {
     function e(x){return String(x).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
     function show(){var s=S[si],l=s.slides[li];v.className="sv sc-"+s.color;
       v.querySelector(".sv-bars").innerHTML=s.slides.map(function(_,k){return '<i class="'+(k<li?"done":k===li?"cur":"")+'"><b></b></i>'}).join("");
-      var m=v.querySelector(".sv-media");m.innerHTML=l.img?'<img src="'+e(l.img)+'" alt="">'+(l.credit?'<small class="sv-cr">'+e(l.credit)+"</small>":""):l.svg?'<span class="sv-svg">'+l.svg+"</span>":l.glyph?'<span class="sv-glyph">'+l.glyph+"</span>":"";v.classList.toggle("has-img",!!l.img);
+      var m=v.querySelector(".sv-media");m.innerHTML=l.img?'<img src="'+e(l.img)+'" alt="">'+(l.credit?'<small class="sv-cr">'+e(l.credit)+"</small>":""):l.svg?'<span class="sv-svg">'+l.svg+"</span>":l.glyph?'<span class="sv-blob b1"></span><span class="sv-blob b2"></span><span class="sv-blob b3"></span><span class="sv-glyph">'+l.glyph+"</span>":"";v.classList.toggle("has-img",!!l.img);
       v.querySelector(".sv-body").innerHTML='<span class="sv-tag">'+s.icon+" "+e(s.label)+"</span>"+(l.big?'<b class="sv-big">'+e(l.big)+"</b>":"")+
         '<h2 class="sv-h">'+e(l.title).split(" ").map(function(w,k){return '<span style="--k:'+k+'">'+w+"</span>"}).join(" ")+'</h2><p class="sv-s">'+e(l.sub||"")+"</p>"+
         (l.href?'<a class="sv-go" href="'+e(l.href)+'">Δείτε ›</a>':"");clearTimeout(t);t=setTimeout(next,5000)}
@@ -3565,7 +3567,7 @@ ${head}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/styles.css?v=82">
+<link rel="stylesheet" href="/styles.css?v=83">
 <script defer src="/festive.js?v=3"></script>
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>

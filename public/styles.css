@@ -1949,3 +1949,11 @@ body.amb .topbar .brand .wm span { -webkit-text-fill-color: #cfe4ff; }
   .dc-liq, .dc-liq svg, .dash-mins, .alert-icon, .section-head a::after, .section-head .chev, .sv-media img, .sv-svg, .sv-glyph { animation: none; }
   .wh-fx i { display: none; }
 }
+/* stories without a photo: a generated, slowly moving colour field behind the glyph */
+.sv-blob { position: absolute; border-radius: 50%; filter: blur(50px); opacity: .7; }
+.sv-blob.b1 { width: 320px; height: 320px; left: -80px; top: 8%; background: var(--s1); animation: sv-b1 9s ease-in-out infinite alternate; }
+.sv-blob.b2 { width: 260px; height: 260px; right: -70px; top: 30%; background: #fff; opacity: .25; animation: sv-b2 11s ease-in-out infinite alternate; }
+.sv-blob.b3 { width: 280px; height: 280px; left: 30%; top: 50%; background: var(--s2); animation: sv-b1 13s ease-in-out infinite alternate-reverse; }
+@keyframes sv-b1 { to { transform: translate(110px, 60px) scale(1.25); } }
+@keyframes sv-b2 { to { transform: translate(-90px, -50px) scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .sv-blob { animation: none; } }
