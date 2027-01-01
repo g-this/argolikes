@@ -561,6 +561,15 @@ class BenefitsAndDeadlines(unittest.TestCase):
         save_deadline(DB(), "a3", "5 Δεκεμβρίου")
         self.assertEqual(calls, [["a1", "2026-12-05"]])
 
+    def test_event_dates_are_not_deadlines(self):
+        from news import save_deadline
+        calls = []
+        class DB:
+            def query(s, sql, params=None): calls.append(params)
+        save_deadline(DB(), "e1", "2027-01-05", kind="event")
+        save_deadline(DB(), "n1", "2027-01-20", kind="news")
+        self.assertEqual(calls, [["n1", "2027-01-20"]])
+
     def test_payment_date_saved_only_when_it_is_a_date(self):
         from news import save_payment
         calls = []

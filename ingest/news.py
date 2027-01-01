@@ -77,9 +77,10 @@ def save_payment(db, article_id: str, pay_date: str):
         db.query("INSERT OR REPLACE INTO payments (article_id, pay_date) VALUES (?, ?)", [article_id, pay_date])
 
 
-def save_deadline(db, article_id: str, deadline: str):
-    """Benefits & applications: the last day to apply, when the AI found one (YYYY-MM-DD)."""
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", deadline or ""):
+def save_deadline(db, article_id: str, deadline: str, kind: str = ""):
+    """Benefits & applications: the last day to apply, when the AI found one (YYYY-MM-DD).
+    An event's date (a race, a festival) is not a deadline."""
+    if kind != "event" and re.fullmatch(r"\d{4}-\d{2}-\d{2}", deadline or ""):
         db.query("INSERT OR REPLACE INTO deadlines (article_id, deadline) VALUES (?, ?)", [article_id, deadline])
 
 
@@ -261,7 +262,7 @@ def run(db) -> dict:
             if src.get("national"):
                 ai["municipality"], ai["place"] = ARGOLIDA_WIDE, ""
             _store(db, src, item, "published", ai=ai)
-            save_deadline(db, item["id"], ai.get("deadline", ""))
+            save_deadline(db, item["id"], ai.get("deadline", ""), ai.get("kind", ""))
             save_payment(db, item["id"], ai.get("pay_date", ""))
             recent.append({"id": item["id"], "title": ai["title"]})  # later items in this run see it too
             stats["published"] += 1
