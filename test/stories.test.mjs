@@ -44,3 +44,16 @@ test("today's cinema and theatre: one slide per title with its times", () => {
   assert.deepEqual(s.slides.map((x) => [x.title, x.sub]), [["Όβολος", "Cine Valia · 19:30, 21:30"], ["Άγρια Νύχτα", "Cine Nafplio · 19:00"]]);
   assert.ok(!pickStories(base).some((x) => x.key === "sinema"));
 });
+
+test("pictures ride along: weather art, trip photos with credit, posters, and a glyph for text slides", () => {
+  const s = pickStories({ ...base, wx: { ...wx, code: 1, max: 15, svg: "<svg/>" },
+    trips: [{ name: "Καλάβρυτα", place: "Αχαΐα", img: "/img?u=x", credit: "Φωτ.: A" }],
+    shows: [{ title: "Όβολος", venue: "Cine Valia", time: "19:30", img: "https://p/1.jpg", credit: "TMDB" }] });
+  assert.equal(s[0].slides[0].svg, "<svg/>");
+  const t = s.find((x) => x.key === "ekdromes").slides[0];
+  assert.deepEqual([t.img, t.credit], ["/img?u=x", "Φωτ.: A"]);
+  assert.equal(s.find((x) => x.key === "sinema").slides[0].img, "https://p/1.jpg");
+  const n = s.find((x) => x.key === "nea").slides;
+  assert.equal(n[0].glyph, "📰");
+  assert.equal(n[3].glyph, "⏳");
+});

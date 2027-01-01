@@ -665,7 +665,7 @@ async function homePage(db) {
   const hiddenMarks = hidden.map(() => "?").join(",");
   const nowLocal = nowAthensIso();
   const since = new Date(Date.now() - 24 * 3600e3).toISOString().replace(/\.\d+Z$/, "Z");
-  const [articles, events, alerts, nameday, outageCount, common, shows, announced, mountains, snowReports] = await Promise.all([
+  const [articles, events, alerts, nameday, outageCount, common, shows, announced, mountains, snowReports, photos, art] = await Promise.all([
     db.prepare(`SELECT * FROM articles WHERE status = 'published' AND category NOT IN (${hiddenMarks}) AND event_date IS NULL
                 ORDER BY published_at DESC LIMIT 40`).bind(...hidden).all(),
     db.prepare(`SELECT *, (SELECT 1 FROM featured_events f WHERE f.article_id = articles.id AND f.until >= ?) AS featured FROM articles WHERE status = 'published' AND event_date >= ? AND event_date <= ?
@@ -687,6 +687,7 @@ async function homePage(db) {
                 ORDER BY deadline LIMIT 8`).bind(today, today).all(),
     mountainSeason() ? db.prepare("SELECT key, data FROM mountains").all() : { results: [] },
     mountainSeason() ? db.prepare("SELECT key, data FROM snow_reports").all() : { results: [] },
+    db.prepare("SELECT name, url, artist, license FROM photos").all(), loadArt(db),
   ]);
   const alertIds = new Set(alerts.results.map((a) => a.id));
   // Front page news: the latest stories from every source (alerts and benefits have their own places).
@@ -695,7 +696,7 @@ async function homePage(db) {
   // A short overview: everything important on the first screen, the full list in the Ειδήσεις tab.
   const body = `<h1 class="sr-only">argolikes.gr — η Αργολίδα σήμερα</h1>
     ${WX_DEFS}${weatherHero(common.weather)}
-    ${storiesRow(homeStories(common.weather, latest, alerts.results, deadlineItems(today, announced.results), mountains.results, snowReports.results, today, shows.results))}
+    ${storiesRow(homeStories(common.weather, latest, alerts.results, deadlineItems(today, announced.results), mountains.results, snowReports.results, today, shows.results, photos.results, art))}
     ${alertBanner(alerts.results, true)}
     ${dashCards(common.pharmacies, outageCount.results[0]?.n || 0, deadlineItems(today, announced.results), today)}
     ${ruralStrip(today)}
@@ -726,24 +727,31 @@ async function homePage(db) {
 }
 
 // Front-page stories (see stories.js): shapes the data the page already has.
-function homeStories(weather, latest, alerts, deadlines, mountainRows, reportRows, today, shows = []) {
+function homeStories(weather, latest, alerts, deadlines, mountainRows, reportRows, today, shows = [], photoRows = [], art = { tmdb: {}, src: {} }) {
+  const photoOf = Object.fromEntries(photoRows.map((p) => [p.name, p]));
+  const photo = (name) => { const p = photoOf[name]; return p ? { img: photoSrc(p.url), credit: `Φωτ.: ${p.artist || "Wikimedia Commons"}${p.license ? ` · ${p.license}` : ""}` } : {}; };
   const seats = MUNICIPALITIES.map((m) => m.town);
   const w = weather.find((x) => seats.includes(x.place));
   const d = w?.d || {};
   const wx = w && { place: w.place, temp: r0(w.temp_c), label: weatherOf(w.code, d.is_day ?? 1, d.precip || 0)[0],
-    max: r0(w.temp_max), min: r0(w.temp_min), code: w.code, precip: d.precip || 0 };
+    max: r0(w.temp_max), min: r0(w.temp_min), code: w.code, precip: d.precip || 0, svg: wxIcon(w.code, d.is_day ?? 1, 220, d.precip || 0) };
   const live = Object.fromEntries(mountainRows.map((r) => [r.key, safeJson(r.data)]));
   const rep = Object.fromEntries(reportRows.map((r) => [r.key, safeJson(r.data)]));
   const snow = MOUNTAIN_INFO.map((m) => {
     const x = live[m.key] || {}, r = rep[m.key] || {};
     const coming = x.snowfall_3d_cm >= 1 ? Math.round(x.snowfall_3d_cm * 10) / 10 : 0;
     const has = r.lifts || r.snow_top_cm > 0 || r.snow_base_cm > 0 || x.snow_cm > 0;
-    return (coming || has) && { name: m.name, coming, now: r.lifts ? `Λειτουργούν: ${r.lifts}` : "" };
+    return (coming || has) && { name: m.name, coming, now: r.lifts ? `Λειτουργούν: ${r.lifts}` : "", ...photo(m.name) };
   }).filter(Boolean);
   const month = Number(today.slice(5, 7));
   const season = month >= 11 || month <= 3 ? "winter" : month >= 6 && month <= 9 ? "summer" : "all";
-  const trips = EXCURSIONS.filter((e) => e.season === season || e.season === "all");
-  const shown = shows.filter((x) => x.date === today).map((x) => ({ title: x.title, time: x.time, venue: VENUES.find((v) => v.key === x.venue)?.name || x.venue }));
+  const trips = EXCURSIONS.filter((e) => e.season === season || e.season === "all").map((e) => ({ ...e, ...photo(e.name) }))
+    .sort((a, b) => (b.img ? 1 : 0) - (a.img ? 1 : 0));
+  const shown = shows.filter((x) => x.date === today).map((x) => {
+    const tm = art.tmdb[x.title], src = art.src[`${x.venue}\u0001${x.title}`];
+    return { title: x.title, time: x.time, venue: VENUES.find((v) => v.key === x.venue)?.name || x.venue,
+      ...(tm ? { img: `https://image.tmdb.org/t/p/w342${tm}`, credit: "Αφίσα: TMDB" } : src ? { img: src, credit: "Αφίσα: σελίδα της αίθουσας" } : {}) };
+  });
   return pickStories({ wx, today, snow, trips, deadlines, shows: shown,
     news: latest.map((a) => ({ title: a.title, href: storyHref(a), sub: [a.place, timeAgo(a.published_at)].filter(Boolean).join(" · ") })),
     alerts: alerts.map((a) => ({ title: a.title, href: storyHref(a), sub: timeAgo(a.published_at) })) });
@@ -753,14 +761,15 @@ function homeStories(weather, latest, alerts, deadlines, mountainRows, reportRow
 function storiesRow(stories) {
   if (!stories.length) return "";
   return `<div class="stories" role="list" aria-label="Η μέρα σου">${stories.map((s, i) => `<button type="button" class="story-b sc-${s.color}" role="listitem" data-i="${i}">
-      <span class="story-ring"><span class="story-ic">${s.icon}</span></span><span class="story-l">${esc(s.label)}</span></button>`).join("")}</div>
-  <div class="sv" id="sv" hidden role="dialog" aria-modal="true" aria-label="Η μέρα σου"><div class="sv-bars"></div>
+      <span class="story-ring"><span class="story-ic">${s.slides[0].img ? `<img src="${esc(s.slides[0].img)}" alt="" loading="lazy">` : s.icon}</span></span><span class="story-l">${esc(s.label)}</span></button>`).join("")}</div>
+  <div class="sv" id="sv" hidden role="dialog" aria-modal="true" aria-label="Η μέρα σου"><div class="sv-media"></div><div class="sv-bars"></div>
     <button type="button" class="sv-x" aria-label="Κλείσιμο">✕</button><div class="sv-body"></div>
     <button type="button" class="sv-tap sv-prev" aria-label="Προηγούμενο"></button><button type="button" class="sv-tap sv-next" aria-label="Επόμενο"></button></div>
   <script>(function(){var S=${JSON.stringify(stories).replace(/</g, "\\u003c")},v=document.getElementById("sv"),si=0,li=0,t;
     function e(x){return String(x).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
     function show(){var s=S[si],l=s.slides[li];v.className="sv sc-"+s.color;
       v.querySelector(".sv-bars").innerHTML=s.slides.map(function(_,k){return '<i class="'+(k<li?"done":k===li?"cur":"")+'"><b></b></i>'}).join("");
+      var m=v.querySelector(".sv-media");m.innerHTML=l.img?'<img src="'+e(l.img)+'" alt="">'+(l.credit?'<small class="sv-cr">'+e(l.credit)+"</small>":""):l.svg?'<span class="sv-svg">'+l.svg+"</span>":l.glyph?'<span class="sv-glyph">'+l.glyph+"</span>":"";v.classList.toggle("has-img",!!l.img);
       v.querySelector(".sv-body").innerHTML='<span class="sv-tag">'+s.icon+" "+e(s.label)+"</span>"+(l.big?'<b class="sv-big">'+e(l.big)+"</b>":"")+
         '<h2 class="sv-h">'+e(l.title).split(" ").map(function(w,k){return '<span style="--k:'+k+'">'+w+"</span>"}).join(" ")+'</h2><p class="sv-s">'+e(l.sub||"")+"</p>"+
         (l.href?'<a class="sv-go" href="'+e(l.href)+'">Δείτε ›</a>':"");clearTimeout(t);t=setTimeout(next,5000)}
@@ -3228,14 +3237,19 @@ function weatherHero(weather) {
       h: (d.hours || []).slice(0, 5).map((h, i) => `<span class="wh-h${i ? "" : " on"}"><small>${i ? esc(h.t) : "Τώρα"}</small><b>${r0(h.temp)}°</b></span>`).join("") }];
   }));
   const m = all[first.place];
+  const fx = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(first.code) ? "rain"
+    : [71, 73, 75, 77, 85, 86].includes(first.code) ? "snow" : [0, 1].includes(first.code) ? "sun" : "cloud";
+  const drops = fx === "rain" || fx === "snow" ? Array.from({ length: 14 }, (_, i) => `<i style="--x:${((i * 7.3 + 3) % 100).toFixed(1)}%;--d:${((i * 0.37) % 1.6).toFixed(2)}s;--s:${(0.9 + (i % 4) * 0.2).toFixed(1)}"></i>`).join("") : "";
   return `<a class="wx-hero glass" id="wxhero" href="/kairos" aria-label="Καιρός: περισσότερα">
+    <span class="wh-fx fx-${fx}" aria-hidden="true"><svg class="wh-cl wh-cl1" viewBox="0 0 150 70"><path d="M30 60a22 22 0 0 1 4-43 30 30 0 0 1 56 6 18 18 0 0 1 30 14 12 12 0 0 1-6 23z"/></svg><svg class="wh-cl wh-cl2" viewBox="0 0 150 70"><path d="M30 60a22 22 0 0 1 4-43 30 30 0 0 1 56 6 18 18 0 0 1 30 14 12 12 0 0 1-6 23z"/></svg><span class="wh-rays"></span>${drops}</span>
     <span class="wh-top"><span class="wh-place">📍 <b>${esc(first.place)}</b></span><span class="chev">›</span></span>
     <span class="wh-main"><span class="wh-icon">${m.i}</span><span class="wh-txt"><b class="wh-temp">${m.t}°</b><span class="wh-label">${esc(m.l)}</span><small class="wh-sub">${esc(m.s)}</small></span></span>
     ${m.h ? `<span class="wh-hours">${m.h}</span>` : ""}
   </a>
   <script>(function(){${WX_CLIENT}
     var W=${JSON.stringify(all).replace(/</g, "\\u003c")},c=document.getElementById("wxhero");
-    function show(p){var w=W[p];if(!w)return;c.querySelector(".wh-icon").innerHTML=w.i;c.querySelector(".wh-temp").textContent=w.t+"°";
+    var tEl=c.querySelector(".wh-temp"),tEnd=parseInt(tEl.textContent,10);if(tEnd>0&&!matchMedia("(prefers-reduced-motion: reduce)").matches){var tN=0;tEl.textContent=tN+"°";var tI=setInterval(function(){tN++;tEl.textContent=tN+"°";if(tN>=tEnd)clearInterval(tI)},Math.max(30,700/Math.max(1,Math.abs(tEnd))))}
+    function show(p){var w=W[p];if(!w)return;clearInterval(tI);c.querySelector(".wh-icon").innerHTML=w.i;c.querySelector(".wh-temp").textContent=w.t+"°";
       c.querySelector(".wh-place b").textContent=p;c.querySelector(".wh-label").textContent=w.l;c.querySelector(".wh-sub").textContent=w.s;
       var h=c.querySelector(".wh-hours");if(h)h.innerHTML=w.h;c.href="/kairos?p="+encodeURIComponent(p)}
     var p=wxWanted();if(p){show(p)}else if(navigator.permissions){navigator.permissions.query({name:"geolocation"}).then(function(s){
@@ -3247,13 +3261,13 @@ function dashCards(pharmacies, outages, deadlines, today) {
   const next = deadlines[0];
   const days = next ? Math.round((Date.parse(`${next.date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400e3) : null;
   return `<div class="dash">
-    <a class="dash-card cb-green" href="/efimeries"><span class="dash-top"><small>💊 Φαρμακεία</small><span class="dash-toggle${pharmacies.length ? " on" : ""}"></span></span>
+    <a class="dash-card cb-green" href="/efimeries"><svg class="dc-ecg" viewBox="0 0 120 40" aria-hidden="true"><path d="M0 22h40l6-12 7 22 6-16 4 6h57"/></svg><span class="dash-top"><small>💊 Φαρμακεία</small><span class="dash-toggle${pharmacies.length ? " on" : ""}"></span></span>
       <span class="dash-cap">${pharmacies.length ? `<b class="dash-big">${pharmacies.length}</b><span class="dash-sub">εφημερεύουν σήμερα</span>` : `<b class="dash-line">Εφημερεύοντα</b><span class="dash-sub">δείτε τη λίστα</span>`}</span></a>
     <a class="dash-card cb-amber" href="/dromologia" id="dash-bus"><span class="dash-top"><small>🚌 ΚΤΕΛ</small></span>
       <span class="dash-cap"><b class="dash-big dash-mins">—</b><span class="dash-sub dash-bus-txt">Επόμενη αναχώρηση</span></span></a>
     <a class="dash-card cb-violet" href="/diakopes"><span class="dash-top"><small>⚡ Διακοπές</small></span>
       <span class="dash-cap"><b class="dash-big">${outages || "0"}</b><span class="dash-sub">${outages === 1 ? "νερού ή ρεύματος σήμερα" : outages ? "νερού ή ρεύματος σήμερα" : "καμία γνωστή σήμερα"}</span></span></a>
-    <a class="dash-card cb-red" href="/epidomata"><span class="dash-top"><small class="amber">⏳ Προθεσμία</small></span>
+    <a class="dash-card cb-red" href="/epidomata"><span class="dc-liq" style="--fill:${next ? Math.max(18, 100 - Math.min(days, 30) * 2.7).toFixed(0) : 18}%" aria-hidden="true"><svg viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M0 10q25-10 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v10H0z"/></svg></span><span class="dash-top"><small class="amber">⏳ Προθεσμία</small></span>
       <span class="dash-cap">${next ? `<span class="dash-line">${esc(next.title)}</span><span class="dash-cd"><b class="amber">${days}</b> <span class="dash-sub">${days === 1 ? "ημέρα" : "ημέρες"} · ${esc(dm(next.date))}</span></span>`
         : `<span class="dash-sub">Καμία κοντινή προθεσμία</span>`}</span></a>
   </div>
@@ -3551,7 +3565,7 @@ ${head}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/styles.css?v=81">
+<link rel="stylesheet" href="/styles.css?v=82">
 <script defer src="/festive.js?v=3"></script>
 ${BEACON ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: BEACON }))}'></script>` : ""}
 </head>
