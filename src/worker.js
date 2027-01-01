@@ -679,7 +679,7 @@ async function homePage(db) {
     loadCommon(db),
     db.prepare("SELECT * FROM shows WHERE date >= ? AND date <= ? ORDER BY date, time").bind(today, addDays(today, 13)).all(),
     db.prepare(`SELECT a.title, d.deadline, 'προθεσμία' AS kind FROM deadlines d JOIN articles a ON a.id = d.article_id
-                WHERE a.status = 'published' AND d.deadline >= ?
+                WHERE a.status = 'published' AND a.category <> 'Εκδηλώσεις' AND d.deadline >= ?
                 UNION ALL
                 SELECT a.title, p.pay_date AS deadline, 'πληρωμή' AS kind FROM payments p JOIN articles a ON a.id = p.article_id
                 WHERE a.status = 'published' AND p.pay_date >= ?
