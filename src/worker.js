@@ -912,7 +912,8 @@ function termsPage() {
       <p><b>Φόρμες:</b> ό,τι στέλνετε από το «Στείλτε μας είδηση», το «Στείλτε μας εκδήλωση» ή τη φόρμα του Οδηγού επιχειρήσεων το βλέπει μόνο η ομάδα
       του site, για να σας απαντήσει. Τα στοιχεία επικοινωνίας δεν δημοσιεύονται. Για να μη γίνεται κατάχρηση κρατάμε
       ένα μη αναστρέψιμο αποτύπωμα (hash) της διεύθυνσης IP, όχι την ίδια τη διεύθυνση. Βάση: το αίτημά σας και το
-      έννομο συμφέρον μας για την προστασία από spam. Διαγράφονται αυτόματα μετά από 12 μήνες.</p>
+      έννομο συμφέρον μας για την προστασία από spam. Διαγράφονται αυτόματα από τη βάση μας μετά από 12 μήνες.
+      Αντίγραφο έρχεται και στο email μας (Google Gmail).</p>
       <p><b>Πού φυλάσσονται:</b> στην Cloudflare (φιλοξενία και βάση δεδομένων), που μπορεί να επεξεργάζεται δεδομένα
       και εκτός ΕΕ με τις εγγυήσεις του GDPR (πλαίσιο ΕΕ-ΗΠΑ και τυποποιημένες ρήτρες). Η τεχνητή νοημοσύνη (Google Gemini)
       λαμβάνει μόνο δημόσια κείμενα ανακοινώσεων, ποτέ δεδομένα αναγνωστών.</p>
@@ -1554,6 +1555,7 @@ async function submitLead(request, env) {
   if ((results[0]?.n || 0) >= 3) return leadForm({ ...lead, error: "Έχετε στείλει αρκετά μηνύματα σήμερα." });
   await env.DB.prepare("INSERT INTO business_leads (created_at, business, name, contact, message, ip_hash) VALUES (?,?,?,?,?,?)")
     .bind(new Date().toISOString(), lead.business, lead.name, lead.contact, lead.message, ipHash).run();
+  await emailOwner(env, "Νέα επιχείρηση για τον οδηγό", { Επιχείρηση: lead.business, Όνομα: lead.name, Επικοινωνία: lead.contact, Μήνυμα: lead.message });
   return layout({ title: "Ευχαριστούμε", heading: "Ευχαριστούμε!", sub: "Λάβαμε το μήνυμά σας",
     body: `<p class="empty">Θα επικοινωνήσουμε μαζί σας σύντομα. <a href="/odigos">Οδηγός επιχειρήσεων ›</a></p>` });
 }
@@ -2636,24 +2638,19 @@ async function submitTip(request, env) {
   if ((results[0]?.n || 0) >= 5) return tipPage({ ...tip, error: "Έχετε στείλει αρκετά μηνύματα σήμερα. Δοκιμάστε αύριο." });
   await env.DB.prepare("INSERT INTO tips (created_at, message, area, link, contact, ip_hash) VALUES (?,?,?,?,?,?)")
     .bind(new Date().toISOString(), tip.message, tip.area, tip.link, tip.contact, ipHash).run();
-  if (env.TIPS_EMAIL) {
-    try { await emailTip(env, tip); } catch (e) { console.error("tip email failed", e); } // saved in D1 anyway
-  }
+  await emailOwner(env, "Νέα είδηση από αναγνώστη", { Μήνυμα: tip.message, Περιοχή: tip.area, Σύνδεσμος: tip.link, Επικοινωνία: tip.contact });
   return thanksPage();
 }
 
-// Needs a send_email binding named TIPS_EMAIL (Cloudflare Email Routing) — see ΟΔΗΓΙΕΣ.md.
-async function emailTip(env, tip) {
-  const { EmailMessage } = await import("cloudflare:email");
-  const from = `tips@${new URL(SITE.url).hostname}`;
-  const text = [`Μήνυμα:\n${tip.message}`, `Περιοχή: ${tip.area || "-"}`, `Σύνδεσμος: ${tip.link || "-"}`,
-    `Επικοινωνία: ${tip.contact || "-"}`].join("\n\n");
-  const b64 = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str)));
-  const raw = [`From: argolikes.gr <${from}>`, `To: <${env.TIPS_EMAIL_TO}>`,
-    `Subject: =?UTF-8?B?${b64("Νέα είδηση από αναγνώστη")}?=`, `Message-ID: <${crypto.randomUUID()}@${new URL(SITE.url).hostname}>`,
-    `Date: ${new Date().toUTCString()}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: base64", "", b64(text).replace(/.{76}/g, "$&\r\n")].join("\r\n");
-  await env.TIPS_EMAIL.send(new EmailMessage(from, env.TIPS_EMAIL_TO, raw));
+// Email to TIPS_EMAIL_TO for every reader form, through the TIPS_EMAIL binding (see ΟΔΗΓΙΕΣ.md).
+// The message is already saved in D1, so a mail failure is only logged.
+async function emailOwner(env, subject, fields) {
+  if (!env.TIPS_EMAIL) return;
+  const domain = new URL(SITE.url).hostname;
+  try {
+    await env.TIPS_EMAIL.send({ from: { email: `forma@${domain}`, name: "Φόρμα argolikes.gr" }, to: env.TIPS_EMAIL_TO, subject,
+      text: [...Object.entries(fields).map(([k, v]) => `${k}: ${v || "-"}`), `Admin: ${SITE.url}/admin`].join("\n\n") });
+  } catch (e) { console.error("form email failed", e); }
 }
 
 // ---------- Readers' posts: lost & found (/xamena), problems to report (/provlima) ----------
@@ -2721,6 +2718,7 @@ async function submitPost(request, env, kinds) {
   await env.DB.prepare(`INSERT INTO community_posts (created_at, kind, category, title, details, area, municipality, lat, lon, contact_public, contact_private, ip_hash)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(new Date().toISOString(), post.kind, post.category, post.title, post.details, post.area,
     post.municipality, post.lat, post.lon, post.contact_public, post.contact_private, ipHash).run();
+  await emailOwner(env, `Για έλεγχο: ${info.title}`, { Τίτλος: post.title, Λεπτομέρειες: post.details, Περιοχή: post.area, Επικοινωνία: post.contact_private || post.contact_public });
   return Response.redirect(new URL(`${info.path}?neo=1`, request.url), 303);
 }
 
@@ -2915,6 +2913,7 @@ async function submitEvent(request, env) {
   await env.DB.prepare(`INSERT INTO event_submissions (created_at, title, event_date, event_time, place, municipality, details, link, contact, ip_hash)
                         VALUES (?,?,?,?,?,?,?,?,?,?)`)
     .bind(new Date().toISOString(), ev.title, ev.event_date, ev.event_time, ev.place, ev.municipality, ev.details, ev.link, ev.contact, ipHash).run();
+  await emailOwner(env, "Νέα εκδήλωση για έλεγχο", { Τίτλος: ev.title, Πότε: `${ev.event_date} ${ev.event_time}`, Πού: ev.place, Λεπτομέρειες: ev.details, Σύνδεσμος: ev.link, Επικοινωνία: ev.contact });
   return thanksPage();
 }
 

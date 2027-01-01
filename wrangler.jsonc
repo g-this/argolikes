@@ -18,14 +18,13 @@
   "vars": {
     "VAPID_PUBLIC_KEY": "BHtcg4c5wRYUZV3sUEN4Ryfsxanxpzq6b8l7fiWT7ixCW8pcvaXKyNyNHhhrxdgJtrPKupKepfqSBw3gFm1SK18",   // push notifications: public key from  node dev/vapid-keys.mjs
     "CF_BEACON_TOKEN": "",    // Cloudflare Web Analytics token (Web Analytics -> Add site -> JS snippet)
-    "TIPS_EMAIL_TO": "contact@argolikes.gr",      // your email, verified in Email Routing; used with the TIPS_EMAIL binding below
+    "TIPS_EMAIL_TO": "contact@argolikes.gr",      // reader forms are emailed here (TIPS_EMAIL binding below)
     // /admin login: Cloudflare Access team and the "argolikes admin" application's AUD tag (identifiers, not secrets)
     "ACCESS_TEAM": "solitary-tooth-d469",
     "ACCESS_AUD": "77dbc41328e69d212ff5db69163bdf2df7b05152ca0b17fba1dc1108b2137c40"
   },
-  // Reader tips by email (optional; tips are always saved in D1). Uncomment after verifying
-  // your address in Cloudflare -> argolikes.gr -> Email -> Email Routing -> Destination addresses.
-  // "send_email": [ { "name": "TIPS_EMAIL", "destination_address": "you@example.com" } ],
+  // Reader forms by email to TIPS_EMAIL_TO (Cloudflare Email Sending; everything is also saved in D1).
+  "send_email": [ { "name": "TIPS_EMAIL", "allowed_sender_addresses": ["forma@argolikes.gr"] } ],
   "d1_databases": [
     {
       "binding": "DB",
