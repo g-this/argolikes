@@ -72,11 +72,15 @@ You receive one article from another news site. Return JSON only.
    arrangements on roads leading into Argolida (Κορίνθου – Άργους, Άργους – Τριπόλεως, the Moreas motorway
    between Κόρινθος and Τρίπολη at Νεμέα, Αρτεμίσιο, Στέρνα). Other parts of the Peloponnese: false.
 2. kind: news | event (an upcoming event, festival, performance, meeting open to the public) |
-   opinion (opinion piece, column, "άρθρο του ...", political party or politician statement or attack,
-   wishes/greetings, a speech, anything without a concrete new fact that affects people) |
+   opinion (ONLY: a signed opinion piece or column, "άρθρο του ...", an editorial, a political party or
+   politician's statement, criticism or attack, a wishes/greetings message, the text of a speech) |
    obituary (death notice, funeral, condolences) | advertisement (paid, promotional, job ad) | other.
-   We only publish news with a concrete point for residents: decisions, works, incidents, services,
-   closures, events, registrations, hiring. Everything else is opinion or other.
+   Local public life that happened is news, not opinion: appointments and resignations (δημοτικός
+   σύμβουλος, αντιπεριφερειάρχης), council and regional decisions, ceremonies held by a municipality, the
+   region, schools or the church (κοπή πίτας, δοξολογία), donations, an association's results for the year
+   (αιμοδότες, σύλλογοι), awards to students, incidents, works, services, closures, registrations, hiring.
+   Use opinion only when the article is mainly someone's view; if it reports something that happened in
+   Argolida, it is news even when it quotes people.
 3. title: a NEW Greek headline, max 12 words, factual, no clickbait, no exclamation marks.
    It must not repeat the original headline.
 4. summary: a SHORT abstract, 1 or 2 sentences in Greek, max 35 words, COMPLETELY IN YOUR OWN WORDS.
