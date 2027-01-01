@@ -49,6 +49,14 @@ class PickFileTest(unittest.TestCase):
             self.assertIn(name, photos.PLACES)
 
 
+class TownPhotoTest(unittest.TestCase):
+    def test_towns_are_argolida_localities(self):
+        from config import find_locality
+        for town in photos.TOWNS:
+            self.assertEqual(find_locality(town), town, town)
+        self.assertFalse(set(photos.TOWNS) & set(photos.PLACES))
+
+
 class SitePhotoTest(unittest.TestCase):
     def test_the_farm_uses_its_own_site_photo_with_credit(self):
         url, page, artist = photos.SITE_PHOTOS["Φάρμα Άμπελος Βοχαϊκού"]

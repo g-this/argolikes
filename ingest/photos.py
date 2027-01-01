@@ -52,6 +52,12 @@ PLACES = {
     "Τρυγόνι": "European turtle dove",
     "Ψαρόνι, καρακάξα, κάργια, κουρούνα": "Common starling",
 }
+# Towns of Argolida: their Wikipedia lead photo (from Commons, credited) illustrates news from that town
+# in the front-page stories, so we never need a photo from the news source.
+TOWNS = {
+    "Άργος": "Argos, Peloponnese", "Ναύπλιο": "Nafplio", "Κρανίδι": "Kranidi", "Ερμιόνη": "Ermioni",
+    "Λυγουριό": "Lygourio", "Αρχαία Επίδαυρος": "Archaia Epidavros", "Νέα Επίδαυρος": "Nea Epidavros", "Κιβέρι": "Kiveri",
+}
 # Places whose article has no photo on Commons, or only a map: a Commons file chosen by hand.
 FILES = {
     "Χιονοδρομικό Καλαβρύτων": "Kalavryta ski resort panoramic.JPG",
@@ -99,7 +105,7 @@ def run(db) -> int:
     # an SVG (a map) stored before pick_file() existed is not fresh, so it gets replaced
     fresh = {r["name"] for r in db.query("SELECT name FROM photos WHERE fetched_at >= ? AND url NOT LIKE '%.svg%'", [week_ago])}
     done = 0
-    for name, article in [(n, a) for n, a in PLACES.items() if n not in fresh]:
+    for name, article in [(n, a) for n, a in {**PLACES, **TOWNS}.items() if n not in fresh]:
         if name in SITE_PHOTOS:
             url, page, artist = SITE_PHOTOS[name]
             db.query("INSERT INTO photos (name, url, page, artist, license, fetched_at) VALUES (?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET "
